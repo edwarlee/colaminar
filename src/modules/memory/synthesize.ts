@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { memorySchema, pairingSchema } from "@/lib/contracts";
 import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
@@ -10,9 +11,28 @@ import type {
 } from "@/db/schema";
 import { mastery } from "../session-engine/facilitator";
 
+// Ask only for prose. The server already knows the IDs, questions, pairings and scores.
+const fields = memorySchema.shape;
+const review = fields.qa_pairs.element
+  .pick({
+    ideal_answer: true,
+    misconceptions_resolved: true,
+  })
+  .extend({
+    key_takeaway: fields.concepts_covered.element.shape.key_takeaway,
+    peer_explanation: fields.peer_explanations.element
+      .pick({
+        explanation_summary: true,
+        effectiveness: true,
+      })
+      .nullish(),
+  });
+const profile = fields.participant_profiles.element.omit({ user_id: true });
+const pairing = pairingSchema.omit({ evaluations: true });
+
 export async function synthesizeMemory(
-  room: StudyRoom,
-  members: Participant[],
+  room: Pick<StudyRoom, "plan" | "idx" | "title">,
+  members: Pick<Participant, "user">[],
   rows: Answer[],
   chat: (typeof messages.$inferSelect)[],
   log: (typeof events.$inferSelect)[],
@@ -22,105 +42,127 @@ export async function synthesizeMemory(
     concept_id: "c" + (i + 1),
     group_mastery_score: mastery(rows.filter((a) => a.idx === i)),
   }));
-  const ids = members.map((m) => m.user);
-  const schema = memorySchema.refine(
-    (m) =>
-      ids.every((id) => m.participant_profiles.some((p) => p.user_id === id)) &&
-      m.participant_profiles.length === ids.length &&
-      concepts.every((c) =>
-        m.concepts_covered.some((x) => x.concept_id === c.concept_id),
-      ),
+  const pairs = new Map(
+    log
+      .filter((e) => e.type === "pair")
+      .map((e) => [e.idx, pairing.parse(e.payload)]),
   );
+  // The aliases exist only for this call. Never assign a private profile by output order.
+  const aliases = new Map(members.map(({ user }, i) => [user, "s" + (i + 1)]));
+  const student = (id: string | null) => (id ? aliases.get(id) : undefined);
+  const schema = z.object({
+    concepts: z.record(z.enum(concepts.map((c) => c.concept_id)), review),
+    students: z.record(z.enum([...aliases.values()]), profile),
+  });
   const generated = await structured(
     schema,
     prompts.memory,
     {
       title: room.title,
       subject: room.plan.subject,
-      subject_tags: room.plan.subject_tags,
       concepts,
-      ids,
+      students: [...aliases.values()],
       submissions: rows.map(
         ({ user, idx, answer, level, check, takeaway, evaluation }) => ({
-          user,
-          idx,
+          student: student(user),
+          concept_id: concepts[idx].concept_id,
           answer,
           level,
           check,
           takeaway,
-          evaluation,
+          evaluation: evaluation && { ...evaluation, user_id: student(user) },
         }),
       ),
-      chat: chat.map(({ author, kind, text }) => ({ author, kind, text })),
-      pairings: log.filter((e) => e.type === "pair").map((e) => e.payload),
+      chat: chat.map(({ author, kind, text }) => ({
+        author: student(author),
+        kind,
+        text,
+      })),
+      pairings: [...pairs].map(([idx, p]) => ({
+        concept_id: concepts[idx].concept_id,
+        ...p,
+        explainer: student(p.explainer) ?? null,
+        partners: p.partners.map(student),
+      })),
     },
     () => ({
-      schema_version: "v1" as const,
-      subject: room.plan.subject,
-      subject_tags: room.plan.subject_tags,
-      session_title: room.title,
-      concepts_covered: concepts.map(({ question, intro, ...c }) => ({
-        ...c,
-        key_takeaway: intro,
-      })),
-      qa_pairs: concepts.map((c) => ({
-        concept_id: c.concept_id,
-        question: c.question,
-        ideal_answer:
-          "Practice prompt. Revisit this question with a classmate to check your reasoning.",
-        misconceptions_resolved: [],
-      })),
-      peer_explanations: log
-        .filter((e) => e.type === "pair")
-        .flatMap((e) => {
-          const p = pairingSchema.omit({ evaluations: true }).parse(e.payload);
-          return p.explainer
-            ? [
-                {
-                  concept_id: "c" + (e.idx + 1),
-                  explainer_user_id: p.explainer,
-                  listener_user_ids: p.partners,
-                  explanation_summary: p.cue,
-                  effectiveness: "Not assessed",
-                },
-              ]
-            : [];
+      concepts: Object.fromEntries(
+        concepts.map((c, i) => {
+          const pair = pairs.get(i);
+          return [
+            c.concept_id,
+            {
+              key_takeaway: c.intro,
+              ideal_answer:
+                "Practice prompt. Revisit this question with a classmate to check your reasoning.",
+              misconceptions_resolved: [],
+              peer_explanation: pair?.explainer
+                ? {
+                    explanation_summary: pair.cue,
+                    effectiveness: "Not assessed",
+                  }
+                : null,
+            },
+          ];
         }),
-      participant_profiles: ids.map((user) => {
-        const personal = rows.filter((a) => a.user === user);
-        const strengths: string[] = [];
-        const weaknesses: string[] = [];
-        for (const response of personal) {
-          // A check-in takes precedence over the student's initial confidence.
-          const understood = response.check
-            ? response.check === "Got it"
-            : (response.level ?? 0) >= 4;
-          const topics = understood ? strengths : weaknesses;
-          topics.push(concepts[response.idx].name + " · " + room.title);
-        }
-        return {
-          user_id: user,
-          strengths,
-          weaknesses,
-          recommended_next_topics: weaknesses.length
-            ? weaknesses
-            : ["Apply " + room.title + " to a new example"],
-        };
-      }),
+      ),
+      students: Object.fromEntries(
+        [...aliases].map(([user, alias]) => {
+          const strengths: string[] = [];
+          const weaknesses: string[] = [];
+          for (const response of rows.filter((a) => a.user === user)) {
+            const understood = response.check
+              ? response.check === "Got it"
+              : (response.level ?? 0) >= 4;
+            const topics = understood ? strengths : weaknesses;
+            topics.push(concepts[response.idx].name + " · " + room.title);
+          }
+          return [
+            alias,
+            {
+              strengths,
+              weaknesses,
+              recommended_next_topics: weaknesses.length
+                ? weaknesses
+                : ["Apply " + room.title + " to a new example"],
+            },
+          ];
+        }),
+      ),
     }),
   );
-  return {
-    ...generated,
-    concepts_covered: concepts.map((c) => {
-      const note = generated.concepts_covered.find(
-        (item) => item.concept_id === c.concept_id,
-      )!;
-      return {
-        ...note,
-        name: c.name,
-        difficulty: c.difficulty,
-        group_mastery_score: c.group_mastery_score,
-      };
+
+  return memorySchema.parse({
+    schema_version: "v1",
+    subject: room.plan.subject,
+    subject_tags: room.plan.subject_tags,
+    session_title: room.title,
+    concepts_covered: concepts.map((c) => ({
+      ...c,
+      key_takeaway: generated.concepts[c.concept_id].key_takeaway,
+    })),
+    qa_pairs: concepts.map(({ concept_id, question }) => ({
+      concept_id,
+      question,
+      ...generated.concepts[concept_id],
+    })),
+    peer_explanations: concepts.flatMap(({ concept_id }, idx) => {
+      const pair = pairs.get(idx);
+      const note = generated.concepts[concept_id].peer_explanation;
+      return pair?.explainer && note
+        ? [
+            {
+              concept_id,
+              explainer_user_id: pair.explainer,
+              listener_user_ids: pair.partners,
+              ...note,
+            },
+          ]
+        : [];
     }),
-  };
+    participant_profiles: [...aliases].map(([user_id, alias]) => ({
+      user_id,
+      ...generated.students[alias],
+    })),
+  });
 }

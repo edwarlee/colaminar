@@ -1,0 +1,127 @@
+import { strict as assert } from "node:assert";
+import test, { type TestContext } from "node:test";
+import { z } from "zod";
+
+// Configure only this test process, before importing the provider's feature flags.
+process.env.COLAMINAR_MODE = "auto";
+process.env.NEBIUS_API_KEY = "test";
+process.env.NEBIUS_REASONING_MODEL = "reasoning";
+
+function mockProvider(t: TestContext, responses: (number | string)[]) {
+  const calls: {
+    response_format?: { type: string };
+    messages: { content: string }[];
+  }[] = [];
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_input: unknown, init: RequestInit) => {
+      calls.push(JSON.parse(String(init.body)));
+      const value = responses.shift();
+      assert.notEqual(value, undefined);
+      if (typeof value === "number") {
+        return Response.json(
+          { error: { message: "private provider details" } },
+          { status: value },
+        );
+      }
+      return Response.json({
+        id: "test",
+        created: 1,
+        model: "reasoning",
+        object: "chat.completion",
+        choices: [
+          {
+            index: 0,
+            finish_reason: "stop",
+            message: { role: "assistant", content: value },
+          },
+        ],
+      });
+    },
+  );
+  return calls;
+}
+
+async function generate() {
+  const { structured } = await import("@/lib/ai/models");
+  return structured(z.object({ math: z.string() }), "test", {}, () => ({
+    math: "offline",
+  }));
+}
+
+test("retry malformed math JSON once and preserve LaTeX escapes", async (t) => {
+  const math = String.raw`$\int x^2 dx$`;
+  const calls = mockProvider(t, [
+    String.raw`{"math":"$\int x^2 dx$"}`,
+    JSON.stringify({ math }),
+  ]);
+  assert.deepEqual(await generate(), { math });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].response_format?.type, "json_object");
+  assert.match(calls[1].messages.at(-1)!.content, /plain text for math/);
+});
+
+test("models rejecting JSON mode can return validated text", async (t) => {
+  const calls = mockProvider(t, [400, '{"math":"ok"}']);
+  assert.deepEqual(await generate(), { math: "ok" });
+  assert.equal(calls[1].response_format, undefined);
+});
+
+test("do not retry rejected keys or expose upstream response bodies", async (t) => {
+  const calls = mockProvider(t, [401]);
+  await assert.rejects(generate(), (error: Error) => {
+    assert.match(error.message, /API key/);
+    assert.doesNotMatch(error.message, /private provider details/);
+    return true;
+  });
+  assert.equal(calls.length, 1);
+});
+
+test("Memory repairs a missing student and maps profiles by label even when reordered", async (t) => {
+  const { synthesizeMemory } = await import("@/modules/memory/synthesize");
+  const concept = {
+    name: "Motion",
+    intro: "Observe motion",
+    difficulty: "easy",
+    question: "What is velocity?",
+  };
+  const room = {
+    title: "Kinematics",
+    idx: 0,
+    plan: { subject: "Physics", subject_tags: [], concepts: [concept] },
+  };
+  const members = [
+    { user: crypto.randomUUID() },
+    { user: crypto.randomUUID() },
+  ];
+  const concepts = {
+    c1: {
+      key_takeaway: "Velocity has direction",
+      ideal_answer: "Rate of change of position",
+      misconceptions_resolved: [],
+    },
+  };
+  const s1 = {
+    strengths: ["Motion"],
+    weaknesses: [],
+    recommended_next_topics: [],
+  };
+  const s2 = { ...s1, strengths: [] };
+  const calls = mockProvider(t, [
+    JSON.stringify({ concepts, students: { s1 } }),
+    JSON.stringify({ concepts, students: { s2, s1 } }),
+  ]);
+  const result = await synthesizeMemory(room, members, [], [], []);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].messages.at(-1)!.content, /"path":\["students","s2"\]/);
+  for (const member of members)
+    assert.ok(!JSON.stringify(calls).includes(member.user));
+  assert.deepEqual(result.participant_profiles, [
+    { user_id: members[0].user, ...s1 },
+    { user_id: members[1].user, ...s2 },
+  ]);
+  assert.equal(result.qa_pairs[0].question, concept.question);
+  assert.equal(result.concepts_covered[0].group_mastery_score, 0);
+});

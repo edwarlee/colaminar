@@ -1,5 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { generateText, streamText } from "ai";
+import { APICallError, generateText, streamText } from "ai";
 import { z } from "zod";
 import { Problem } from "../contracts";
 import { config } from "../config/server";
@@ -10,12 +10,12 @@ function model(tier: ModelTier) {
   const provider = createOpenAICompatible({
     name: "nebius",
     baseURL: "https://api.tokenfactory.nebius.com/v1",
-    apiKey: process.env.NEBIUS_API_KEY,
+    apiKey: process.env.NEBIUS_API_KEY?.trim(),
   });
   return provider(
     tier === "fast"
-      ? process.env.NEBIUS_FAST_MODEL!
-      : process.env.NEBIUS_REASONING_MODEL!,
+      ? process.env.NEBIUS_FAST_MODEL!.trim()
+      : process.env.NEBIUS_REASONING_MODEL!.trim(),
   );
 }
 
@@ -29,23 +29,26 @@ export async function structured<T>(
   if (!config.ai) return schema.parse(fallback());
   const prompt =
     task +
+    "\nUse valid JSON escapes, including double backslashes for LaTeX commands." +
     "\nReturn only JSON matching this schema: " +
     JSON.stringify(z.toJSONSchema(schema)) +
     "\nInput: " +
     JSON.stringify(data);
-  // Retry once with a repair instruction when generation or validation fails.
+  let jsonMode = true;
+  let repair = "";
+  // Share the original two-attempt budget so a slow first answer can finish.
+  const signal = AbortSignal.timeout(110_000);
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const { text } = await generateText({
         model: model(tier),
         system: prompts.system,
-        prompt:
-          prompt +
-          (attempt === 2
-            ? "\nThe previous response was invalid. Check every required key, type, and supplied identifier."
-            : ""),
+        prompt: prompt + repair,
+        providerOptions: jsonMode
+          ? { nebius: { response_format: { type: "json_object" } } }
+          : undefined,
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(55000),
+        abortSignal: signal,
       });
       return schema.parse(
         JSON.parse(
@@ -55,15 +58,72 @@ export async function structured<T>(
             .replace(/\x60{3}$/, ""),
         ),
       );
-    } catch {
-      if (attempt === 2)
-        throw new Problem(
-          "Nebius could not complete this step. Check model IDs and credits, then retry.",
-          502,
-        );
+    } catch (error) {
+      // SDK errors can include the entire request, including private answers.
+      const status = APICallError.isInstance(error)
+        ? error.statusCode
+        : undefined;
+      const invalid =
+        error instanceof SyntaxError
+          ? "json"
+          : error instanceof z.ZodError
+            ? "schema"
+            : undefined;
+      const timeout = signal.aborted || status === 408 || status === 504;
+      console.warn("Nebius generation failed", {
+        tier,
+        attempt,
+        status,
+        invalid,
+        timeout,
+      });
+      if (timeout)
+        throw new Problem("Nebius took too long to respond. Try again.", 504);
+      if (invalid) {
+        if (attempt === 2)
+          throw new Problem(
+            "Nebius returned an invalid response. Try again or choose another model.",
+            502,
+          );
+        repair =
+          "\nReturn one valid JSON object. Use plain text for math. Check required keys, types, array lengths and supplied identifiers.";
+        if (error instanceof z.ZodError) {
+          const issues = error.issues.slice(0, 6).map((issue) => ({
+            path: issue.path,
+            code: issue.code,
+          }));
+          repair +=
+            "\nCorrect these validation errors: " + JSON.stringify(issues);
+        }
+        continue;
+      }
+      // Some chat models reject response_format. Retry once with the schema in the prompt alone.
+      if (attempt === 1 && (status === 400 || status === 422)) {
+        jsonMode = false;
+        continue;
+      }
+      if (attempt === 1 && status && status >= 500) continue;
+      throw providerProblem(status);
     }
   }
   throw new Problem("Generation failed.");
+}
+
+function providerProblem(status?: number) {
+  const messages: Record<number, string> = {
+    401: "Nebius rejected the API key. Check NEBIUS_API_KEY for this deployment.",
+    402: "Nebius requires payment. Check the project's balance.",
+    403: "Nebius denied access. Check the project's key and model permissions.",
+    404: "Nebius couldn't find the requested model. Check the configured model ID.",
+    429: "Nebius reached a rate or quota limit. Wait a minute before retrying.",
+  };
+  if (!status)
+    return new Problem("Could not get a response from Nebius. Try again.", 502);
+  return new Problem(
+    messages[status] ??
+      `Nebius returned HTTP ${status}. Check the model and try again.`,
+    502,
+  );
 }
 export async function* reply(context: unknown, topic: string) {
   if (!config.ai) {

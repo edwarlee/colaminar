@@ -4,6 +4,7 @@ import { Button, IconButton, Segmented } from "@/design/components";
 import type { Message, RoomView } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
 import { useApp } from "../shell";
+import { Progress } from "../Progress";
 import { MathText } from "../math";
 
 export function Conversation({
@@ -20,6 +21,9 @@ export function Conversation({
   const [sending, setSending] = useState(false);
   const log = useRef<HTMLDivElement>(null),
     composer = useRef<HTMLTextAreaElement>(null);
+  const examLocked =
+    room.plan.mode === "Exam" &&
+    ["LOBBY", "CONCEPT_INTRO", "DIAGNOSTIC_SUBMIT"].includes(room.phase);
   const feed = tab === "Chat" ? room.messages : room.transcripts;
   const { fail, config } = useApp();
   useEffect(() => {
@@ -41,6 +45,7 @@ export function Conversation({
     try {
       await send(text);
     } catch (e) {
+      setDraft((current) => current || text);
       fail(e);
     } finally {
       setSending(false);
@@ -63,7 +68,9 @@ export function Conversation({
         {!feed.length && (
           <p className="small">
             {tab === "Chat"
-              ? "Share an idea with your group or ask @AI for a hint."
+              ? examLocked
+                ? "AI hints open after everyone submits."
+                : "Share an idea with your group or ask @AI for a hint."
               : "Speech appears here when a participant enables transcription."}
           </p>
         )}
@@ -77,9 +84,13 @@ export function Conversation({
               <strong className={message.kind === "ai" ? "ai-name" : ""}>
                 {author(message)}
               </strong>
-              <p>
-                <MathText text={message.text} />
-              </p>
+              {message.kind === "ai" && message.text === "…" ? (
+                <Progress label="Thinking" />
+              ) : (
+                <p>
+                  <MathText text={message.text} />
+                </p>
+              )}
             </article>
           ),
         )}
@@ -109,17 +120,23 @@ export function Conversation({
           <div className="between">
             <Button
               variant="ghost"
+              disabled={examLocked}
+              title={
+                examLocked ? "AI hints open after everyone submits" : undefined
+              }
               onClick={() => {
                 setDraft(draft.startsWith("@AI ") ? draft : "@AI " + draft);
                 composer.current?.focus();
               }}
             >
-              Ask AI
+              {examLocked ? "Hints after submission" : "Ask AI"}
             </Button>
             <IconButton
               variant="primary"
               label="Send message"
-              disabled={sending || !draft.trim()}
+              disabled={
+                sending || !draft.trim() || (examLocked && /@ai\b/i.test(draft))
+              }
               onClick={post}
             >
               <Send size={18} />

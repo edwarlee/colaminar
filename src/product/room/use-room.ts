@@ -9,6 +9,7 @@ import { roomRequest } from "./requests";
 export function useRoom(code: string, userId: string) {
   const { config, run, fail, pause } = useApp();
   const [room, setRoom] = useState<RoomView>();
+  const [progress, setProgress] = useState("");
   const [disconnected, setDisconnected] = useState(false);
   const requestNumber = useRef(0),
     lastApplied = useRef(0),
@@ -82,7 +83,33 @@ export function useRoom(code: string, userId: string) {
   return {
     room,
     disconnected,
-    act: (command: StudyCommand) => run(() => send(command)),
+    progress,
+    act: (command: StudyCommand) =>
+      run(async () => {
+        if (!room) return;
+        const ending =
+          command.op === "end" ||
+          (command.op === "advance" &&
+            room.phase === "COMPREHENSION_CHECK" &&
+            room.index === room.plan.concepts.length - 1);
+        const review =
+          command.op === "advance" && room.phase === "DIAGNOSTIC_SUBMIT";
+        if (ending) setProgress("Creating your session Memory");
+        else if (review) setProgress("Reviewing everyone’s answers");
+        else if (
+          command.op === "problem" ||
+          (command.op === "advance" &&
+            ["LOBBY", "COMPREHENSION_CHECK"].includes(room.phase))
+        )
+          setProgress("Preparing the next problem");
+        else if (command.op === "revisit")
+          setProgress("Revisiting this concept");
+        try {
+          await send(command);
+        } finally {
+          setProgress("");
+        }
+      }),
     sendChat: (text: string) => send({ op: "chat", text }),
   };
 }

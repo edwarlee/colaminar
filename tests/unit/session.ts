@@ -88,3 +88,44 @@ test("voice and transcription require distinct commands and explicit consent", (
     true,
   );
 });
+
+test("discussion context retrieves limited matching material and past problems only", async () => {
+  const { sharedContext } = await import("@/modules/session-engine/context");
+  const source =
+    "unrelated ".repeat(600) +
+    "kinetic energy is conserved in elastic collisions. ".repeat(300);
+  const context = sharedContext(
+    {
+      source,
+      title: "Physics",
+      phase: "PEER_EXPLAIN",
+      idx: 1,
+      plan: {
+        ...plan,
+        concepts: plan.concepts.map((item, i) => ({
+          ...item,
+          question: "Question " + i,
+          recap: "Discussion " + i,
+        })),
+      },
+    },
+    "elastic collisions",
+  );
+  assert.equal(context.previous.length, 1);
+  assert.equal(context.previous[0].recap, "Discussion 0");
+  assert.doesNotMatch(JSON.stringify(context), /Question 2/);
+  assert.ok(context.material.length <= 3);
+  assert.match(context.material.join(""), /elastic collisions/);
+});
+
+test("agenda edits keep prepared questions only for unchanged concepts", async () => {
+  const { editAgenda } = await import("@/modules/session-engine/problems");
+  const changed = editAgenda(
+    plan,
+    [plan.concepts[1], { name: "Work", difficulty: "exam" }],
+    45,
+  );
+  assert.equal(changed.minutes, 45);
+  assert.equal(changed.concepts[0].question, "Define Energy");
+  assert.equal(changed.concepts[1].question, "");
+});

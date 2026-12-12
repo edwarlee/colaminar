@@ -2,7 +2,10 @@
 import Link from "next/link";
 import { ArrowRight, Plus, Users, FileText, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
-import { Button, Field, glass } from "@/design/components";
+import { Progress } from "./Progress";
+import { FormatPicker } from "./room/Agenda";
+import type { Mode, Format } from "@/lib/contracts";
+import { Button, Field, glass, Segmented } from "@/design/components";
 import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
@@ -80,6 +83,9 @@ export function Home() {
 
 export function NewRoom() {
   const { me, busy, run, fail } = useApp();
+  const [mode, setMode] = useState<Mode>("Learn");
+  const [format, setFormat] = useState<Format>("Auto");
+  const [preparing, setPreparing] = useState("");
   const [memories, setMemories] = useState<RecordView[]>([]);
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
@@ -91,8 +97,10 @@ export function NewRoom() {
   }, [me]);
   return (
     <Page title="Create a room">
+      {preparing && <Progress large label={preparing} />}
       <form
         className="stack"
+        style={preparing ? { display: "none" } : undefined}
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
@@ -100,9 +108,19 @@ export function NewRoom() {
           if (file instanceof File && file.size > MAX_PDF_BYTES)
             return setError(`Choose a PDF up to ${MAX_PDF_MB} MB.`);
           void run(async () => {
-            if (!me) await guest(String(data.get("name")).trim());
-            const { code } = await api<{ code: string }>("rooms", data);
-            location.assign("/rooms/" + code);
+            setPreparing(
+              file instanceof File && file.size
+                ? "Reading material and building your agenda"
+                : "Building your agenda",
+            );
+            try {
+              if (!me) await guest(String(data.get("name")).trim());
+              const { code } = await api<{ code: string }>("rooms", data);
+              location.assign("/rooms/" + code);
+            } catch (error) {
+              setPreparing("");
+              throw error;
+            }
           });
         }}
       >
@@ -124,6 +142,33 @@ export function NewRoom() {
           maxLength={textLimits.topic}
           pattern=".*\S.*"
         />
+        <div className="group">
+          <Segmented<Mode>
+            label="Study mode"
+            value={mode}
+            options={[{ value: "Learn" }, { value: "Exam" }]}
+            onChange={setMode}
+          />
+          <p className="small">
+            {mode === "Learn"
+              ? "Explore concepts together with guided hints."
+              : "Work independently. AI hints unlock after everyone submits."}
+          </p>
+          <input type="hidden" name="mode" value={mode} />
+        </div>
+        <div className="split">
+          <FormatPicker value={format} onChange={setFormat} />
+          <input type="hidden" name="format" value={format} />
+          <Field
+            label="Length (minutes)"
+            name="minutes"
+            type="number"
+            min={5}
+            max={240}
+            required
+            defaultValue={30}
+          />
+        </div>
         <label className="cl-field">
           Notes or syllabus (optional)
           <textarea

@@ -98,6 +98,7 @@ test("PDF, two private students, voice, peer teaching, claim and continue", asyn
   await button(host, "Got it").click();
   await expect(host.getByText(/2\/2 checked in/)).toBeVisible();
   await button(host, "Next concept").click();
+  await button(host, "Continue anyway").click();
   await expect(host.getByText(/From your notes: Conservation/)).toBeVisible();
   await button(host, "End session").click();
   await button(host, "End and generate Memory").click();
@@ -187,7 +188,10 @@ test("eight seats, concurrent host actions and a full solo agenda", async ({
       check: "Still fuzzy",
       takeaway: "",
     });
-    await call(page, path + "advance", { version: peer.version + 1 });
+    await call(page, path + "advance", {
+      version: peer.version + 1,
+      override: true,
+    });
   }
   const completed = await view();
   expect(completed.phase).toBe("COMPLETED");
@@ -231,4 +235,115 @@ test("mobile pages fit in dark mode and local accounts survive sign-out", async 
   await button(page, "Conversation").click();
   await expect(page.getByLabel("Message", { exact: true })).toBeVisible();
   await fit();
+});
+
+test("Exam agenda, private feedback, check-in gates and on-demand verification", async ({
+  page: host,
+  browser,
+}) => {
+  const peer = await browser.newPage();
+  await host.setViewportSize({ width: 390, height: 844 });
+  await host.goto("/rooms/new");
+  await host.getByLabel("Display name").fill("Host");
+  await host.getByLabel(/What do you/).fill("Mechanics");
+  await button(host, "Exam").click();
+  await host.getByLabel("Problem format").selectOption("Multiple choice");
+  await button(host, "Create room").click();
+  await button(host, "Edit agenda").click();
+  await host
+    .getByLabel("Concept name")
+    .first()
+    .fill("Kinetic energy \\(E_k\\)");
+  await button(host, "Move concept 1 down").click();
+  await button(host, "Remove concept 1").click();
+  await button(host, "Save agenda").click();
+  await expect(host.locator(".stage .katex")).toBeVisible();
+  expect(
+    await host.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  const path = "rooms/" + host.url().split("/").at(-1) + "/";
+  const view = async (page = host) =>
+    await (await call(page, path + "view")).json();
+  await peer.goto("/");
+  await call(peer, "auth", { action: "guest", name: "Partner" });
+  await call(peer, path + "join");
+  expect(
+    (
+      await call(peer, path + "agenda", {
+        version: (await view()).version,
+        minutes: 20,
+        items: [{ name: "Other", difficulty: "hard" }],
+      })
+    ).status(),
+  ).toBe(403);
+  await button(host, "Start session").click();
+  await button(host, "Open private answers").click();
+  await host.getByLabel("Check a limiting case").check();
+  await host.getByRole("radio", { name: "4", exact: true }).check();
+  await button(host, "Submit privately").click();
+  await expect(host.getByText("1/2 submitted")).toBeVisible();
+  const before = await view();
+  expect(before.personal).toBeUndefined();
+  expect(
+    (await call(host, path + "advance", { version: before.version })).ok(),
+  ).toBeFalsy();
+  expect(
+    (await call(peer, path + "chat", { text: "@AI hint?" })).ok(),
+  ).toBeFalsy();
+  await call(peer, path + "answer", {
+    version: before.version,
+    level: 2,
+    answer: "Repeat the definition",
+  });
+  await expect(host.getByText("Your feedback")).toBeVisible();
+  await host.getByText("Ask a private follow-up").click();
+  await host.getByLabel("Private question").fill("private message here");
+  await button(host, "Ask privately").click();
+  await expect(host.getByText(/Compare your first step/)).toBeVisible();
+  await button(host, "Ready for check").click();
+  await host.getByText("Revise your answer").click();
+  await host.getByLabel("Revised answer").fill("private revision here");
+  await button(host, "Submit revision").click();
+  await expect(host.getByText("Your revision", { exact: true })).toBeVisible();
+  const checks = await view();
+  expect(checks.personal.revision.answer).toBe("private revision here");
+  expect(JSON.stringify(await view(peer))).not.toMatch(
+    /private (revision|message) here/,
+  );
+  await button(host, "Still fuzzy").click();
+  await expect(host.getByText(/1\/2 checked in/)).toBeVisible();
+  expect(
+    (
+      await call(host, path + "advance", {
+        version: checks.version,
+        override: true,
+      })
+    ).ok(),
+  ).toBeFalsy();
+  await call(peer, path + "check", {
+    version: checks.version,
+    check: "Got it",
+    takeaway: "",
+  });
+  expect(
+    (await call(host, path + "advance", { version: checks.version })).ok(),
+  ).toBeFalsy();
+  await button(host, "Explain differently").click();
+  await expect(host.getByText(/Try drawing/)).toBeVisible();
+  await button(host, "Ready for check").click();
+  await expect(host.getByText(/0\/2 checked in/)).toBeVisible();
+  await call(peer, path + "check", {
+    version: (await view()).version,
+    check: "Got it",
+    takeaway: "",
+  });
+  await button(host, "Got it").click();
+  await host.getByLabel("Problem format").selectOption("Short answer");
+  await button(host, "Verify understanding").click();
+  await expect(host.getByText(/in a new setting/)).toBeVisible();
+  const next = await view();
+  expect(next.plan.concepts).toHaveLength(3);
+  expect(next.plan.concepts[1].practice).toBe("Verification");
+  expect(next.answered).toBe(false);
+  await peer.close();
 });

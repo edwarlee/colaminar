@@ -70,7 +70,12 @@ export async function synthesizeMemory(
           level,
           check,
           takeaway,
-          evaluation: evaluation && { ...evaluation, user_id: student(user) },
+          evaluation: evaluation && {
+            understood_points: evaluation.understood_points,
+            misconceptions: evaluation.misconceptions,
+            mastery_estimate: evaluation.mastery_estimate,
+            revision: evaluation.revision,
+          },
         }),
       ),
       chat: chat.map(({ author, kind, text }) => ({

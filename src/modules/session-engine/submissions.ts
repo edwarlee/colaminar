@@ -19,6 +19,14 @@ export async function saveSubmission(
     op === "answer" ? "DIAGNOSTIC_SUBMIT" : "COMPREHENSION_CHECK";
   if (room.phase !== expectedPhase) staleRoom();
 
+  const options = room.plan.concepts[room.idx].options;
+  if (
+    command.op === "answer" &&
+    options?.length &&
+    !options.includes(command.answer)
+  )
+    throw new Problem("Choose one of the listed answers.");
+
   // Serialize with joins and phase changes so only the last answer triggers discussion.
   const everyoneAnswered = await db.transaction(async (tx) => {
     const [current] = await tx
@@ -34,7 +42,7 @@ export async function saveSubmission(
       const saved = await insert.onConflictDoNothing().returning();
       if (!saved.length) throw new Problem("Your answer is already saved.");
     } else {
-      // A host can skip private work. A check-in can be the first row for this student.
+      // Students can join after discussion starts. A check-in can be the first row for this student.
       await insert.onConflictDoUpdate({
         target: [answers.room, answers.user, answers.idx],
         set: value,

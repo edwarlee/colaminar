@@ -1,0 +1,84 @@
+import { and, eq, sql } from "drizzle-orm";
+import type { DB } from "@/db";
+import { answers, rooms, type StudyRoom } from "@/db/schema";
+import { Problem, feedbackSchema } from "@/lib/contracts";
+import { structured } from "@/lib/ai/models";
+import { prompts } from "@/lib/ai/prompts";
+import type { StudyCommand } from "@/lib/room-commands";
+import { currentConcept, sameVersion, staleRoom } from "./store";
+import { sharedContext } from "./context";
+import { z } from "zod";
+
+export async function privateWork(
+  db: DB,
+  room: StudyRoom,
+  user: string,
+  cmd: Extract<StudyCommand, { op: "followup" | "revise" }>,
+) {
+  if (room.phase !== "PEER_EXPLAIN" && room.phase !== "COMPREHENSION_CHECK")
+    staleRoom();
+  const own = and(currentConcept(room), eq(answers.user, user));
+  const [row] = await db.select().from(answers).where(own);
+  if (!row?.evaluation || !row.answer)
+    throw new Problem("Submit an answer first.");
+  const evaluation = row.evaluation;
+  const updated = { ...evaluation };
+  if (cmd.op === "revise") {
+    if (room.phase !== "COMPREHENSION_CHECK" || evaluation.revision)
+      staleRoom();
+    const feedback = await structured(
+      feedbackSchema,
+      prompts.revise,
+      {
+        mode: room.plan.mode,
+        concept: room.plan.concepts[room.idx],
+        answer: cmd.answer,
+      },
+      () => ({
+        verdict: "Self-review" as const,
+        reason: "Your revision is saved.",
+        hint: "Compare the two attempts. Which step changed?",
+      }),
+    );
+    updated.revision = { answer: cmd.answer, feedback };
+  } else {
+    const thread = evaluation.thread ?? [];
+    const { reply } = await structured(
+      z.object({ reply: z.string().trim().min(1).max(2400) }),
+      prompts.followup,
+      {
+        ...sharedContext(room, cmd.question),
+        answer: row.answer,
+        feedback: evaluation.feedback,
+        revision: evaluation.revision,
+        thread: thread.slice(-4),
+        question: cmd.question,
+      },
+      () => ({
+        reply:
+          "Compare your first step with the question. Which assumption are you relying on?",
+      }),
+      "fast",
+    );
+    updated.thread = [...thread, { question: cmd.question, reply }].slice(-12);
+  }
+  await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(rooms)
+      .where(sameVersion(room))
+      .for("update");
+    if (!current) staleRoom();
+    const [saved] = await tx
+      .update(answers)
+      .set({ evaluation: updated })
+      .where(
+        and(
+          own,
+          sql`${answers.evaluation} = ${JSON.stringify(evaluation)}::jsonb`,
+        ),
+      )
+      .returning();
+    if (!saved) staleRoom();
+  });
+}

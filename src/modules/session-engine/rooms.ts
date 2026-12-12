@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "@/db";
 import { rooms, participants } from "@/db/schema";
-import { Problem, type Profile } from "@/lib/contracts";
+import { modes, formats, Problem, type Profile } from "@/lib/contracts";
 import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
@@ -15,6 +15,7 @@ import {
 import { cloud } from "@/lib/config/server";
 import { admin } from "../identity";
 import { archive } from "../memory/archive";
+import { working } from "./progression";
 import { buildPlan } from "./facilitator";
 import { recordEvent } from "./store";
 
@@ -63,11 +64,25 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   const previous = parents.length ? await archive(db, me, parents) : [];
   const { file, pdf, extractedText } = await readMaterial(form, me.id);
   source += extractedText;
+  const mode = modes.parse(form.get("mode") ?? "Learn");
+  const format = formats.parse(form.get("format") ?? "Auto");
+  const minutes = z.coerce
+    .number()
+    .int()
+    .min(5)
+    .max(240)
+    .parse(form.get("minutes") ?? 30);
   const agenda = await buildPlan(
     title,
     source,
     previous.map((x) => x.summary),
+    mode,
+    minutes,
   );
+  const plan = {
+    ...agenda,
+    concepts: agenda.concepts.map((item) => ({ ...item, format })),
+  };
   // Avoid ambiguous characters in invite codes.
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const code = Array.from(
@@ -93,7 +108,7 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
           source,
           parents,
           pdf,
-          plan: agenda,
+          plan,
           host: me.id,
           code,
           excluded: !me.consent,
@@ -127,6 +142,10 @@ export async function joinRoom(db: DB, code: string, me: Profile) {
       .from(participants)
       .where(eq(participants.room, room.id));
     if (roster.some((m) => m.user === me.id)) return {};
+    if (working(room) && room.phase === "DIAGNOSTIC_SUBMIT")
+      throw new Problem(
+        "Answers are being reviewed. Join again when discussion starts.",
+      );
     if (room.phase === "COMPLETED" || room.phase === "SYNTHESIZING_MEMORY")
       throw new Problem("This session has ended.");
     if (roster.length >= MAX_PARTICIPANTS)

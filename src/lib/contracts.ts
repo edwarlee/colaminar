@@ -31,17 +31,47 @@ export const phaseLabels: Record<Phase, string> = {
 // Validated model output and persisted JSON. Keep the Memory field names versioned.
 const line = z.string().trim().min(1).max(2400),
   list = z.array(line).max(24);
+export const modes = z.enum(["Learn", "Exam"]);
+export const formats = z.enum(["Auto", "Multiple choice", "Short answer"]);
+export type Format = z.infer<typeof formats>;
+export type Mode = z.infer<typeof modes>;
+export const agendaItem = z.object({
+  name: line,
+  difficulty: line,
+  format: formats.optional(),
+});
 export const planSchema = z.object({
   subject: line,
   subject_tags: list,
   concepts: z
-    .array(
-      z.object({ name: line, difficulty: line, intro: line, question: line }),
-    )
+    .array(agendaItem.pick({ name: true, difficulty: true }))
     .min(3)
     .max(6),
 });
-export type Plan = z.infer<typeof planSchema>;
+export type Concept = z.infer<typeof agendaItem> & {
+  intro: string;
+  question: string;
+  options?: string[];
+  practice?: "Practice" | "Verification" | "Simpler";
+  recap?: string;
+};
+export type Plan = Omit<z.infer<typeof planSchema>, "concepts"> & {
+  mode?: Mode;
+  minutes?: number;
+  concepts: Concept[];
+  pending?: { label: string; started: number };
+};
+export const feedbackSchema = z.object({
+  verdict: z.enum(["Correct", "Partially correct", "Incorrect", "Self-review"]),
+  reason: line,
+  hint: line,
+});
+export type Feedback = z.infer<typeof feedbackSchema>;
+export type PersonalWork = {
+  feedback?: Feedback;
+  revision?: { answer: string; feedback: Feedback };
+  thread?: { question: string; reply: string }[];
+};
 export const pairingSchema = z.object({
   explainer: z.string().nullable(),
   partners: list,
@@ -50,6 +80,7 @@ export const pairingSchema = z.object({
   evaluations: z.array(
     z.object({
       user_id: z.string(),
+      feedback: feedbackSchema,
       understood_points: list,
       misconceptions: list,
       mastery_estimate: z.number().min(0).max(1),
@@ -144,6 +175,7 @@ export type RoomView = {
   transcripts: Message[];
   submitted: number;
   answered: boolean;
+  personal?: PersonalWork & { answer: string };
   spotlight: Omit<Pairing, "evaluations"> | null;
   check: CheckIn | null;
   checks: number;

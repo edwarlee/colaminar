@@ -397,3 +397,40 @@
     justify-content: center;
   }
 }
+
+/* Activity status and study controls */
+.study .task-progress {
+  align-items: center;
+  text-align: center;
+  padding: var(--space-8) 0;
+}
+.study .stage summary {
+  cursor: pointer;
+  color: var(--active);
+  font-size: var(--label);
+  padding-block: 12px;
+}
+.study .stage details[open] {
+  padding-bottom: 12px;
+}
+.study .stage .choices {
+  max-height: none;
+  min-width: 0;
+}
+.study .stage .choices label {
+  align-items: baseline;
+  padding: 8px;
+}
+.study .stage input[type="radio"] {
+  accent-color: var(--accent);
+}
+.study .stage ol:not(.agenda) {
+  padding-left: 24px;
+}
+.study select.cl-input {
+  width: 100%;
+  min-width: 0;
+}
+.study .stage .cl-row {
+  flex-wrap: wrap;
+}

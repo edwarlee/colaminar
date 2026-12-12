@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { choices } from "./contracts";
+import { choices, agendaItem, formats } from "./contracts";
 import { textLimits } from "./config/limits";
 
 // The operation comes from the URL. Callers supply only the fields for that operation.
@@ -10,7 +10,24 @@ export const roomCommand = z.discriminatedUnion("op", [
     op: z.literal("view"),
     after: z.number().int().nonnegative().default(0),
   }),
-  z.object({ op: z.literal("advance") }),
+  z.object({ op: z.literal("advance"), override: z.boolean().optional() }),
+  z.object({
+    op: z.literal("agenda"),
+    items: z.array(agendaItem).min(1).max(12),
+    minutes: z.number().int().min(5).max(240),
+  }),
+  z.object({
+    op: z.literal("problem"),
+    kind: z.enum(["Replace", "Practice", "Verification", "Simpler"]),
+    format: formats,
+    index: z.number().int().nonnegative(),
+  }),
+  z.object({ op: z.literal("revisit"), method: z.enum(["Peer", "AI"]) }),
+  z.object({ op: z.literal("followup"), question: messageText }),
+  z.object({
+    op: z.literal("revise"),
+    answer: z.string().trim().min(1).max(textLimits.answer),
+  }),
   z.object({ op: z.literal("ready") }),
   z.object({ op: z.literal("end") }),
   z.object({
@@ -46,7 +63,19 @@ export const roomCommand = z.discriminatedUnion("op", [
 export type RoomCommand = z.infer<typeof roomCommand>;
 export type StudyCommand = Extract<
   RoomCommand,
-  { op: "advance" | "ready" | "end" | "answer" | "check" }
+  {
+    op:
+      | "agenda"
+      | "problem"
+      | "revisit"
+      | "followup"
+      | "revise"
+      | "advance"
+      | "ready"
+      | "end"
+      | "answer"
+      | "check";
+  }
 >;
 export type VoiceCommand = Extract<
   RoomCommand,

@@ -43,6 +43,14 @@ export async function roomSnapshot(
     .from(answers)
     .where(currentConcept(room));
   const ownResponse = rows.find((a) => a.user === me.id);
+  const [own] =
+    ownResponse?.hasAnswer &&
+    (room.phase === "PEER_EXPLAIN" || room.phase === "COMPREHENSION_CHECK")
+      ? await db
+          .select({ answer: answers.answer, evaluation: answers.evaluation })
+          .from(answers)
+          .where(and(currentConcept(room), eq(answers.user, me.id)))
+      : [];
   const feed = (
     await db
       .select({
@@ -98,6 +106,14 @@ export async function roomSnapshot(
     transcripts: feed.filter((m) => m.kind === "voice"),
     submitted: rows.filter((row) => row.hasAnswer).length,
     answered: !!ownResponse?.hasAnswer,
+    personal: own?.answer
+      ? {
+          answer: own.answer,
+          feedback: own.evaluation?.feedback,
+          revision: own.evaluation?.revision,
+          thread: own.evaluation?.thread,
+        }
+      : undefined,
     check: ownResponse?.check ?? null,
     checks: rows.filter((a) => a.check).length,
     mastery: mastery(rows),

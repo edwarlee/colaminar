@@ -10,6 +10,7 @@ import { api, guest } from "../client";
 import { Page, useApp } from "../shell";
 import { Participants } from "./Participants";
 import { VoiceControls } from "./VoiceControls";
+import { Progress } from "../Progress";
 import { StudyStage } from "./StudyStage";
 import { Conversation } from "./Conversation";
 import { joinRoom } from "./requests";
@@ -58,7 +59,7 @@ export function StudyRoom() {
 
 function Workspace({ code, me }: { code: string; me: Profile }) {
   const { run, notify, busy } = useApp();
-  const { room, disconnected, act, sendChat } = useRoom(code, me.id);
+  const { room, disconnected, act, sendChat, progress } = useRoom(code, me.id);
   const [ending, setEnding] = useState(false);
   const [chat, setChatOpen] = useState(false);
   useEffect(() => {
@@ -143,12 +144,16 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         <div className="center stack">
           <section className={glass("reading") + " stage stack"}>
             {/* Reset drafts only when the phase or concept changes. */}
-            <StudyStage
-              key={room.phase + room.index}
-              room={room}
-              userId={me.id}
-              act={act}
-            />
+            {progress ? (
+              <Progress label={progress} large={progress.includes("Memory")} />
+            ) : (
+              <StudyStage
+                key={room.phase + room.index}
+                room={room}
+                userId={me.id}
+                act={act}
+              />
+            )}
           </section>
           <div className="toolbar cl-row">
             {room.phase !== "SYNTHESIZING_MEMORY" && (

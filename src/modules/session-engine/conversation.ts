@@ -4,6 +4,7 @@ import type { DB } from "@/db";
 import { rooms, messages, type StudyRoom } from "@/db/schema";
 import { Problem } from "@/lib/contracts";
 import { roomTiming } from "@/lib/config/limits";
+import { sharedContext } from "./context";
 import { reply, structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 import { sameVersion, postMessage, recordEvent } from "./store";
@@ -16,8 +17,7 @@ async function discussionContext(db: DB, room: StudyRoom) {
     .orderBy(desc(messages.created))
     .limit(40);
   return {
-    phase: room.phase,
-    concept: room.plan.concepts[room.idx],
+    ...sharedContext(room, recent[0]?.text ?? ""),
     discussion: recent
       .reverse()
       .filter(
@@ -25,7 +25,11 @@ async function discussionContext(db: DB, room: StudyRoom) {
           m.kind !== "voice" ||
           Date.now() - m.created.getTime() < roomTiming.voiceContextMs,
       )
-      .map(({ kind, text }) => ({ kind, text })),
+      .slice(-20)
+      .map(({ kind, text }, i, rows) => ({
+        kind,
+        text: text.slice(0, i === rows.length - 1 ? 4000 : 500),
+      })),
   };
 }
 async function streamReply(db: DB, room: StudyRoom) {
@@ -62,6 +66,12 @@ export async function sendChat(
   userId: string,
   text: string,
 ) {
+  if (
+    /@ai\b/i.test(text) &&
+    room.plan.mode === "Exam" &&
+    ["LOBBY", "CONCEPT_INTRO", "DIAGNOSTIC_SUBMIT"].includes(room.phase)
+  )
+    throw new Problem("AI hints open after everyone submits in Exam mode.");
   await postMessage(db, room, "human", text, userId);
   if (/@ai\b/i.test(text)) await streamReply(db, room);
 }

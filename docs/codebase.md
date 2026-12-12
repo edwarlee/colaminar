@@ -11,6 +11,10 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 | Colors, materials, type or motion | [Design tokens](../src/design/tokens.css) | [Appearance](../src/design/appearance.tsx) and [shared controls](../src/design/components.tsx) |
 | Room layout or roster | [StudyRoom](../src/product/room/StudyRoom.tsx) | [Participants](../src/product/room/Participants.tsx) and [room snapshot](../src/modules/session-engine/snapshot.ts) |
 | Question, private answer or check-in | [StudyStage](../src/product/room/StudyStage.tsx) | [Submission transaction](../src/modules/session-engine/submissions.ts) |
+| Learn and Exam, agenda and formats | [Agenda](../src/product/room/Agenda.tsx), [new room](../src/product/start.tsx) | [On-demand generation](../src/modules/session-engine/problems.ts) and [input schemas](../src/lib/room-commands.ts) |
+| Private follow-ups and revisions | [PersonalFeedback](../src/product/room/PersonalFeedback.tsx) | [Private writes](../src/modules/session-engine/private-work.ts) and [personal projection](../src/modules/session-engine/snapshot.ts) |
+| Practice, verification and check-in gates | [NextProblem](../src/product/room/NextProblem.tsx) | [Readiness and generation lock](../src/modules/session-engine/progression.ts) |
+| Earlier questions and study material | [Context selection](../src/modules/session-engine/context.ts) | [Group chat](../src/modules/session-engine/conversation.ts) and [progress indicator](../src/product/Progress.tsx) |
 | Phase order, host or explainer permissions | [nextStep and transitions](../src/modules/session-engine/phases.ts) | [Command dispatch and permissions](../src/modules/session-engine/actions.ts) |
 | Chat, transcripts or AI nudges | [Conversation](../src/product/room/Conversation.tsx) | [Discussion context and streaming](../src/modules/session-engine/conversation.ts) |
 | AI wording or model choice | [Prompts](../src/lib/ai/prompts.ts) | [Model selection and validation](../src/lib/ai/models.ts) |
@@ -26,8 +30,12 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 1. In `StudyStage.tsx`, look for `PrivateSubmission`. The form holds the draft locally. Its parent keys the stage by phase and concept so ordinary room refreshes preserve the draft.
 2. [useRoom](../src/product/room/use-room.ts) adds the version the student saw. [roomRequest](../src/product/room/requests.ts) puts the operation in the URL. [api](../src/product/client.ts) sends the request to `POST /api/rooms/{code}/answer`.
 3. The [route handler](../src/app/api/%5B...path%5D/route.ts) resolves identity. `runRoomCommand` checks membership and validates the input with [roomCommand](../src/lib/room-commands.ts). The server checks the version before applying study actions.
-4. `saveSubmission` locks the room while saving and counting answers. The last submission starts discussion. The host can also advance early. `advancePhase` calls the facilitator outside the transaction and compares the version again before publishing the spotlight. Evaluations stay on the private answer rows.
-5. [Event writes](../src/modules/session-engine/store.ts) trigger Supabase refresh notifications. Clients fetch their own `roomSnapshot` on notification and also poll. Embedded mode uses polling alone. The room view contains submission counts, group mastery and the viewer's own status.
+4. `saveSubmission` locks the room while saving and counting answers. The last submission starts a review. The host can retry a failed review after all submissions are saved. `withGeneration` claims a version, checks readiness under lock and publishes a pending label. AI work runs outside the transaction. Only the matching version can publish a result. Evaluations, one revision and follow-up turns stay on the private answer row. Never copy the follow-up thread to shared chat, Memory synthesis or training exports.
+5. [Event writes](../src/modules/session-engine/store.ts) trigger Supabase refresh notifications. Clients fetch their own `roomSnapshot` on notification and also poll. Embedded mode uses polling alone. The room view contains submission counts, group mastery and the viewer's own feedback after review.
+
+## Adaptive questions
+
+The plan starts as an ordered outline. A blank question means the problem is still to be generated. The host can edit the outline only in the lobby. Extra practice inserts a new item immediately after the current problem. Earlier indices remain stable for answers, events and Memory. Revisiting an explanation keeps the existing problem and clears the check-ins. Earlier rooms may have ready-made questions and no mode or format. Treat those as Learn and Auto. Session length guides the facilitator and never ends a room automatically.
 
 ## Safe places to tweak
 

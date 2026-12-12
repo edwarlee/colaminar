@@ -98,7 +98,8 @@ export function Detail() {
             </p>
             {q.misconceptions_resolved.map((x, j) => (
               <p key={j}>
-                {x.misconception} → {x.resolution}
+                <MathText text={x.misconception} /> →{" "}
+                <MathText text={x.resolution} />
               </p>
             ))}
           </article>

@@ -2,14 +2,20 @@ import {
   planSchema,
   pairingSchema,
   type Memory,
-  type Plan,
+  type Mode,
 } from "@/lib/contracts";
 import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 import { textLimits } from "@/lib/config/limits";
 import type { Answer, StudyRoom } from "@/db/schema";
 
-export function buildPlan(topic: string, source: string, previous: Memory[]) {
+export function buildPlan(
+  topic: string,
+  source: string,
+  previous: Memory[],
+  mode: Mode,
+  minutes: number,
+) {
   const review = previous
     .flatMap((m) => m.participant_profiles.flatMap((p) => p.weaknesses))
     .slice(0, 3);
@@ -22,63 +28,54 @@ export function buildPlan(topic: string, source: string, previous: Memory[]) {
     prompts.plan,
     {
       topic,
+      mode,
+      minutes,
       material: source.slice(0, textLimits.material),
       previous: previous.map((m) => ({
         review: m.participant_profiles,
         qa: m.qa_pairs,
       })),
     },
-    () =>
-      ({
-        subject: topic,
-        subject_tags: topic
-          .toLowerCase()
-          .split(/[, :]+/)
-          .filter((s) => s.length > 3)
-          .slice(0, 3),
-        concepts: [
-          {
-            name: review.length
-              ? "Review · " + review[0].slice(0, 80)
-              : "Core idea",
-            difficulty: "introductory",
-            intro: review.length
-              ? "Start with a point from your previous session."
-              : "Explain the idea in everyday language before using a formula.",
-            question:
-              "How would you explain " +
-              (review[0] ?? topic) +
-              " to a classmate who is new to it?",
-          },
-          {
-            name: "Worked example",
-            difficulty: "intermediate",
-            intro: excerpt
-              ? "From your notes: " + excerpt
-              : "Choose an example with just enough detail to test the idea.",
-            question:
-              "How would you apply " +
-              topic +
-              " to a specific example? Show your reasoning.",
-          },
-          {
-            name: "Limits and assumptions",
-            difficulty: "advanced",
-            intro: "Change one condition of your example.",
-            question:
-              "When might your approach to " + topic + " fail, and why?",
-          },
-        ],
-      }) satisfies Plan,
-  );
+    () => ({
+      subject: topic,
+      subject_tags: topic
+        .toLowerCase()
+        .split(/[, :]+/)
+        .filter((s) => s.length > 3)
+        .slice(0, 3),
+      concepts: [
+        {
+          name: review.length
+            ? "Review · " + review[0].slice(0, 80)
+            : "Core idea",
+          difficulty: "introductory",
+        },
+        { name: "Worked example", difficulty: "intermediate" },
+        { name: "Limits and assumptions", difficulty: "advanced" },
+      ],
+    }),
+  ).then((plan) => ({
+    ...plan,
+    mode,
+    minutes,
+    concepts: plan.concepts.map((item, i) => ({
+      ...item,
+      intro: i === 1 && excerpt ? "From your notes: " + excerpt : "",
+      question: "",
+    })),
+  }));
 }
-export function chooseExplainer(room: StudyRoom, submissions: Answer[]) {
+export function chooseExplainer(
+  room: Pick<StudyRoom, "plan" | "idx">,
+  submissions: Pick<Answer, "answer" | "user" | "level">[],
+) {
   const valid = submissions.filter((a) => a.answer);
   const ids = valid.map((a) => a.user);
   const schema = pairingSchema.refine(
     (p) =>
       (p.explainer === null || ids.includes(p.explainer)) &&
       p.partners.every((id) => ids.includes(id)) &&
+      p.evaluations.length === ids.length &&
       ids.every((id) => p.evaluations.some((e) => e.user_id === id)),
   );
   return structured(
@@ -86,6 +83,7 @@ export function chooseExplainer(room: StudyRoom, submissions: Answer[]) {
     prompts.pair,
     {
       concept: room.plan.concepts[room.idx],
+      mode: room.plan.mode ?? "Learn",
       answers: valid.map((a) => ({
         user_id: a.user,
         answer: a.answer,
@@ -108,6 +106,11 @@ export function chooseExplainer(room: StudyRoom, submissions: Answer[]) {
         misconceptions: [],
         evaluations: valid.map((a) => ({
           user_id: a.user,
+          feedback: {
+            verdict: "Self-review" as const,
+            reason: "Practice mode cannot grade your reasoning.",
+            hint: "Which assumption supports your first step?",
+          },
           understood_points: [],
           misconceptions: [],
           mastery_estimate: a.level! / 5,

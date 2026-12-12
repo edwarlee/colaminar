@@ -98,7 +98,8 @@ A user (guest or logged-in) creates a room by providing:
 
 The backend calls Nebius (Reasoning tier) once to generate a **Study Plan JSON**:
 - `subject` & `subject_tags[]` (standardized tags, laying groundwork for future matching)
-- Ordered list of `concepts[]` (3–6 core concepts with difficulty & starter diagnostic questions)
+- Ordered list of `concepts[]` with 3–6 suggested concepts and difficulty. In the lobby the host can add, remove, reorder and edit concepts, change session length and prepare or regenerate individual problems.
+- Learn and Exam share the group loop. Exam withholds AI hints until everyone submits and requests stricter feedback. Problems are generated on demand in Auto, Multiple choice or Short answer format. The requested duration guides planning.
 
 ### 4.2 Server-Authoritative Phase Loop
 Each concept cycles through clean, discrete phases stored in `rooms.phase`:
@@ -108,27 +109,29 @@ stateDiagram-v2
     [*] --> LOBBY
     LOBBY --> CONCEPT_INTRO: Host starts session
     CONCEPT_INTRO --> DIAGNOSTIC_SUBMIT: AI posts concept + question
-    DIAGNOSTIC_SUBMIT --> PEER_EXPLAIN: All submitted OR timer/host advances
+    DIAGNOSTIC_SUBMIT --> PEER_EXPLAIN: All submitted and reviewed
     PEER_EXPLAIN --> COMPREHENSION_CHECK: Explainer finishes / host advances
-    COMPREHENSION_CHECK --> CONCEPT_INTRO: Next concept
+    COMPREHENSION_CHECK --> PEER_EXPLAIN: Revisit with a partner or AI
+    COMPREHENSION_CHECK --> CONCEPT_INTRO: Practice, verify or advance
     COMPREHENSION_CHECK --> SYNTHESIZING_MEMORY: Host ends session / all concepts done
     SYNTHESIZING_MEMORY --> COMPLETED: Memory JSON saved
 ```
 
 1. **`LOBBY`:** Students join via shareable URL or 6-character room code (max 8 participants in v1). They can test/join the LiveKit voice room and toggle opt-in transcription.
 2. **`CONCEPT_INTRO`:** AI briefly frames the active concept (based on the topic, uploaded PDF, or past Memory weak spots) and transitions to a practice/diagnostic prompt.
-3. **`DIAGNOSTIC_SUBMIT` (Private Submissions):** Every student submits their own answer/reasoning privately (`submissions` table; hidden from peers until reveal so nobody copies).
+3. **`DIAGNOSTIC_SUBMIT` (Private Submissions):** Every student submits their own answer/reasoning privately (`submissions` table; visible only to the author).
 4. **`PEER_EXPLAIN` (Core Differentiator):**
    - Backend sends all private submissions to Nebius (Reasoning tier).
    - AI analyzes each student's answer, identifies **who grasped the concept** and **specific misconceptions**, and selects a **Peer Explainer** + optional **Peer Partner(s)**.
+   - After everyone submits, each student sees their own verdict, reasoning and hint and can ask private follow-up questions. The shared chat never receives private feedback.
    - Stage spotlights the chosen student with a clear coaching cue (e.g., *"Maya nailed the base case—Maya, walk Alex through why `dp[0]` starts at 1, and Alex try restating it in your own words!"*).
    - Students discuss over **live voice** (and/or chat). If everyone struggled, the AI gives a Socratic hint first instead of forcing a blind explanation.
-5. **`COMPREHENSION_CHECK`:** Quick 1-click confidence check (`Got it` / `Still fuzzy` / `Need another example`) + optional short restatement. Updates the live per-concept group mastery state.
+5. **`COMPREHENSION_CHECK`:** Quick 1-click confidence check (`Got it` / `Still fuzzy` / `Need another example`) + optional short restatement. Each student can submit one optional revision with feedback. Everyone must check in before the next concept. If anyone is unsure, offer a simpler problem, a different explanation or another peer discussion. The host can explicitly confirm continuing anyway. Practice and verification problems are optional. A deliberate early end remains available.
 6. **`SYNTHESIZING_MEMORY` → `COMPLETED`:** When the host ends the session (or finishes the agenda), the backend sends the full structured room record (concepts, submissions, chat, buffered voice transcripts, comprehension checks) to Nebius (Reasoning tier) to produce the validated **Session Memory JSON** and persist it to `session_memories`.
 
 ### 4.3 Multi-User AI Triggers & Anti-Spam Rules
 How the AI stays aware of both **chat** and **spoken voice** without interrupting every sentence:
-- **Explicit `@AI` / "Ask AI" Button:** Always triggers an immediate streaming response from Nebius (Fast tier) using the latest room phase + recent chat + last ~2 minutes of voice transcript buffer.
+- **Explicit `@AI` / "Ask AI" Button:** When hints are available, streams a response using the current problem, recent chat and voice, compact prior problem history and up to three relevant excerpts from the source material.
 - **Voice Transcript Buffering:** Final Deepgram utterances are appended to `voice_transcript_chunks` (and broadcast via Supabase Realtime). They do **not** trigger the AI on every utterance.
 - **Smart Silence / Confusion Nudges:** During `PEER_EXPLAIN`, a client-driven heartbeat (debounced via server lock, e.g., every 20–30s when new transcript chunks arrived or after ~30s of silence/confusion signals) calls `POST /api/rooms/[id]/nudge`. The Fast model returns `{ shouldIntervene: boolean, message?: string, hintType?: ... }`. It only posts to chat when genuinely helpful (e.g., a misconception is repeated unchecked, or the group is stuck in silence).
 

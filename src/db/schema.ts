@@ -10,7 +10,14 @@ import {
   serial,
   index,
 } from "drizzle-orm/pg-core";
-import type { CheckIn, Memory, Pairing, Plan, Phase } from "@/lib/contracts";
+import type {
+  PersonalWork,
+  CheckIn,
+  Memory,
+  Pairing,
+  Plan,
+  Phase,
+} from "@/lib/contracts";
 
 const id = () => uuid("id").defaultRandom().primaryKey(),
   time = (name = "created_at") =>
@@ -102,7 +109,9 @@ export const answers = pgTable(
     level: integer("confidence_before"),
     check: text("check_in").$type<CheckIn>(),
     takeaway: text("takeaway"),
-    evaluation: jsonb("ai_evaluation").$type<Pairing["evaluations"][number]>(),
+    evaluation: jsonb("ai_evaluation").$type<
+      Pairing["evaluations"][number] & PersonalWork
+    >(),
     created: time(),
   },
   (t) => [primaryKey({ columns: [t.room, t.user, t.idx] })],

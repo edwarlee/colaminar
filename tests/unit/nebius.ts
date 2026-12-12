@@ -125,3 +125,60 @@ test("Memory repairs a missing student and maps profiles by label even when reor
   assert.equal(result.qa_pairs[0].question, concept.question);
   assert.equal(result.concepts_covered[0].group_mastery_score, 0);
 });
+
+test("Exam generation defers problems, enforces format and requests strict feedback", async (t) => {
+  const { buildPlan, chooseExplainer } =
+    await import("@/modules/session-engine/facilitator");
+  const { makeProblem } = await import("@/modules/session-engine/problems");
+  const outline = {
+    subject: "Mechanics",
+    subject_tags: ["Energy"],
+    concepts: ["Work", "Power", "Energy"].map((name) => ({
+      name,
+      difficulty: "introductory",
+    })),
+  };
+  const item = {
+    question: "Which unit measures energy?",
+    intro: "Select one.",
+    options: ["J", "N", "m", "s"],
+  };
+  const assessment = {
+    explainer: "a",
+    partners: ["b"],
+    cue: "Compare dimensions.",
+    misconceptions: [],
+    evaluations: ["a", "b"].map((user_id, i) => ({
+      user_id,
+      understood_points: [],
+      misconceptions: [],
+      mastery_estimate: 1 - i,
+      feedback: {
+        verdict: i ? "Incorrect" : "Correct",
+        reason: "Check the units.",
+        hint: "Consider force times distance.",
+      },
+    })),
+  };
+  const calls = mockProvider(
+    t,
+    [outline, { ...item, options: [] }, item, assessment].map((value) =>
+      JSON.stringify(value),
+    ),
+  );
+  const plan = await buildPlan("Energy", "", [], "Exam", 25);
+  assert.ok(plan.concepts.every((c) => !c.question));
+  assert.equal(calls.length, 1);
+  const room = { idx: 0, plan, source: "", title: "Energy", spotlight: null };
+  const generated = await makeProblem(room, 0, "Multiple choice");
+  assert.deepEqual(generated.options, item.options);
+  const result = await chooseExplainer(
+    { ...room, plan: { ...plan, concepts: [generated] } },
+    [
+      { user: "a", answer: "J", level: 5 },
+      { user: "b", answer: "m", level: 2 },
+    ],
+  );
+  assert.equal(result.evaluations[1].feedback.verdict, "Incorrect");
+  assert.match(calls[3].messages.at(-1)!.content, /"mode":"Exam"/);
+});

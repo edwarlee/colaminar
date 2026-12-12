@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { ArrowRight, FileText } from "lucide-react";
+import { Agenda, FormatPicker } from "./Agenda";
+import { NextProblem } from "./NextProblem";
+import { PersonalFeedback } from "./PersonalFeedback";
+import { Progress } from "../Progress";
+import { roomTiming } from "@/lib/config/limits";
+import type { Format } from "@/lib/contracts";
+import { ArrowRight } from "lucide-react";
 import {
   Button,
   Confidence,
@@ -14,7 +20,7 @@ import { useApp } from "../shell";
 import { MathText } from "../math";
 import { ParticipantAvatar } from "./Participants";
 
-type StageProps = {
+export type StageProps = {
   room: RoomView;
   userId: string;
   act: (command: StudyCommand) => Promise<void>;
@@ -24,62 +30,34 @@ export function StudyStage(props: StageProps) {
   const { room, userId } = props;
   const isHost = room.host === userId;
   const concept = room.plan.concepts[room.index];
+  const [format, setFormat] = useState<Format>(concept.format ?? "Auto");
+  const { busy } = useApp();
+  const job = room.plan.pending;
+  if (job && Date.now() - job.started < roomTiming.memoryRetryMs)
+    return <Progress label={job.label} started={job.started} />;
   if (room.phase === "SYNTHESIZING_MEMORY" || room.phase === "COMPLETED")
     return (
       <>
-        <Facilitator thinking />
-        <h2>Preparing your Memory…</h2>
+        <Progress large label="Creating your session Memory" />
         {room.retry && isHost && (
           <HostAction {...props} title="Retry Memory" op="end" />
         )}
       </>
     );
-  if (room.phase === "LOBBY")
-    return (
-      <>
-        <div className="between">
-          <h2>Study agenda</h2>
-          {room.pdf && (
-            <span className="small cl-row">
-              <FileText size={18} />
-              PDF included
-            </span>
-          )}
-        </div>
-        <ol className="agenda">
-          {room.plan.concepts.map((item, i) => (
-            <li className="ruled" key={i}>
-              <span className="small">{String(i + 1).padStart(2, "0")}</span>
-              <div className="group">
-                <h3>
-                  <MathText text={item.name} />
-                </h3>
-                <span className="small">{item.difficulty}</span>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <p>
-          Invite a classmate to compare answers and take turns explaining each
-          idea.
-        </p>
-        <div>
-          <HostAction {...props} title="Start session" />
-        </div>
-      </>
-    );
+  if (room.phase === "LOBBY") return <Agenda {...props} />;
   return (
     <>
       <div className="group">
         <p className="small">
-          Concept {room.index + 1} of {room.plan.concepts.length} ·{" "}
+          {room.plan.mode ?? "Learn"} · {concept.practice ?? "Problem"}{" "}
+          {room.index + 1} of {room.plan.concepts.length} ·{" "}
           {phaseLabels[room.phase]}
         </p>
         <h2>
           <MathText text={concept.name} />
         </h2>
       </div>
-      {room.phase === "CONCEPT_INTRO" && (
+      {room.phase === "CONCEPT_INTRO" && room.plan.mode !== "Exam" && (
         <p>
           <MathText text={concept.intro} />
         </p>
@@ -87,12 +65,45 @@ export function StudyStage(props: StageProps) {
       <p className="question">
         <MathText text={concept.question} />
       </p>
+      {!!concept.options?.length &&
+        (room.phase !== "DIAGNOSTIC_SUBMIT" || room.answered) && (
+          <ol>
+            {concept.options.map((o, i) => (
+              <li key={i}>
+                <MathText text={o} />
+              </li>
+            ))}
+          </ol>
+        )}
       {room.phase === "CONCEPT_INTRO" && (
-        <div>
+        <div className="group">
+          {isHost && (
+            <details>
+              <summary>Change problem</summary>
+              <div className="group">
+                <FormatPicker value={format} onChange={setFormat} />
+                <Button
+                  disabled={busy}
+                  variant="secondary"
+                  onClick={() =>
+                    props.act({
+                      op: "problem",
+                      kind: "Replace",
+                      index: room.index,
+                      format,
+                    })
+                  }
+                >
+                  Regenerate problem
+                </Button>
+              </div>
+            </details>
+          )}
           <HostAction {...props} title="Open private answers" />
         </div>
       )}
       {room.phase === "DIAGNOSTIC_SUBMIT" && <PrivateSubmission {...props} />}
+      {room.personal && <PersonalFeedback {...props} />}
       {room.phase === "PEER_EXPLAIN" && <PeerExplanation {...props} />}
       {room.phase === "COMPREHENSION_CHECK" && (
         <UnderstandingCheck {...props} />
@@ -122,17 +133,35 @@ function HostAction({
 function PrivateSubmission({ room, userId, act }: StageProps) {
   const { busy } = useApp();
   const isHost = room.host === userId;
+  const options = room.plan.concepts[room.index].options;
   const [answer, setAnswer] = useState("");
   const [level, setLevel] = useState<number | null>(null);
   return (
     <>
       {!room.answered ? (
         <>
-          <PrivateAnswer
-            value={answer}
-            maxLength={textLimits.answer}
-            onChange={(e) => setAnswer(e.target.value)}
-          />
+          {options?.length ? (
+            <fieldset className="choices">
+              <legend>Choose one answer</legend>
+              {options.map((option, i) => (
+                <label key={i}>
+                  <input
+                    type="radio"
+                    name="choice"
+                    checked={answer === option}
+                    onChange={() => setAnswer(option)}
+                  />
+                  <MathText text={option} />
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <PrivateAnswer
+              value={answer}
+              maxLength={textLimits.answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
+          )}
           <Confidence value={level} onChange={setLevel} />
           <Button
             disabled={busy || !level || !answer.trim()}
@@ -140,25 +169,27 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
               level !== null && act({ op: "answer", level, answer })
             }
           >
-            Submit privately
+            {busy ? "Saving your answer…" : "Submit privately"}
           </Button>
         </>
       ) : (
         <p role="status">
-          Your answer is in. The group will move on once everyone has submitted.
+          {room.submitted === room.members.length
+            ? "All answers saved."
+            : "Your answer is in. Waiting for the rest of the group."}
         </p>
       )}
       <div className="between">
         <span className="small">
           {room.submitted}/{room.members.length} submitted
         </span>
-        {isHost && (
+        {isHost && room.submitted === room.members.length && (
           <Button
             variant="secondary"
             disabled={busy}
             onClick={() => act({ op: "advance" })}
           >
-            Start discussion now
+            Retry review
           </Button>
         )}
       </div>
@@ -220,7 +251,7 @@ function PeerExplanation({ room, userId, act }: StageProps) {
 
 function UnderstandingCheck({ room, userId, act }: StageProps) {
   const [takeaway, setTakeaway] = useState("");
-  const isLastConcept = room.index === room.plan.concepts.length - 1;
+
   return (
     <>
       <label className="cl-field">
@@ -242,14 +273,7 @@ function UnderstandingCheck({ room, userId, act }: StageProps) {
         {room.checks}/{room.members.length} checked in
         {room.checks > 0 && " · " + Math.round(room.mastery * 100) + "% got it"}
       </p>
-      <div>
-        <HostAction
-          room={room}
-          userId={userId}
-          act={act}
-          title={isLastConcept ? "Finish and generate Memory" : "Next concept"}
-        />
-      </div>
+      <NextProblem room={room} userId={userId} act={act} />
     </>
   );
 }

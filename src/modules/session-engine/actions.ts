@@ -4,7 +4,9 @@ import { Problem, type Profile } from "@/lib/contracts";
 import { roomCommand, type StudyCommand } from "@/lib/room-commands";
 import { voiceToken } from "../voice-tokens";
 import { sendChat, maybeNudge } from "./conversation";
-import { advancePhase, finishSession } from "./phases";
+import { privateWork } from "./private-work";
+import { working } from "./progression";
+import { changeAgenda, advancePhase, finishSession } from "./phases";
 import { requireMembership } from "./rooms";
 import { roomSnapshot } from "./snapshot";
 import { staleRoom } from "./store";
@@ -18,17 +20,26 @@ async function applyStudyCommand(
   command: StudyCommand,
   version: unknown,
 ) {
-  if (version !== room.version) staleRoom();
+  if (working(room) || version !== room.version) staleRoom();
   if (command.op === "answer" || command.op === "check")
     return saveSubmission(db, room, userId, command);
 
+  if (command.op === "followup" || command.op === "revise")
+    return privateWork(db, room, userId, command);
   const explainerReady =
     command.op === "ready" &&
     room.phase === "PEER_EXPLAIN" &&
     room.spotlight?.explainer === userId;
   if (room.host !== userId && !explainerReady)
     throw new Problem("Only the host can move the group on.", 403);
-  if (command.op !== "end") return advancePhase(db, room);
+  if (
+    command.op === "agenda" ||
+    command.op === "problem" ||
+    command.op === "revisit"
+  )
+    return changeAgenda(db, room, command);
+  if (command.op !== "end")
+    return advancePhase(db, room, command.op === "advance" && command.override);
   if (room.phase === "LOBBY")
     throw new Problem("Start studying before generating a Memory.");
   return finishSession(db, room);
@@ -63,6 +74,11 @@ export async function runRoomCommand(
   switch (command.op) {
     case "view":
       return roomSnapshot(db, room, me, command.after);
+    case "agenda":
+    case "problem":
+    case "revisit":
+    case "followup":
+    case "revise":
     case "advance":
     case "ready":
     case "end":

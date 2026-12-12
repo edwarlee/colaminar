@@ -1,0 +1,58 @@
+import { and, eq } from "drizzle-orm";
+import type { DB } from "@/db";
+import {
+  answers,
+  events,
+  messages,
+  participants,
+  rooms,
+  type StudyRoom,
+} from "@/db/schema";
+import { Problem } from "@/lib/contracts";
+
+// Every phase write compares the version observed before any slow model calls.
+export const sameVersion = (room: StudyRoom) =>
+  and(eq(rooms.id, room.id), eq(rooms.version, room.version));
+
+export function staleRoom(): never {
+  throw new Problem("The room has moved on. Review the current step.", 409);
+}
+
+export const membership = (room: string, user: string) =>
+  and(eq(participants.room, room), eq(participants.user, user));
+
+export const currentConcept = (room: StudyRoom) =>
+  and(eq(answers.room, room.id), eq(answers.idx, room.idx));
+
+export async function recordEvent(
+  db: DB,
+  room: StudyRoom,
+  type: string,
+  author: string | null,
+  payload: unknown = {},
+) {
+  await db.insert(events).values({
+    room: room.id,
+    author,
+    type,
+    phase: room.phase,
+    idx: room.idx,
+    payload,
+  });
+}
+
+// The event triggers a Supabase refresh. Only the API returns message content.
+export async function postMessage(
+  db: DB,
+  room: StudyRoom,
+  kind: string,
+  text: string,
+  author: string | null = null,
+) {
+  const [row] = await db
+    .insert(messages)
+    .values({ room: room.id, kind, text, author })
+    .returning();
+  await recordEvent(db, room, kind, author, { text });
+  return row.id;
+}

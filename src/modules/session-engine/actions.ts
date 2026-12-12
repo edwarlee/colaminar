@@ -1,0 +1,93 @@
+import type { DB } from "@/db";
+import type { StudyRoom } from "@/db/schema";
+import { Problem, type Profile } from "@/lib/contracts";
+import { roomCommand, type StudyCommand } from "@/lib/room-commands";
+import { voiceToken } from "../voice-tokens";
+import { sendChat, maybeNudge } from "./conversation";
+import { advancePhase, finishSession } from "./phases";
+import { requireMembership } from "./rooms";
+import { roomSnapshot } from "./snapshot";
+import { staleRoom } from "./store";
+import { saveSubmission } from "./submissions";
+import { enableTranscription, updateVoice } from "./voice";
+
+async function applyStudyCommand(
+  db: DB,
+  room: StudyRoom,
+  userId: string,
+  command: StudyCommand,
+  version: unknown,
+) {
+  if (version !== room.version) staleRoom();
+  if (command.op === "answer" || command.op === "check")
+    return saveSubmission(db, room, userId, command);
+
+  const explainerReady =
+    command.op === "ready" &&
+    room.phase === "PEER_EXPLAIN" &&
+    room.spotlight?.explainer === userId;
+  if (room.host !== userId && !explainerReady)
+    throw new Problem("Only the host can move the group on.", 403);
+  if (command.op !== "end") return advancePhase(db, room);
+  if (room.phase === "LOBBY")
+    throw new Problem("Start studying before generating a Memory.");
+  return finishSession(db, room);
+}
+
+// Joining is handled separately. Every operation below requires existing membership.
+export async function runRoomCommand(
+  db: DB,
+  me: Profile,
+  code: string,
+  operation: string,
+  body: Record<string, unknown>,
+) {
+  const { room, participant } = await requireMembership(db, code, me);
+  if (
+    operation !== "view" &&
+    (room.phase === "COMPLETED" ||
+      (room.phase === "SYNTHESIZING_MEMORY" && operation !== "end"))
+  )
+    staleRoom();
+
+  // Ignore any operation supplied in JSON. The route determines which contract to parse.
+  const result = roomCommand.safeParse({ ...body, op: operation });
+  if (!result.success) {
+    if (result.error.issues[0]?.path[0] === "op")
+      throw new Problem("Unknown room action.", 404);
+    if (operation === "stt-token")
+      throw new Problem("Join voice and confirm transcription first.");
+    throw result.error;
+  }
+  const command = result.data;
+  switch (command.op) {
+    case "view":
+      return roomSnapshot(db, room, me, command.after);
+    case "advance":
+    case "ready":
+    case "end":
+    case "answer":
+    case "check":
+      await applyStudyCommand(db, room, me.id, command, body.version);
+      break;
+    case "chat":
+      await sendChat(db, room, me.id, command.text);
+      break;
+    case "nudge":
+      await maybeNudge(db, room);
+      break;
+    case "voice-token":
+      return voiceToken(room.id, me);
+    case "stt-token":
+      return enableTranscription(db, participant);
+    case "voice":
+    case "signal":
+    case "stop-stt":
+    case "transcripts":
+      await updateVoice(db, room, participant, command);
+      break;
+    default:
+      command satisfies never;
+  }
+  return {};
+}

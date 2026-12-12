@@ -1,0 +1,107 @@
+import { and, eq, gt, desc, asc, sql } from "drizzle-orm";
+import type { DB } from "@/db";
+import {
+  answers,
+  participants,
+  messages,
+  memories,
+  signals,
+  type StudyRoom,
+} from "@/db/schema";
+import type { Profile, RoomView } from "@/lib/contracts";
+import { roomTiming } from "@/lib/config/limits";
+import { membership, currentConcept } from "./store";
+import { mastery } from "./facilitator";
+
+// Project each student's view explicitly. Never include raw answers or another student's check-in.
+export async function roomSnapshot(
+  db: DB,
+  room: StudyRoom,
+  me: Profile,
+  afterSignalId: number,
+): Promise<RoomView> {
+  await db
+    .update(participants)
+    .set({ seen: new Date() })
+    .where(
+      and(
+        membership(room.id, me.id),
+        sql`${participants.seen} < now() - interval '5 seconds'`,
+      ),
+    );
+  const members = await db
+    .select()
+    .from(participants)
+    .where(eq(participants.room, room.id))
+    .orderBy(asc(participants.tone));
+  const rows = await db
+    .select({
+      hasAnswer: sql<boolean>`${answers.answer} is not null`,
+      user: answers.user,
+      check: answers.check,
+    })
+    .from(answers)
+    .where(currentConcept(room));
+  const ownResponse = rows.find((a) => a.user === me.id);
+  const feed = (
+    await db
+      .select({
+        id: messages.id,
+        kind: messages.kind,
+        author: messages.author,
+        text: messages.text,
+      })
+      .from(messages)
+      .where(eq(messages.room, room.id))
+      .orderBy(desc(messages.created))
+      .limit(200)
+  ).reverse();
+  const [memory] =
+    room.phase === "COMPLETED"
+      ? await db
+          .select({ id: memories.id })
+          .from(memories)
+          .where(eq(memories.room, room.id))
+      : [];
+  const incoming = await db
+    .select({ id: signals.id, from: signals.from, data: signals.data })
+    .from(signals)
+    .where(
+      and(
+        eq(signals.room, room.id),
+        eq(signals.to, me.id),
+        gt(signals.id, afterSignalId),
+        gt(signals.created, new Date(Date.now() - roomTiming.signalWindowMs)),
+      ),
+    )
+    .orderBy(asc(signals.id));
+  return {
+    id: room.id,
+    code: room.code,
+    title: room.title,
+    phase: room.phase,
+    version: room.version,
+    host: room.host,
+    plan: room.plan,
+    pdf: !!room.pdf,
+    index: room.idx,
+    spotlight: room.spotlight,
+    memoryId: memory?.id ?? null,
+    members: members.map((m) => ({
+      id: m.user,
+      name: m.name,
+      tone: m.tone,
+      online: Date.now() - m.seen.getTime() < roomTiming.onlineWindowMs,
+      voice: m.voice,
+    })),
+    messages: feed.filter((m) => m.kind !== "voice"),
+    transcripts: feed.filter((m) => m.kind === "voice"),
+    submitted: rows.filter((row) => row.hasAnswer).length,
+    answered: !!ownResponse?.hasAnswer,
+    check: ownResponse?.check ?? null,
+    checks: rows.filter((a) => a.check).length,
+    mastery: mastery(rows),
+    signals: incoming,
+    retry: Date.now() - room.changed.getTime() > roomTiming.memoryRetryMs,
+  };
+}

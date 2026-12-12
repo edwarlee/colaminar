@@ -1,0 +1,167 @@
+"use client";
+import {
+  useEffect,
+  useState,
+  createContext,
+  useContext,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import { Settings, LibraryBig, LogIn, X } from "lucide-react";
+import { Wallpaper } from "@/design/appearance";
+import { AppearanceControls } from "@/design/AppearanceControls";
+import {
+  Button,
+  IconButton,
+  Wordmark,
+  Notification,
+  glass,
+} from "@/design/components";
+import type { Profile, Config } from "@/lib/contracts";
+import { api, configure } from "./client";
+import "./product.css";
+
+type Session = { me: Profile | null; config: Config };
+type App = Session & {
+  run: (fn: () => Promise<unknown>) => Promise<void>;
+  busy: boolean;
+  notify: (s: string) => void;
+  fail: (e: unknown) => void;
+  pause: (v: boolean) => void;
+};
+const Context = createContext<App | null>(null);
+export function useApp() {
+  const app = useContext(Context);
+  if (!app) throw Error("Mount Shell before using useApp");
+  return app;
+}
+export function Shell({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, notify] = useState("");
+  const [paused, pause] = useState(false);
+  const fail = (e: unknown) =>
+    setError(
+      e instanceof Error ? e.message : "Something went wrong. Try again.",
+    );
+  async function run(fn: () => Promise<unknown>) {
+    setError("");
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    let active = true;
+    configure()
+      .then(async (config) => {
+        const { me } = await api<Pick<Session, "me">>("me");
+        if (active) setSession({ config, me });
+      })
+      .catch(fail);
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (notice) {
+      const t = setTimeout(() => notify(""), 3200);
+      return () => clearTimeout(t);
+    }
+  }, [notice]);
+  const signedIn = session?.me && !session.me.guest;
+  return (
+    <div className="study">
+      <Wallpaper paused={paused} />
+      <header className="mast between">
+        <Link href="/" aria-label="Colaminar home">
+          <Wordmark />
+        </Link>
+        <nav className="cl-row">
+          {signedIn ? (
+            <>
+              <Link href="/memory" className="navlink">
+                <LibraryBig size={19} />
+                Memory
+              </Link>
+              <Link href="/settings" aria-label="Settings" className="navlink">
+                <Settings size={19} />
+              </Link>
+            </>
+          ) : (
+            <Link href="/auth" className="navlink">
+              <LogIn size={18} />
+              {session?.me ? "Claim account" : "Sign in"}
+            </Link>
+          )}
+          <AppearanceControls />
+        </nav>
+      </header>
+      {error && (
+        <div role="alert" className={glass("reading") + " issue between"}>
+          {error}
+          <IconButton label="Dismiss error" onClick={() => setError("")}>
+            <X size={18} />
+          </IconButton>
+          {!session && <Button onClick={() => location.reload()}>Retry</Button>}
+        </div>
+      )}
+      {session ? (
+        <Context.Provider
+          value={{ ...session, run, busy, notify, fail, pause }}
+        >
+          {children}
+          {(!session.config.ai || !session.config.cloud) && (
+            <footer>
+              {!session.config.cloud && "Local data"}
+              {!session.config.ai && (!session.config.cloud ? " · " : "")}
+              {!session.config.ai && "Practice facilitator · no AI assessment"}
+            </footer>
+          )}
+        </Context.Provider>
+      ) : (
+        !error && (
+          <main className="surface compact" role="status">
+            Opening your study space…
+          </main>
+        )
+      )}
+      <Notification text={notice} onDismiss={() => notify("")} />
+    </div>
+  );
+}
+export function Page({
+  title,
+  children,
+  wide = false,
+}: {
+  title: string;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  return (
+    <main
+      className={
+        glass("reading") + " surface stack " + (wide ? "wide" : "compact")
+      }
+    >
+      <h1>{title}</h1>
+      {children}
+    </main>
+  );
+}
+export function Claim({ id }: { id?: string }) {
+  return (
+    <Link
+      className="cl-button cl-primary"
+      href={"/auth?claim=1" + (id ? "&memory=" + id : "")}
+    >
+      Claim account to save
+    </Link>
+  );
+}

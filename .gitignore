@@ -173,3 +173,8 @@ CLAUDE.local.md
 *.pid
 *.seed
 *.pid.lock
+
+# Embedded Postgres development data
+.colaminar*/
+# Local operator exports
+*.jsonl

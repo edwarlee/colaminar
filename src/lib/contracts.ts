@@ -1,0 +1,163 @@
+import { z } from "zod";
+import { textLimits } from "./config/limits";
+
+export const nameSchema = z.string().trim().min(1).max(textLimits.displayName);
+export const phases = [
+  "LOBBY",
+  "CONCEPT_INTRO",
+  "DIAGNOSTIC_SUBMIT",
+  "PEER_EXPLAIN",
+  "COMPREHENSION_CHECK",
+  "SYNTHESIZING_MEMORY",
+  "COMPLETED",
+] as const;
+export type Phase = (typeof phases)[number];
+export const choices = z.enum([
+  "Got it",
+  "Still fuzzy",
+  "Need another example",
+]);
+export type CheckIn = z.infer<typeof choices>;
+export const phaseLabels: Record<Phase, string> = {
+  LOBBY: "Lobby",
+  CONCEPT_INTRO: "Introduction",
+  DIAGNOSTIC_SUBMIT: "Private answers",
+  PEER_EXPLAIN: "Peer explanation",
+  COMPREHENSION_CHECK: "Understanding",
+  SYNTHESIZING_MEMORY: "Preparing Memory",
+  COMPLETED: "Completed",
+};
+
+// Validated model output and persisted JSON. Keep the Memory field names versioned.
+const line = z.string().trim().min(1).max(2400),
+  list = z.array(line).max(24);
+export const planSchema = z.object({
+  subject: line,
+  subject_tags: list,
+  concepts: z
+    .array(
+      z.object({ name: line, difficulty: line, intro: line, question: line }),
+    )
+    .min(3)
+    .max(6),
+});
+export type Plan = z.infer<typeof planSchema>;
+export const pairingSchema = z.object({
+  explainer: z.string().nullable(),
+  partners: list,
+  cue: line,
+  misconceptions: list,
+  evaluations: z.array(
+    z.object({
+      user_id: z.string(),
+      understood_points: list,
+      misconceptions: list,
+      mastery_estimate: z.number().min(0).max(1),
+    }),
+  ),
+});
+export type Pairing = z.infer<typeof pairingSchema>;
+export const memorySchema = z.object({
+  schema_version: z.literal("v1"),
+  subject: line,
+  subject_tags: list,
+  session_title: line,
+  concepts_covered: z.array(
+    z.object({
+      concept_id: line,
+      name: line,
+      difficulty: line,
+      group_mastery_score: z.number().min(0).max(1),
+      key_takeaway: line,
+    }),
+  ),
+  qa_pairs: z.array(
+    z.object({
+      concept_id: line,
+      question: line,
+      ideal_answer: line,
+      misconceptions_resolved: z.array(
+        z.object({ misconception: line, resolution: line }),
+      ),
+    }),
+  ),
+  peer_explanations: z.array(
+    z.object({
+      concept_id: line,
+      explainer_user_id: line,
+      listener_user_ids: list,
+      explanation_summary: line,
+      effectiveness: line,
+    }),
+  ),
+  participant_profiles: z.array(
+    z.object({
+      user_id: line,
+      strengths: list,
+      weaknesses: list,
+      recommended_next_topics: list,
+    }),
+  ),
+});
+export type Memory = z.infer<typeof memorySchema>;
+
+// Public API projections. Database rows can contain private information.
+export type Profile = {
+  id: string;
+  name: string;
+  guest: boolean;
+  university: string;
+  consent: boolean;
+};
+export type Config = {
+  cloud: boolean;
+  ai: boolean;
+  voice: boolean;
+  stt: boolean;
+};
+export type RecordView = { id: string; date: string; summary: Memory };
+export type Member = {
+  id: string;
+  name: string;
+  tone: number;
+  online: boolean;
+  voice: string;
+};
+export type Message = {
+  id: string;
+  kind: string;
+  author: string | null;
+  text: string;
+};
+export type RoomView = {
+  id: string;
+  code: string;
+  host: string;
+  title: string;
+  plan: Plan;
+  phase: Phase;
+  version: number;
+  index: number;
+  pdf: boolean;
+  members: Member[];
+  messages: Message[];
+  transcripts: Message[];
+  submitted: number;
+  answered: boolean;
+  spotlight: Omit<Pairing, "evaluations"> | null;
+  check: CheckIn | null;
+  checks: number;
+  mastery: number;
+  memoryId: string | null;
+  signals: { id: number; from: string; data: RTCSessionDescriptionInit }[];
+  retry: boolean;
+};
+
+export class Problem extends Error {
+  constructor(
+    message: string,
+    public status = 400,
+  ) {
+    super(message);
+  }
+}

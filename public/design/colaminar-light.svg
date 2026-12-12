@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 652 144" width="652" height="144">
+  <title>Colaminar</title>
+  <g transform="scale(3)">
+  <defs>
+    <linearGradient id="a" x1="4" y1="30" x2="40" y2="4" gradientUnits="userSpaceOnUse"><stop stop-color="#2144ef"/><stop offset=".52" stop-color="#218afa"/><stop offset="1" stop-color="#41e5ec"/></linearGradient>
+    <linearGradient id="b" x1="1" y1="26" x2="45" y2="24" gradientUnits="userSpaceOnUse"><stop stop-color="#28c4fd"/><stop offset=".6" stop-color="#344bfa"/><stop offset="1" stop-color="#9571fa"/></linearGradient>
+    <linearGradient id="c" x1="9" y1="38" x2="41" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#1067fa"/><stop offset=".56" stop-color="#6045f5"/><stop offset="1" stop-color="#b268ff"/></linearGradient>
+  </defs>
+  <path d="M2 23C4 6 22-4 38 6c-16-3-18 17-36 17Z" fill="url(#a)"/>
+  <path d="M2 26c19 0 23-26 43-14-17-1-21 25-41 21Z" fill="url(#b)"/>
+  <path d="M6 36c18 3 21-19 40-18C35 22 33 46 15 43a24 24 0 0 1-9-7Z" fill="url(#c)"/>
+  <path d="M23 45c10-3 13-16 21-17-2 10-11 17-21 17Z" fill="url(#a)"/>
+  </g>
+  <g transform="translate(166 35)" fill="#111d39" fill-rule="evenodd">
+    <path transform="translate(0)" d="M65 19 55.8 24.5C51.1 16.3 44.6 12 35 12 20.7 12 11 22.8 11 38 11 53.2 20.7 64 35 64 44.7 64 51.6 59.4 56 51.5L65.4 56.8C59.3 68 48.8 74.4 34.9 74.4 14.6 74.4 0 59 0 38 0 17 14.6 1.6 34.9 1.6 48.6 1.6 59.2 8.1 65 19Z"/>
+    <path transform="translate(70)" d="M26.5 21.7C42.1 21.7 53 32.6 53 48S42.1 74.3 26.5 74.3 0 63.4 0 48 10.9 21.7 26.5 21.7ZM26.5 31.2C17 31.2 10.5 38.1 10.5 48S17 64.8 26.5 64.8 42.5 57.9 42.5 48 36 31.2 26.5 31.2Z"/>
+    <path transform="translate(132)" d="M0 0H10.5V55.5Q10.5 64 18.5 64H21V73.3H17.2Q0 73.3 0 56Z"/>
+    <path transform="translate(158)" d="M42 23H52.3V73H42V65.6C38.5 70.9 32.2 74.3 24.1 74.3 10.5 74.3 0 63.7 0 48S10.5 21.7 24.1 21.7C32.2 21.7 38.5 25.1 42 30.4ZM26.3 31.2C17.1 31.2 10.5 38.2 10.5 48S17.1 64.8 26.3 64.8C35.7 64.8 42.2 57.9 42.2 48S35.7 31.2 26.3 31.2Z"/>
+    <path transform="translate(221)" d="M0 23H10.4V29.6C13.6 24.7 19 21.7 25.6 21.7 32.8 21.7 38 24.9 40.9 30.4 44.8 24.8 50.7 21.7 58.2 21.7 70.1 21.7 77 29.4 77 42.1V73H66.5V43.5C66.5 35.6 62.9 31.3 56 31.3 48.4 31.3 43.7 36.9 43.7 45.4V73H33.2V43.5C33.2 35.6 29.6 31.3 22.8 31.3 15.2 31.3 10.5 36.9 10.5 45.4V73H0Z"/>
+    <path transform="translate(309)" d="M0 23H10.5V73H0ZM-1.6 7.3C-1.6 3.2 1.2.5 5.3.5H12V7.3C12 11.4 9.3 14.1 5.3 14.1S-1.6 11.4-1.6 7.3Z"/>
+    <path transform="translate(331)" d="M0 23H10.4V30C13.8 24.7 19.7 21.7 26.9 21.7 39.5 21.7 46.5 30 46.5 42.7V73H36V44.2C36 35.8 31.9 31.3 24.5 31.3 16.3 31.3 10.5 37.2 10.5 46.1V73H0Z"/>
+    <path transform="translate(386)" d="M42 23H52.3V73H42V65.6C38.5 70.9 32.2 74.3 24.1 74.3 10.5 74.3 0 63.7 0 48S10.5 21.7 24.1 21.7C32.2 21.7 38.5 25.1 42 30.4ZM26.3 31.2C17.1 31.2 10.5 38.2 10.5 48S17.1 64.8 26.3 64.8C35.7 64.8 42.2 57.9 42.2 48S35.7 31.2 26.3 31.2Z"/>
+    <path transform="translate(449)" d="M0 23H10.4V31.5Q15.6 22 28.5 22H30V32.8H26.8C16.2 32.8 10.5 39.2 10.5 50.2V73H0Z"/>
+  </g>
+</svg>

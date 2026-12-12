@@ -1,0 +1,122 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { RecordView } from "@/lib/contracts";
+import { api } from "../client";
+import { Claim, Page, useApp } from "../shell";
+import { ObservationList } from "./ObservationList";
+import { ArrowUpRight, Plus } from "lucide-react";
+import { Field } from "@/design/components";
+
+export function Archive() {
+  const { me, fail } = useApp();
+  const [memories, setMemories] = useState<RecordView[]>();
+  const [query, setQuery] = useState("");
+  const [subject, setSubject] = useState("");
+  useEffect(() => {
+    if (me && !me.guest)
+      api<RecordView[]>("memory").then(setMemories).catch(fail);
+  }, [me]);
+  if (!me || me.guest)
+    return (
+      <Page title="Memory">
+        <p>Save your sessions and pick up where you left off.</p>
+        {me ? (
+          <Claim />
+        ) : (
+          <Link className="cl-button cl-primary" href="/auth">
+            Sign in
+          </Link>
+        )}
+      </Page>
+    );
+  const rows = memories?.filter(
+    ({ summary: memory }) =>
+      (!subject || subject === memory.subject) &&
+      [
+        memory.session_title,
+        memory.subject,
+        ...memory.subject_tags,
+        ...memory.concepts_covered.map((c) => c.name),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  );
+  function recurring(key: "strengths" | "weaknesses") {
+    const counts = new Map<string, number>();
+    for (const { summary } of memories ?? [])
+      for (const s of new Set(summary.participant_profiles[0][key]))
+        counts.set(s, (counts.get(s) ?? 0) + 1);
+    return [...counts]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([s, n]) => (n === 1 ? s : s + " (" + n + " sessions)"));
+  }
+  return (
+    <Page title="Memory" wide>
+      <div className="between">
+        <p>Your study sessions and what to revisit.</p>
+        <Link className="cl-button cl-primary" href="/rooms/new">
+          <Plus size={18} />
+          Create a room
+        </Link>
+      </div>
+      {!memories ? (
+        <p>Loading Memories…</p>
+      ) : !memories.length ? (
+        <p>Finish your first session to see your notes here.</p>
+      ) : (
+        <>
+          <div className="split ruled">
+            <ObservationList title="Strengths" items={recurring("strengths")} />
+            <ObservationList
+              title="To revisit"
+              items={recurring("weaknesses")}
+            />
+          </div>
+          <div className="split">
+            <Field
+              label="Search Memories"
+              placeholder="Topic, concept or tag"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <label className="cl-field">
+              Subject
+              <select
+                className="cl-input"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+              >
+                <option value="">All subjects</option>
+                {[
+                  ...new Set(memories.map((memory) => memory.summary.subject)),
+                ].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {!rows?.length && <p>No sessions match these filters.</p>}
+          {rows?.map(({ id, summary: memory, date }) => (
+            <Link
+              className="between ruled entry"
+              key={id}
+              href={"/memory/" + id}
+            >
+              <div className="group">
+                <h2>{memory.session_title}</h2>
+                <p className="small">
+                  {new Date(date).toLocaleDateString()} ·{" "}
+                  {memory.subject_tags.join(" · ") || memory.subject}
+                </p>
+              </div>
+              <ArrowUpRight size={20} />
+            </Link>
+          ))}
+        </>
+      )}
+    </Page>
+  );
+}

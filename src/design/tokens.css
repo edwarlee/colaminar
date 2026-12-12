@@ -1,0 +1,300 @@
+:root {
+  color-scheme: light dark;
+  --font: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-heading: "Newsreader Variable", Georgia, serif;
+  --weight-display: 480;
+  --weight-heading: 530;
+  --display: clamp(36px, 3.8vw, 56px);
+  --heading: 26px;
+  --title: 20px;
+  --body: 16px;
+  --label: 14px;
+  --caption: 13px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --round: 999px;
+  --press: 120ms;
+  --reveal: 240ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --canvas: light-dark(#e2edff, #070e23);
+  --ink: light-dark(#111d39, #f6f9ff);
+  --muted: light-dark(#40516d, #c3cfe8);
+  --line: light-dark(#142b551f, #dfeaff29);
+  --panel: light-dark(#f4f8ff, #19243d);
+  --surface: light-dark(#ffffffa8, #c4d6ff1c);
+  --hover: light-dark(#ffffffcf, #deeaff2b);
+  --ocean: #2859ea;
+  --accent: var(--ocean);
+  --active: light-dark(#1445cc, #a8ceff);
+  --success: light-dark(#00674f, #6ef1c6);
+  --danger: light-dark(#b42843, #ffa5b7);
+  --warning: light-dark(#894800, #ffd296);
+  --focus: light-dark(#1945b8, #8fdfff);
+  --fill-clear: light-dark(#f8fdff57, #09132f85);
+  --fill-frosted: light-dark(#f5f9ffad, #101b36bd);
+  --fill-reading: light-dark(#fbfdfff0, #141e36f5);
+  --blur-clear: 9px;
+  --blur-frosted: 26px;
+  --blur-reading: 38px;
+  --edge: light-dark(#ffffff8c, #b3ccff35);
+  --shine: light-dark(#ffffffce, #ffffff33);
+  --depth:
+    0 10px 32px light-dark(#12398012, #00031b2b),
+    0 2px 6px light-dark(#1c326308, #02051b15);
+  --glass-shadow:
+    inset 0 1px 0 var(--shine), inset 1px 0 0 light-dark(#ffffff42, #ffffff0a),
+    inset 0 -1px 1px #ffffff14, var(--depth);
+  --wall-filter: none;
+  --sky: #41bdf2;
+  --iris: #9165f5;
+  --mint: #21c9ae;
+  --rose: #fa81b0;
+  --honey: #ffb454;
+  --sweep: linear-gradient(
+    140deg,
+    #8af4ff 8%,
+    #2d8afc 42%,
+    #a282ff 70%,
+    #ffc9e6
+  );
+}
+:root[data-mode="Light"] {
+  color-scheme: light;
+}
+:root[data-mode="Dark"] {
+  color-scheme: dark;
+}
+[data-theme="Abyss"] {
+  --wall-filter: hue-rotate(-20deg) saturate(1.25) brightness(0.93);
+  --sweep: linear-gradient(135deg, #36e9fa, #006db8, #00165e);
+  --accent: #0066ba;
+  --active: light-dark(#004e93, #7adeff);
+}
+[data-theme="Iris"] {
+  --wall-filter: hue-rotate(43deg);
+  --sweep: linear-gradient(135deg, #c1d0ff, #8953fa, #eaabff);
+  --accent: #713bd5;
+  --active: light-dark(#5622b1, #e1bcff);
+}
+[data-theme="Dawn"] {
+  --wall-filter: hue-rotate(132deg) saturate(0.94);
+  --sweep: linear-gradient(135deg, #ffbe68, #fd8c81, #cd5196);
+  --accent: #b13158;
+  --active: light-dark(#95173c, #ffc1cd);
+}
+[data-theme="Glacier"] {
+  --wall-filter: hue-rotate(-14deg) saturate(0.45) brightness(1.12);
+  --sweep: linear-gradient(135deg, #fff, #a9ddff, #6297ce);
+  --accent: #21669b;
+  --active: light-dark(#134b7c, #b2edff);
+}
+[data-theme="Monochrome"] {
+  --wall-filter: grayscale(1);
+  --sweep: linear-gradient(135deg, #fafafa, #92959e, #303442);
+  --accent: #40434b;
+  --active: light-dark(#282b34, #fff);
+}
+:root:is(
+  [data-theme="Dawn"],
+  [data-theme="Iris"],
+  [data-theme="Glacier"],
+  [data-theme="Abyss"],
+  [data-theme="Monochrome"]
+) {
+  --panel: color-mix(in srgb, var(--accent) 6%, light-dark(white, #161e30));
+  --fill-frosted: color-mix(in srgb, var(--panel) 72%, transparent);
+  --fill-reading: color-mix(in srgb, var(--panel) 95%, transparent);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 400 var(--body)/1.5 var(--font);
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  border: none;
+  background: none;
+  padding: 0;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+a {
+  color: inherit;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-optical-sizing: auto;
+  line-height: 1.16;
+  font-weight: var(--weight-heading);
+  letter-spacing: -0.014em;
+}
+h1 {
+  font-size: var(--display);
+  font-weight: var(--weight-display);
+  letter-spacing: -0.026em;
+}
+h2 {
+  font-size: var(--heading);
+}
+h3 {
+  font-size: var(--title);
+}
+p {
+  max-width: 72ch;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+svg.lucide {
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+.cl-wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--canvas);
+  filter: var(--wall-filter);
+}
+.cl-wall::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(
+      ellipse 42% 72% at 91% 30%,
+      light-dark(#ffc5ef, #492079),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 58% 60% at 16% 88%,
+      light-dark(#a6adff, #202865),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 65% 54% at 60% 83%,
+      light-dark(#9cebf6, #063d57),
+      transparent
+    ),
+    linear-gradient(
+      130deg,
+      light-dark(#e4f6ff, #081630),
+      light-dark(#adc5ff, #181548)
+    );
+  animation: cl-drift 70s ease-in-out infinite alternate;
+}
+/* Diffuse the entire field before compositing the glass. No hard rims. */
+.cl-wall svg {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  filter: blur(clamp(22px, 3.65vmin, 72px));
+  animation: cl-drift 70s ease-in-out infinite alternate-reverse;
+}
+.cl-wall[data-paused="true"]::before,
+.cl-wall[data-paused="true"] svg {
+  animation-play-state: paused;
+}
+@keyframes cl-drift {
+  from {
+    transform: translate(-2%, 2%) rotate(-2deg);
+  }
+  to {
+    transform: translate(2%, -2%) rotate(2deg) scale(1.05);
+  }
+}
+.cl-glass {
+  background:
+    linear-gradient(145deg, light-dark(#fff2, #fff1), transparent 58%),
+    var(--fill);
+  border: 1px solid var(--edge);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(124%);
+  backdrop-filter: blur(var(--blur)) saturate(124%);
+  box-shadow: var(--glass-shadow);
+  border-radius: var(--radius-xl);
+}
+.cl-clear {
+  --fill: var(--fill-clear);
+  --blur: var(--blur-clear);
+}
+.cl-frosted {
+  --fill: var(--fill-frosted);
+  --blur: var(--blur-frosted);
+}
+.cl-reading {
+  --fill: var(--fill-reading);
+  --blur: var(--blur-reading);
+}
+:root[data-solid="true"] .cl-glass {
+  background: var(--panel);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .cl-glass {
+    background: var(--panel);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .cl-glass {
+    background: var(--panel);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-still="true"] *,
+:root[data-still="true"] *::before,
+:root[data-still="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

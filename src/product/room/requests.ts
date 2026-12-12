@@ -1,0 +1,29 @@
+import type { RoomView } from "@/lib/contracts";
+import type { RoomCommand } from "@/lib/room-commands";
+import { api } from "../client";
+
+export function joinRoom(code: string) {
+  return api(`rooms/${code}/join`);
+}
+
+// Only these operations return data. All other commands acknowledge the write.
+type RoomResponses = {
+  view: RoomView;
+  "voice-token": { url: string; token: string };
+  "stt-token": { token: string };
+};
+type ResponseFor<Op> = Op extends keyof RoomResponses
+  ? RoomResponses[Op]
+  : void;
+
+export function roomRequest<Command extends RoomCommand>(
+  code: string,
+  command: Command,
+  version?: number,
+) {
+  const { op, ...fields } = command;
+  return api<ResponseFor<Command["op"]>>(`rooms/${code}/${op}`, {
+    ...fields,
+    version,
+  });
+}

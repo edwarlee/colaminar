@@ -1,0 +1,75 @@
+# Colaminar
+
+Study together in a private room. Each student answers first, then the group discusses the question and checks understanding. A session Memory saves the discussion and a personal review.
+
+**Editing the app?** The [codebase map](docs/codebase.md) links common changes to the files that own them and traces a private answer from the browser to the database.
+
+## Run locally
+
+Use Node.js 24 and npm. From a fresh checkout run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the app](http://localhost:3000) or [the design reference](http://localhost:3000/design-system). Use the port printed by Next if it differs. No account or environment file is required. Run one development server per checkout.
+
+1. Choose **Create a room**. Enter a name, a study goal and optionally notes or a PDF with selectable text, up to 5 MB.
+2. Open an incognito window or a separate browser profile. Paste the invite link or enter the six-character code. Two tabs in one profile share an identity.
+3. Start the session and open private answers. Submit different responses and confidence levels. The last response starts the discussion. The host can also move ahead manually.
+4. Send a message with `@AI`, try voice with headphones, then choose **Ready for check**. Each student can add a takeaway before tapping a check-in.
+5. Advance through the agenda or end the session early. Claim the guest account to keep your history, export JSON or Markdown, or continue from one or more Memories.
+
+### What runs without credentials
+
+The server runs the Drizzle migrations automatically against embedded Postgres in the ignored `.colaminar/` directory. Accounts, sessions and study records persist across restarts. Use disposable local passwords. Local email accounts have no verification or recovery. Guest identity depends on the browser cookie. Local room updates poll the same Next server. Audio uses direct WebRTC intended for two browsers on the same machine. Allow microphone access on localhost. No transcription runs without a Deepgram key.
+
+The practice facilitator generates a three-part agenda, uses self-reported confidence to select a speaker, and derives review areas from check-ins. Its prompts are scripted. It cannot judge correctness. PDF text is extracted locally and the original file is discarded in this mode. This setup is for local development only.
+
+## Connect real services on localhost
+
+Copy the template **once** if you have no existing configuration.
+
+```sh
+cp -n .env.example .env.local
+```
+
+Run `npm run config:check` to see which files were loaded and which providers are selected without displaying keys or contacting providers. A root-level `.env` also works. Use one file to avoid conflicting values. Shell variables override both files and `.env.local` overrides `.env`. Restart Next after editing. Rebuild before using `npm start` with changed public variables. Keep private keys out of `NEXT_PUBLIC_*`.
+
+- `COLAMINAR_MODE=auto` enables configured services independently. You can try Nebius with the embedded database. Data sent to a configured provider leaves your computer.
+- `COLAMINAR_MODE=connected` requires all four Supabase values. AI, LiveKit and transcription each activate when configured.
+- `npm run dev:local` forces the app to ignore provider keys. Embedded data and Supabase data are separate. Changing modes does not migrate local accounts.
+
+### Supabase
+
+Use a dedicated project in Frankfurt. Fill in the project URL, publishable/anon key, server secret/service role and Postgres URI in [.env.example](.env.example). Use the **Session pooler** connection string from Connect with the database password URL-encoded. The migration uses an owner connection.
+
+1. Enable anonymous sign-ins, email/password, email confirmations and [manual identity linking](https://supabase.com/docs/guides/auth/auth-anonymous/convert). A guest claiming by email confirms the address first and then sets a password. Use the same browser for the email link.
+2. Set the Auth Site URL and `NEXT_PUBLIC_APP_URL` to `http://localhost:3000`. Add `http://localhost:3000/**` under redirect URLs for development. Match the actual hostname and port, including when using 127.0.0.1.
+3. Enable Google under Auth providers. Give Google the callback URL shown by Supabase, normally `https://PROJECT_REF.supabase.co/auth/v1/callback`. Put Google's OAuth client ID and secret in Supabase. For email delivery configure Resend's SMTP host, port, user, password and verified sender under Supabase Auth custom SMTP. Choose the EU region for delivery.
+4. Disable public channel access under [Realtime settings](https://supabase.com/docs/guides/realtime/authorization). Run `npm run db:migrate` against the dedicated project. This installs the schema, private study-pdfs bucket, auth reference and private channel policies. The command targets DATABASE_URL even if the app is in local mode.
+5. Start `npm run dev`. Confirm the local data label is gone. Create a test room and verify the profile and room rows in Supabase. Check that the second browser sees updates. Private channels carry refresh signals. The API filters each student's view.
+
+### Nebius Token Factory
+
+Create an EU project API key and set `NEBIUS_API_KEY`. Run `npm run ai:models` to list the models accessible to that key. Set both model variables to available chat model IDs. Use a fast model for streamed replies and nudges, and a reasoning model capable of producing JSON for planning, peer selection and Memory. You may use the same ID twice. Restart Next and verify that the practice facilitator label disappears. Try an original topic and check the generated agenda before inviting others. Generation failures surface in the app.
+
+### LiveKit and Deepgram
+
+Set the LiveKit EU project's WebSocket URL, API key and API secret together. The server issues [room-scoped audio grants](https://docs.livekit.io/frontends/reference/tokens-grants/). Test two microphones in different browsers. Each participant joins muted.
+
+For transcription use a Deepgram EU key that can [grant temporary tokens](https://developers.deepgram.com/reference/auth/tokens/grant). Disable model improvement on the project. Keep the EU WebSocket URL in the template. Join voice, unmute, select **Transcription off**, and confirm. Check the Transcript tab in both browsers. Muting or leaving stops transcription. Colaminar stores final text with the room. It does not save raw microphone audio.
+
+## Tests and operational notes
+
+- `npm run check` runs the full local verification sequence, including the production build and Chrome tests.
+- `npm run test:unit` checks the phase cycle, mastery and room command validation without a server.
+- `npm run typecheck` checks TypeScript and flags unused locals and parameters.
+- `npm run verify` runs offline migration, export consent, configuration and simulated model response checks. Supabase-specific database objects are stand-ins in this test.
+- `npm test` builds the production app and runs Chrome on port 3212 against a fresh in-memory database with providers disabled and simulated microphones. Install Google Chrome first. Stop any running production server for this checkout before rebuilding.
+- `npm run --silent export:training > sessions.jsonl` is a database operator command for connected mode. It includes completed sessions only when everyone opted in at entry and remains opted in. It exports relative times, ephemeral student labels, phases, confidence, turn types, speaker choices and outcomes. It omits free text, including chat, answers, prompts and transcripts. No training job runs.
+- In this MVP, deleting the host account deletes its rooms and shared Memories. The confirmation dialog explains this before deletion.
+- Before a public launch, verify provider regions, data handling agreements, retention, privacy notices, consent flows, HTTPS, abuse controls and upload limits with the actual deployment. The Vercel region setting requests Frankfurt. It cannot configure third-party accounts. Long material is limited to the first 100,000 characters for planning. No automatic guest cleanup runs.
+
+See [PLAN.md](PLAN.md) for product mechanics and [DESIGN.md](DESIGN.md) for the visual system.

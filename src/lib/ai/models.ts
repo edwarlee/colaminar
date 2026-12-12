@@ -3,6 +3,7 @@ import { APICallError, generateText, streamText } from "ai";
 import { z } from "zod";
 import { Problem } from "../contracts";
 import { config } from "../config/server";
+import { responseFormat } from "./response-format";
 import { prompts } from "./prompts";
 
 type ModelTier = "fast" | "reasoning";
@@ -27,14 +28,14 @@ export async function structured<T>(
   tier: ModelTier = "reasoning",
 ): Promise<T> {
   if (!config.ai) return schema.parse(fallback());
+  const format = responseFormat(schema);
   const prompt =
     task +
     "\nUse valid JSON escapes, including double backslashes for LaTeX commands." +
-    "\nReturn only JSON matching this schema: " +
-    JSON.stringify(z.toJSONSchema(schema)) +
+    "\nGenerate a JSON object with actual values." +
     "\nInput: " +
     JSON.stringify(data);
-  let jsonMode = true;
+  let native = true;
   let repair = "";
   // Share the original two-attempt budget so a slow first answer can finish.
   const signal = AbortSignal.timeout(110_000);
@@ -43,9 +44,9 @@ export async function structured<T>(
       const { text } = await generateText({
         model: model(tier),
         system: prompts.system,
-        prompt: prompt + repair,
-        providerOptions: jsonMode
-          ? { nebius: { response_format: { type: "json_object" } } }
+        prompt: prompt + (native ? "" : format.retryGuide) + repair,
+        providerOptions: native
+          ? { nebius: { response_format: format.native } }
           : undefined,
         maxRetries: 0,
         abortSignal: signal,
@@ -85,6 +86,7 @@ export async function structured<T>(
             "Nebius returned an invalid response. Try again or choose another model.",
             502,
           );
+        native = false;
         repair =
           "\nReturn one valid JSON object. Use plain text for math. Check required keys, types, array lengths and supplied identifiers.";
         if (error instanceof z.ZodError) {
@@ -97,9 +99,9 @@ export async function structured<T>(
         }
         continue;
       }
-      // Some chat models reject response_format. Retry once with the schema in the prompt alone.
+      // A rejected output format can still work with plain text generation.
       if (attempt === 1 && (status === 400 || status === 422)) {
-        jsonMode = false;
+        native = false;
         continue;
       }
       if (attempt === 1 && status && status >= 500) continue;

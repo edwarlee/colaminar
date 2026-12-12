@@ -9,7 +9,10 @@ process.env.NEBIUS_REASONING_MODEL = "reasoning";
 
 function mockProvider(t: TestContext, responses: (number | string)[]) {
   const calls: {
-    response_format?: { type: string };
+    response_format?: {
+      type: string;
+      json_schema?: { strict: boolean; schema: z.core.JSONSchema.JSONSchema };
+    };
     messages: { content: string }[];
   }[] = [];
   t.mock.method(console, "warn", () => {});
@@ -59,7 +62,7 @@ test("retry malformed math JSON once and preserve LaTeX escapes", async (t) => {
   ]);
   assert.deepEqual(await generate(), { math });
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].response_format?.type, "json_object");
+  assert.equal(calls[0].response_format?.type, "json_schema");
   assert.match(calls[1].messages.at(-1)!.content, /plain text for math/);
 });
 
@@ -67,6 +70,7 @@ test("models rejecting JSON mode can return validated text", async (t) => {
   const calls = mockProvider(t, [400, '{"math":"ok"}']);
   assert.deepEqual(await generate(), { math: "ok" });
   assert.equal(calls[1].response_format, undefined);
+  assert.match(calls[1].messages.at(-1)!.content, /math: string/);
 });
 
 test("do not retry rejected keys or expose upstream response bodies", async (t) => {
@@ -122,6 +126,11 @@ test("Memory repairs a missing student and maps profiles by label even when reor
     { user_id: members[0].user, ...s1 },
     { user_id: members[1].user, ...s2 },
   ]);
+  const properties = calls[0].response_format?.json_schema?.schema.properties;
+  const students = properties?.students;
+  assert.ok(students && typeof students === "object");
+  assert.deepEqual(Object.keys(students.properties ?? {}), ["s1", "s2"]);
+  assert.equal(students.additionalProperties, false);
   assert.equal(result.qa_pairs[0].question, concept.question);
   assert.equal(result.concepts_covered[0].group_mastery_score, 0);
 });
@@ -181,4 +190,39 @@ test("Exam generation defers problems, enforces format and requests strict feedb
   );
   assert.equal(result.evaluations[1].feedback.verdict, "Incorrect");
   assert.match(calls[3].messages.at(-1)!.content, /"mode":"Exam"/);
+});
+
+test("Qwen schema echo during room creation retries with field guidance and no literal schema", async (t) => {
+  const { buildPlan } = await import("@/modules/session-engine/facilitator");
+  const { planSchema } = await import("@/lib/contracts");
+  const topic = "L'Hopital's Rule";
+  const agenda = {
+    subject: topic,
+    subject_tags: ["Calculus"],
+    concepts: ["Indeterminate forms", "Conditions", "Repeated application"].map(
+      (name) => ({ name, difficulty: "introductory" }),
+    ),
+  };
+  const echo = z.toJSONSchema(planSchema);
+  const calls = mockProvider(t, [JSON.stringify(echo), JSON.stringify(agenda)]);
+  const plan = await buildPlan(topic, "", [], "Learn", 20);
+  assert.equal(plan.concepts.length, 3);
+  assert.equal(plan.concepts[0].name, "Indeterminate forms");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].response_format?.type, "json_schema");
+  assert.equal(calls[0].response_format.json_schema?.strict, true);
+  assert.deepEqual(
+    calls[0].response_format.json_schema?.schema.properties,
+    echo.properties,
+  );
+  for (const call of calls) {
+    const prompt = call.messages.at(-1)!.content;
+    assert.ok(prompt.includes(topic));
+    assert.doesNotMatch(prompt, /\$schema|additionalProperties|"properties"/);
+  }
+  assert.equal(calls[1].response_format, undefined);
+  assert.match(
+    calls[1].messages.at(-1)!.content,
+    /concepts: array of .*name: string, difficulty: string/,
+  );
 });

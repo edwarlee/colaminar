@@ -1,0 +1,39 @@
+import type { Concept } from "./contracts";
+
+// Validation and rendering must agree about where a formula starts and ends.
+// Match whole formulas so the space between "$x$ $y$" isn't an empty one.
+export function splitMath(text: string) {
+  const parts: (string | { tex: string; display: boolean })[] = [];
+  const formula =
+    /\$\$([\s\S]*?)\$\$|\$([^$\n]*)\$|\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)/g;
+  let start = 0;
+  for (const match of text.matchAll(formula)) {
+    if (match.index > start) parts.push(text.slice(start, match.index));
+    const [, block, inline, brackets, parentheses] = match;
+    parts.push({
+      tex: block ?? inline ?? brackets ?? parentheses,
+      display: block !== undefined || brackets !== undefined,
+    });
+    start = match.index + match[0].length;
+  }
+  if (start < text.length) parts.push(text.slice(start));
+  return parts;
+}
+
+export function isProblemText(text: string) {
+  return (
+    !!text.trim() &&
+    splitMath(text).every(
+      (part) => typeof part === "string" || !!part.tex.trim(),
+    )
+  );
+}
+
+// Older rooms can contain questions saved before formula validation.
+export function hasUsableProblem(item: Concept) {
+  return (
+    isProblemText(item.question) &&
+    (!item.intro || isProblemText(item.intro)) &&
+    (item.options ?? []).every(isProblemText)
+  );
+}

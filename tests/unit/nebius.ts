@@ -226,3 +226,59 @@ test("Qwen schema echo during room creation retries with field guidance and no l
     /concepts: array of .*name: string, difficulty: string/,
   );
 });
+
+const brokenQuestion = "What is the value of" + " $".repeat(1190);
+const calculus = {
+  title: "L'Hopital's Rule",
+  source: "",
+  spotlight: null,
+  plan: {
+    subject: "Calculus",
+    subject_tags: [],
+    mode: "Learn" as const,
+    minutes: 20,
+    concepts: [
+      {
+        name: "Indeterminate Forms",
+        difficulty: "introductory",
+        intro: "Consider $0/0$ or $\\infty/\\infty$.",
+        question: brokenQuestion,
+        options: ["$0$", "$1$", "$e$", "$2$"],
+      },
+    ],
+  },
+};
+
+test("a question filled with empty formulas is retried and excluded from history", async (t) => {
+  const { makeProblem } = await import("@/modules/session-engine/problems");
+  const { intro, question, options } = calculus.plan.concepts[0];
+  const complete = "What is the value of lim(x → 0) sin(x)/x?";
+  const calls = mockProvider(t, [
+    JSON.stringify({ intro, question, options }),
+    JSON.stringify({ intro, question: complete, options }),
+  ]);
+  const result = await makeProblem(calculus, 0, "Multiple choice");
+  assert.equal(result.question, complete);
+  assert.equal(calls.length, 2);
+  assert.doesNotMatch(
+    calls[0].messages.at(-1)!.content,
+    /What is the value of/,
+  );
+  assert.match(calls[1].messages.at(-1)!.content, /without dollar signs/);
+  assert.match(calls[1].messages.at(-1)!.content, /"path":\["question"\]/);
+});
+
+test("reject a second incomplete response instead of publishing empty choices", async (t) => {
+  const { makeProblem } = await import("@/modules/session-engine/problems");
+  const question = "Evaluate $\\lim_{x \\to 0} \\frac{\\sin x}{x}$.";
+  const { intro, options } = calculus.plan.concepts[0];
+  const calls = mockProvider(t, [
+    JSON.stringify({ intro: "Consider $$  $$.", question, options }),
+    JSON.stringify({ intro, question, options: ["0", "1", "2", "$ $"] }),
+  ]);
+  await assert.rejects(
+    makeProblem(calculus, 0, "Multiple choice"),
+    /invalid response/,
+  );
+  assert.equal(calls.length, 2);
+});

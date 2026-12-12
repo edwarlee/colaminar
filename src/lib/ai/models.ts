@@ -88,7 +88,7 @@ export async function structured<T>(
           );
         native = false;
         repair =
-          "\nReturn one valid JSON object. Use plain text for math. Check required keys, types, array lengths and supplied identifiers.";
+          "\nReturn one valid JSON object. Use plain text for math without dollar signs or LaTeX. Write every expression in full. Check required keys, types, array lengths and supplied identifiers.";
         if (error instanceof z.ZodError) {
           const issues = error.issues.slice(0, 6).map((issue) => ({
             path: issue.path,

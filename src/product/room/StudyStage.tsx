@@ -5,6 +5,7 @@ import { PersonalFeedback } from "./PersonalFeedback";
 import { Progress } from "../Progress";
 import { roomTiming } from "@/lib/config/limits";
 import type { Format } from "@/lib/contracts";
+import { hasUsableProblem } from "@/lib/math";
 import { ArrowRight } from "lucide-react";
 import {
   Button,
@@ -45,6 +46,32 @@ export function StudyStage(props: StageProps) {
       </>
     );
   if (room.phase === "LOBBY") return <Agenda {...props} />;
+  function regenerate() {
+    return props.act({
+      op: "problem",
+      kind: "Replace",
+      index: room.index,
+      format,
+    });
+  }
+  if (room.phase === "CONCEPT_INTRO" && !hasUsableProblem(concept))
+    return (
+      <>
+        <h2>
+          <MathText text={concept.name} />
+        </h2>
+        <p role="status">Part of this problem is missing.</p>
+        {isHost ? (
+          <Button disabled={busy} onClick={regenerate}>
+            Regenerate problem
+          </Button>
+        ) : (
+          <p className="small">
+            Waiting for the host to regenerate the problem.
+          </p>
+        )}
+      </>
+    );
   return (
     <>
       <div className="group">
@@ -85,14 +112,7 @@ export function StudyStage(props: StageProps) {
                 <Button
                   disabled={busy}
                   variant="secondary"
-                  onClick={() =>
-                    props.act({
-                      op: "problem",
-                      kind: "Replace",
-                      index: room.index,
-                      format,
-                    })
-                  }
+                  onClick={regenerate}
                 >
                   Regenerate problem
                 </Button>

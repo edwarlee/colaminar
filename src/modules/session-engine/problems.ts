@@ -3,9 +3,10 @@ import type { StudyRoom } from "@/db/schema";
 import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 import type { Concept, Format, Plan } from "@/lib/contracts";
+import { hasUsableProblem, isProblemText } from "@/lib/math";
 import { excerpts } from "./context";
 
-const text = z.string().trim().min(1).max(2400);
+const text = z.string().trim().min(1).max(2400).refine(isProblemText);
 const question = z.object({
   intro: text,
   question: text,
@@ -67,13 +68,15 @@ export async function makeProblem(
       previous: room.plan.concepts
         .slice(0, index + 1)
         .slice(-8)
+        .filter(hasUsableProblem)
         .map((c) => c.question.slice(0, 400)),
     },
     () => ({
       intro: exam
         ? "Work independently and justify your reasoning."
-        : target.intro ||
-          "Explain the idea in everyday language before using a formula.",
+        : isProblemText(target.intro)
+          ? target.intro
+          : "Explain the idea in everyday language before using a formula.",
       question: multiple
         ? "Which approach would best test an explanation of " +
           name +

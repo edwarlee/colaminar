@@ -347,3 +347,36 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   expect(next.answered).toBe(false);
   await peer.close();
 });
+
+test("host can replace an incomplete saved question before opening answers", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await call(page, "auth", { action: "guest", name: "Host" });
+  const created = await page.request.post("/api/rooms", {
+    headers,
+    multipart: { topic: "L'Hopital's Rule", format: "Multiple choice" },
+  });
+  const { code } = await created.json();
+  const path = "rooms/" + code;
+  await call(page, path + "/advance", { version: 0 });
+  const initial = await (await call(page, path + "/view")).json();
+  await page.route("**/api/" + path + "/view", async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    if (view.version === initial.version)
+      view.plan.concepts[0].question =
+        "What is the value of" + " $".repeat(1190);
+    await route.fulfill({ response, json: view });
+  });
+  await page.goto("/" + path);
+  await expect(
+    page.getByText("Part of this problem is missing."),
+  ).toBeVisible();
+  await expect(button(page, "Open private answers")).toHaveCount(0);
+  await expect(page.locator(".stage .katex")).toHaveCount(0);
+  await button(page, "Regenerate problem").click();
+  await expect(page.locator(".stage ol li")).toHaveCount(4);
+  await button(page, "Open private answers").click();
+  await expect(page.getByText("Choose one answer")).toBeVisible();
+});

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowUp, ArrowDown, Trash2, FileText } from "lucide-react";
 import { Button, Field, IconButton } from "@/design/components";
 import { formats, type Format, type Plan } from "@/lib/contracts";
+import { hasUsableProblem } from "@/lib/math";
 import { useApp } from "../shell";
 import { MathText } from "../math";
 import type { StageProps } from "./StudyStage";
@@ -146,6 +147,7 @@ function EditAgenda({
 export function Agenda({ room, userId, act }: StageProps) {
   const { busy } = useApp();
   const host = room.host === userId;
+  const prepared = room.plan.concepts.map(hasUsableProblem);
   const [editing, setEditing] = useState(false);
   return (
     <>
@@ -183,12 +185,12 @@ export function Agenda({ room, userId, act }: StageProps) {
                   <span className="small">
                     {item.difficulty} · {item.format ?? "Auto"}
                   </span>
-                  {item.question && (
+                  {prepared[i] && (
                     <p>
                       <MathText text={item.question} />
                     </p>
                   )}
-                  {!!item.options?.length && (
+                  {prepared[i] && !!item.options?.length && (
                     <ol>
                       {item.options.map((o, i) => (
                         <li key={i}>
@@ -211,9 +213,7 @@ export function Agenda({ room, userId, act }: StageProps) {
                           })
                         }
                       >
-                        {item.question
-                          ? "Regenerate problem"
-                          : "Prepare problem"}
+                        {prepared[i] ? "Regenerate problem" : "Prepare problem"}
                       </Button>
                     </div>
                   )}

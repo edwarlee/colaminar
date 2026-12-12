@@ -22,7 +22,8 @@ import {
   signals,
   type StudyRoom,
 } from "@/db/schema";
-import { phaseLabels, type Phase } from "@/lib/contracts";
+import { phaseLabels, Problem, type Phase } from "@/lib/contracts";
+import { hasUsableProblem } from "@/lib/math";
 import { roomTiming } from "@/lib/config/limits";
 import {
   sameVersion,
@@ -86,6 +87,13 @@ export function nextStep(room: Pick<StudyRoom, "phase" | "idx" | "plan">) {
 
 export async function advancePhase(db: DB, room: StudyRoom, override = false) {
   const next = nextStep(room);
+  if (
+    next.phase === "DIAGNOSTIC_SUBMIT" &&
+    !hasUsableProblem(room.plan.concepts[next.idx])
+  )
+    throw new Problem(
+      "Regenerate the incomplete problem before opening private answers.",
+    );
   if (next.phase === "SYNTHESIZING_MEMORY")
     return finishSession(db, room, true, override);
   if (next.phase === "PEER_EXPLAIN")
@@ -107,7 +115,7 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
         if (room.phase === "COMPREHENSION_CHECK")
           plan.concepts[room.idx].recap = await recap(db, room);
         const item = plan.concepts[next.idx];
-        if (!item.question)
+        if (!hasUsableProblem(item))
           plan.concepts[next.idx] = await makeProblem(
             active,
             next.idx,

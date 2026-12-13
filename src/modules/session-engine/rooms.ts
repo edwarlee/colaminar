@@ -1,9 +1,16 @@
 import { randomInt } from "node:crypto";
 import { languageFor } from "@/lib/speech";
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "@/db";
-import { rooms, participants, profiles } from "@/db/schema";
+import {
+  answers,
+  rooms,
+  participants,
+  profiles,
+  signals,
+  type StudyRoom,
+} from "@/db/schema";
 import { modes, formats, Problem, type Profile } from "@/lib/contracts";
 import {
   ROOM_CODE,
@@ -16,8 +23,9 @@ import {
 import { assembleMaterial, materialInput } from "@/lib/material";
 import { archive } from "../memory/archive";
 import { working } from "./progression";
+import { ejectVoice } from "../voice-tokens";
 import { buildPlan } from "./facilitator";
-import { recordEvent } from "./store";
+import { currentConcept, membership, recordEvent, staleRoom } from "./store";
 
 // The browser sends the text of the pages that match the topic. Uploaded files never reach the server.
 function readMaterial(form: FormData) {
@@ -140,6 +148,10 @@ export async function joinRoom(db: DB, code: string, me: Profile) {
       .from(participants)
       .where(eq(participants.room, room.id));
     if (roster.some((m) => m.user === me.id)) return {};
+    if (room.removed.includes(me.id))
+      throw new Problem("The host removed you from this room.", 403);
+    if (room.locked)
+      throw new Problem("The host closed this room to new students.", 403);
     if (working(room) && room.phase === "DIAGNOSTIC_SUBMIT")
       throw new Problem(
         "Answers are being reviewed. Join again when discussion starts.",
@@ -182,4 +194,76 @@ export async function requireMembership(db: DB, code: string, me: Profile) {
     .where(eq(rooms.code, code));
   if (!row) throw new Problem("Join the room first.", 403);
   return row;
+}
+
+// Lets the host close the room and remove a student who joined uninvited or stopped
+// responding. Otherwise one silent member could hold every step that waits for the group.
+export async function moderate(
+  db: DB,
+  room: StudyRoom,
+  hostId: string,
+  command: { op: "lock"; locked: boolean } | { op: "remove"; user: string },
+) {
+  if (room.host !== hostId)
+    throw new Problem("Only the host can manage the room.", 403);
+  if (command.op === "lock") {
+    await db
+      .update(rooms)
+      .set({ locked: command.locked })
+      .where(eq(rooms.id, room.id));
+    await recordEvent(db, room, "lock", hostId, { locked: command.locked });
+    return;
+  }
+  const user = command.user;
+  if (user === hostId) throw new Problem("The host can't remove themselves.");
+  // A running review already read the answers. Wait for it to finish.
+  if (working(room)) staleRoom();
+  await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(rooms)
+      .where(eq(rooms.id, room.id))
+      .for("update");
+    if (
+      !current ||
+      working(current) ||
+      current.phase === "COMPLETED" ||
+      current.phase === "SYNTHESIZING_MEMORY"
+    )
+      staleRoom();
+    const [gone] = await tx
+      .delete(participants)
+      .where(membership(room.id, user))
+      .returning();
+    if (!gone) throw new Problem("This student already left.", 404);
+    // An answer or check-in for the open problem would still count toward the group.
+    await tx
+      .delete(answers)
+      .where(and(currentConcept(current), eq(answers.user, user)));
+    await tx
+      .delete(signals)
+      .where(
+        and(
+          eq(signals.room, room.id),
+          or(eq(signals.from, user), eq(signals.to, user)),
+        ),
+      );
+    const spotlight = current.spotlight && {
+      ...current.spotlight,
+      explainer:
+        current.spotlight.explainer === user
+          ? null
+          : current.spotlight.explainer,
+      partners: current.spotlight.partners.filter((id) => id !== user),
+    };
+    await tx
+      .update(rooms)
+      .set({
+        removed: [...new Set([...current.removed, user])],
+        spotlight,
+      })
+      .where(eq(rooms.id, room.id));
+    await recordEvent(tx, current, "remove", hostId);
+  });
+  await ejectVoice(room.id, user);
 }

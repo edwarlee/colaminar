@@ -239,6 +239,13 @@ test("OCR sends page images to the configured model and keeps their order", asyn
   for (let i = 0; i <= materialLimits.ocrPages; i++)
     many.append("page", new Blob([jpeg]), "p.jpg");
   await assert.rejects(readPages(many), /Send 1 to/);
+  // Two large pages together exceed what Vercel accepts in one request.
+  const large = new Uint8Array(1.9 * 1024 * 1024);
+  large.set(jpeg);
+  const heavy = new FormData();
+  heavy.append("page", new Blob([large]), "a.jpg");
+  heavy.append("page", new Blob([large]), "b.jpg");
+  await assert.rejects(readPages(heavy), /fewer page images/);
 });
 
 test("materialInput caps total pages across files and selectMaterial rejects duplicate ids", async () => {

@@ -51,6 +51,8 @@ export async function privateWork(
                 answer: cmd.answer,
               },
               null,
+              "reasoning",
+              { temperature: 0.2 },
             );
     updated.revision = { answer: cmd.answer, feedback };
   } else {
@@ -70,7 +72,6 @@ export async function privateWork(
         reply:
           "Compare your first step with the question. Which assumption are you relying on?",
       }),
-      "fast",
     );
     updated.thread = [...thread, { question: cmd.question, reply }].slice(-12);
   }

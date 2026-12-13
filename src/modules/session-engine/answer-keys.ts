@@ -64,10 +64,13 @@ export async function recoverKey(concept: Concept) {
     prompts.recoverKey,
     {
       concept: concept.name,
+      intro: concept.intro,
       question: concept.question,
       options: concept.options,
     },
     null,
+    "reasoning",
+    { temperature: 0.2 },
   );
   return resolveKey(concept.options ?? [], key);
 }

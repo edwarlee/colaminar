@@ -5,6 +5,7 @@ import {
   events,
   messages,
   participants,
+  preparedProblems,
   rooms,
   type StudyRoom,
 } from "@/db/schema";
@@ -89,6 +90,8 @@ export async function transition(
     .where(sameVersion(room))
     .returning();
   if (!next) staleRoom();
+  if (phase === "CONCEPT_INTRO" || phase === "SYNTHESIZING_MEMORY")
+    await db.delete(preparedProblems).where(eq(preparedProblems.room, room.id));
   await postMessage(
     db,
     next,

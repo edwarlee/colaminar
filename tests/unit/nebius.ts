@@ -174,7 +174,7 @@ test("fast planning defers problems, then a blind solve checks the private key",
       { solution: "Joule", verdict: "A" },
     ].map((value) => JSON.stringify(value)),
   );
-  const plan = await buildPlan("Energy", "", [], "Exam", 25);
+  const plan = await buildPlan("Energy", "", [], "Exam", 3);
   assert.ok(plan.concepts.every((c) => !c.question));
   assert.deepEqual(
     calls.map((c) => c.model),
@@ -260,9 +260,9 @@ test("Qwen schema echo during room creation retries with field guidance and no l
       (name) => ({ name, difficulty: "introductory" }),
     ),
   };
-  const echo = z.toJSONSchema(planSchema);
+  const echo = z.toJSONSchema(planSchema(3));
   const calls = mockProvider(t, [JSON.stringify(echo), JSON.stringify(agenda)]);
-  const plan = await buildPlan(topic, "", [], "Learn", 20);
+  const plan = await buildPlan(topic, "", [], "Learn", 3);
   assert.equal(plan.concepts.length, 3);
   assert.equal(plan.concepts[0].name, "Indeterminate forms");
   assert.equal(calls.length, 2);
@@ -298,7 +298,6 @@ const calculus = {
     subject: "Calculus",
     subject_tags: [],
     mode: "Learn" as const,
-    minutes: 20,
     concepts: [
       {
         name: "Indeterminate Forms",

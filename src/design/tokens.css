@@ -60,7 +60,8 @@
   --mint: #21c9ae;
   --rose: #fa81b0;
   --honey: #ffb454;
-  --sweep: linear-gradient(
+  --sweep: var(--aurora-sweep);
+  --aurora-sweep: linear-gradient(
     140deg,
     #8af4ff 8%,
     #2d8afc 42%,
@@ -73,6 +74,9 @@
 }
 :root[data-mode="Dark"] {
   color-scheme: dark;
+}
+[data-theme="Aurora"] {
+  --sweep: var(--aurora-sweep);
 }
 [data-theme="Abyss"] {
   --wall-filter: hue-rotate(-20deg) saturate(1.25) brightness(0.93);

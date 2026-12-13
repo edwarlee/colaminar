@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Copy, Link2, MessagesSquare } from "lucide-react";
+import { Timer, Copy, Link2, MessagesSquare } from "lucide-react";
 import { Button, Dialog, Field, IconButton, glass } from "@/design/components";
 import { phaseLabels, type Profile } from "@/lib/contracts";
 import { ROOM_CODE, textLimits } from "@/lib/config/limits";
@@ -76,6 +76,23 @@ export function StudyRoom() {
   );
 }
 
+function Elapsed({ started }: { started: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - started) / 1000));
+  const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
+  if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
+  return (
+    <span className="elapsed" role="timer" aria-label="Session elapsed time">
+      <Timer size={15} aria-hidden />
+      {parts.map((n) => String(n).padStart(2, "0")).join(":")}
+    </span>
+  );
+}
+
 function Workspace({ code, me }: { code: string; me: Profile }) {
   const { run, notify, busy } = useApp();
   const { room, disconnected, act, sendChat, progress } = useRoom(code, me.id);
@@ -114,9 +131,12 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       <section className={glass("frosted") + " room-head between"}>
         <div className="group">
           <h1>{room.title}</h1>
-          <p className="small">
-            {phaseLabels[room.phase]} ·{" "}
-            {room.plan.subject_tags.join(" · ") || room.plan.subject}
+          <p className="small session-meta">
+            {room.plan.startedAt && <Elapsed started={room.plan.startedAt} />}
+            <span>
+              {phaseLabels[room.phase]} ·{" "}
+              {room.plan.subject_tags.join(" · ") || room.plan.subject}
+            </span>
           </p>
         </div>
         <div className="cl-row">

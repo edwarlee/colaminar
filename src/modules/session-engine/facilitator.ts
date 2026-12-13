@@ -9,7 +9,7 @@ export function buildPlan(
   source: string,
   previous: Memory[],
   mode: Mode,
-  minutes: number,
+  problemCount: number,
 ) {
   const review = previous
     .flatMap((m) => m.participant_profiles.flatMap((p) => p.weaknesses))
@@ -21,12 +21,12 @@ export function buildPlan(
     .find((s) => s.length > 10)
     ?.slice(0, 180);
   return structured(
-    planSchema,
+    planSchema(problemCount),
     prompts.plan,
     {
       topic,
       mode,
-      minutes,
+      problemCount,
       material: source.slice(0, textLimits.material),
       previous: previous.map((m) => ({
         review: m.participant_profiles,
@@ -40,22 +40,25 @@ export function buildPlan(
         .split(/[, :]+/)
         .filter((s) => s.length > 3)
         .slice(0, 3),
-      concepts: [
-        {
-          name: review.length
-            ? "Review · " + review[0].slice(0, 80)
-            : "Core idea",
-          difficulty: "introductory",
-        },
-        { name: "Worked example", difficulty: "intermediate" },
-        { name: "Limits and assumptions", difficulty: "advanced" },
-      ],
+      concepts: Array.from(
+        { length: problemCount },
+        (_, i) =>
+          [
+            {
+              name: review.length
+                ? "Review · " + review[0].slice(0, 80)
+                : "Core idea",
+              difficulty: "introductory",
+            },
+            { name: "Worked example", difficulty: "intermediate" },
+            { name: "Limits and assumptions", difficulty: "advanced" },
+          ][i] ?? { name: "Application " + (i - 2), difficulty: "advanced" },
+      ),
     }),
     "fast",
   ).then((plan) => ({
     ...plan,
     mode,
-    minutes,
     concepts: plan.concepts.map((item, i) => ({
       ...item,
       intro: i === 1 && excerpt ? "From your notes: " + excerpt : "",

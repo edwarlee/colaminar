@@ -96,6 +96,7 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
               score,
             )));
         if (generated) plan.concepts[next.idx] = generated.concept;
+        if (room.phase === "LOBBY") plan.startedAt = Date.now();
         await db.transaction((tx) =>
           transition(tx, active, next.phase, {
             answerKeys: keysForPlan(plan, active.answerKeys, generated),
@@ -125,7 +126,7 @@ export async function changeAgenda(
 ) {
   if (cmd.op === "agenda") {
     if (room.phase !== "LOBBY") staleRoom();
-    const plan = editAgenda(room.plan, cmd.items, cmd.minutes);
+    const plan = editAgenda(room.plan, cmd.items);
     return db.transaction((tx) =>
       transition(tx, room, "LOBBY", {
         plan,

@@ -5,6 +5,48 @@ const headers = { "X-Colaminar": "1" };
 const call = (page: Page, path: string, data = {}) =>
   page.request.post("/api/" + path, { headers, data });
 
+test("problem count, full-stage preparation, elapsed time and lettered choices", async ({
+  page,
+}) => {
+  await page.goto("/rooms/new");
+  await page.getByLabel("Display name").fill("Host");
+  await page.getByLabel(/What do you/).fill("Mechanics");
+  await page.getByLabel("Number of problems").fill("5");
+  await page.getByLabel("Problem format").selectOption("Multiple choice");
+  await button(page, "Create room").click();
+  await expect(page.locator(".agenda > li")).toHaveCount(5);
+  const timer = page.getByRole("timer");
+  await expect(timer).toHaveCount(0);
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    "**/rooms/*/advance",
+    async (route) => {
+      await release.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await button(page, "Start session").click();
+  const panel = page.locator(".stage");
+  const waves = panel.locator(".currents");
+  await expect(waves).toBeVisible();
+  expect((await waves.boundingBox())!.height).toBeGreaterThanOrEqual(
+    (await panel.boundingBox())!.height - 3,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await expect(waves.locator("g").first()).toHaveCSS("animation-name", "none");
+  release.resolve();
+  await expect(timer).toHaveText(/^(?!00:00)\d{2}:\d{2}$/);
+  await page.reload();
+  await expect(timer).toHaveText(/^(?!00:00)\d{2}:\d{2}$/);
+  const letters = panel.locator(".choice-letter");
+  await expect(letters).toHaveText(["A", "B", "C", "D"]);
+  await button(page, "Open private answers").click();
+  await expect(letters).toHaveText(["A", "B", "C", "D"]);
+  await page.getByLabel("Check a limiting case").check();
+});
+
 test("Script, two private students, voice, peer teaching, claim and continue", async ({
   page: host,
   browser,
@@ -294,7 +336,6 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
     (
       await call(peer, path + "agenda", {
         version: (await view()).version,
-        minutes: 20,
         items: [{ name: "Other", difficulty: "hard" }],
       })
     ).status(),
@@ -440,7 +481,6 @@ test("solo multiple choice goes straight to feedback and check-in, even after an
   const [first, prepared] = lobby.plan.concepts;
   await call(page, path + "/agenda", {
     version: lobby.version,
-    minutes: 15,
     items: [prepared, first],
   });
   await call(page, path + "/advance", { version: (await view()).version });

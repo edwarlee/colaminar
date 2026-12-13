@@ -32,12 +32,10 @@ function questionSchema(format: Format) {
 export function editAgenda(
   plan: Plan,
   items: Pick<Concept, "name" | "difficulty" | "format">[],
-  minutes: number,
 ): Plan {
   const used = new Set<number>();
   return {
     ...plan,
-    minutes,
     concepts: items.map((item) => {
       const matchIndex = plan.concepts.findIndex(
         (c, i) =>
@@ -66,7 +64,7 @@ export function problemInput(
   return {
     topic: room.title,
     mode: room.plan.mode,
-    minutes: room.plan.minutes,
+    problemCount: room.plan.concepts.length,
     target: { name, difficulty },
     format,
     purpose: practice ?? "Diagnostic",

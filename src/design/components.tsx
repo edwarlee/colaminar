@@ -117,7 +117,22 @@ export function Segmented<T extends string>({
   onChange: (val: T) => void;
 }) {
   return (
-    <div className="cl-segmented" role="group" aria-label={label}>
+    <div
+      className="cl-segmented"
+      role="group"
+      aria-label={label}
+      style={{ gridTemplateColumns: "repeat(" + options.length + ", 1fr)" }}
+    >
+      <span
+        className="cl-thumb"
+        aria-hidden
+        style={{
+          transform:
+            "translateX(" +
+            options.findIndex((option) => option.value === value) * 100 +
+            "%)",
+        }}
+      />
       {options.map((option) => (
         <button
           type="button"

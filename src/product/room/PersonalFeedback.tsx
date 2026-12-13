@@ -1,3 +1,4 @@
+import { Check, PencilLine, RefreshCw, CircleDashed } from "lucide-react";
 import { useState } from "react";
 import { Button, Field } from "@/design/components";
 import type { Feedback } from "@/lib/contracts";
@@ -8,9 +9,18 @@ import { useApp } from "../shell";
 import type { StageProps } from "./StudyStage";
 
 function Result({ value }: { value: Feedback }) {
+  const Mark = {
+    Correct: Check,
+    Incorrect: RefreshCw,
+    "Partially correct": CircleDashed,
+    "Self-review": PencilLine,
+  }[value.verdict];
   return (
     <div className="group">
-      <strong>{value.verdict}</strong>
+      <strong className="verdict" data-correct={value.verdict === "Correct"}>
+        <Mark aria-hidden size={18} />
+        {value.verdict}
+      </strong>
       <p>
         <MathText text={value.reason} />
       </p>
@@ -29,7 +39,7 @@ export function PersonalFeedback({ room, act }: StageProps) {
   if (!own?.feedback) return null;
   const thread = own.thread ?? [];
   return (
-    <section className="group ruled">
+    <section className="group ruled feedback">
       <h3>Your feedback</h3>
       <p className="small">Only visible to you</p>
       <details>

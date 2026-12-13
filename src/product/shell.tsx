@@ -22,6 +22,7 @@ import {
 import type { Profile, Config } from "@/lib/contracts";
 import { api, configure } from "./client";
 import "./product.css";
+import "./motion.css";
 
 type Session = { me: Profile | null; config: Config };
 type App = Session & {

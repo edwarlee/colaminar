@@ -181,7 +181,10 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       <div className="work-grid">
         <Participants room={room} userId={me.id} />
         <div className="center stack">
-          <section className={glass("reading") + " stage stack"}>
+          <section
+            className={glass("reading") + " stage stack"}
+            data-phase={room.phase}
+          >
             {/* Reset drafts only when the phase or concept changes. */}
             {progress ? (
               <Progress label={progress} large={progress.includes("Memory")} />

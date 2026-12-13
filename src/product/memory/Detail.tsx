@@ -7,6 +7,7 @@ import type { RecordView } from "@/lib/contracts";
 import { Button, glass } from "@/design/components";
 import { api } from "../client";
 import { Claim, Page, useApp } from "../shell";
+import { Lens } from "../Lens";
 import { MathText } from "../math";
 import { DiscussionInsightView } from "./Discussion";
 
@@ -124,6 +125,7 @@ export function Detail() {
     <main className="memory-layout stack">
       <article className={glass("reading") + " memory-panel stack"}>
         <header className="memory-header">
+          <Lens />
           <div className="memory-meta">
             <time className="small" dateTime={record.date}>
               {formattedDate}

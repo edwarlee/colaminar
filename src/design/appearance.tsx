@@ -5,6 +5,7 @@ import {
   useEffect,
   useState,
   useId,
+  useRef,
   type ReactNode,
 } from "react";
 
@@ -85,6 +86,43 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
 export function Wallpaper({ paused = false }: { paused?: boolean }) {
   const id = useId();
+  const light = useRef<HTMLDivElement>(null);
+  const { prefs } = useAppearance();
+  useEffect(() => {
+    if (paused || prefs.still || prefs.solid) return;
+    const glow = light.current!;
+    const media = matchMedia(
+      "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (not (prefers-reduced-transparency: reduce))",
+    );
+    let frame = 0;
+    function hide() {
+      cancelAnimationFrame(frame);
+      glow.style.opacity = "0";
+    }
+    function move(event: PointerEvent) {
+      if (event.pointerType !== "mouse") return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        glow.style.transform =
+          "translate3d(" + event.clientX + "px," + event.clientY + "px,0)";
+        glow.style.opacity = "1";
+      });
+    }
+    function sync() {
+      hide();
+      if (media.matches) window.addEventListener("pointermove", move);
+      else window.removeEventListener("pointermove", move);
+    }
+    sync();
+    media.addEventListener("change", sync);
+    document.documentElement.addEventListener("pointerleave", hide);
+    return () => {
+      hide();
+      media.removeEventListener("change", sync);
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("pointerleave", hide);
+    };
+  }, [paused, prefs.still, prefs.solid]);
   return (
     <div aria-hidden className="cl-wall" data-paused={paused}>
       <svg viewBox="0 0 1600 1000" preserveAspectRatio="none" focusable="false">
@@ -115,6 +153,7 @@ export function Wallpaper({ paused = false }: { paused?: boolean }) {
           d="M-20 830 Q340 560 840 780 T1690 560 L1690 1000 Q1330 1120 770 850 T-20 1200Z"
         />
       </svg>
+      <div className="cl-light" ref={light} />
     </div>
   );
 }

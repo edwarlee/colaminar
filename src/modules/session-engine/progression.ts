@@ -73,13 +73,15 @@ export async function withGeneration(
   try {
     await work(clean);
   } catch (error) {
-    await db
+    const [restored] = await db
       .update(rooms)
       .set({
         version: active.version + 1,
         plan: { ...room.plan, pending: undefined },
       })
-      .where(sameVersion(active));
+      .where(sameVersion(active))
+      .returning();
+    if (restored) await recordEvent(db, restored, "generating_failed", null);
     throw error;
   }
 }

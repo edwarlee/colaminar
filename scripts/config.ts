@@ -1,6 +1,9 @@
 import { loadEnvConfig } from "@next/env";
 async function main() {
-  const { loadedEnvFiles } = loadEnvConfig(process.cwd(), true);
+  const { loadedEnvFiles } = loadEnvConfig(
+    process.cwd(),
+    process.env.NODE_ENV !== "production",
+  );
   console.log(
     "Environment files",
     loadedEnvFiles.map((f) => f.path).join(", ") || "none",
@@ -14,7 +17,9 @@ async function main() {
     "Study facilitator": config.ai ? "Nebius" : "Scripted practice",
     Voice: config.voice ? "LiveKit" : "Local WebRTC",
     "Page reading (OCR)": config.ocr
-      ? process.env.OCR_MODEL + " via " + new URL(process.env.OCR_API_URL!).host
+      ? process.env.OCR_MODEL!.trim() +
+        " via " +
+        new URL(process.env.OCR_API_URL!.trim()).host
       : "Off · text pages only",
     Transcription:
       config.speech.engine === "simulated"

@@ -38,7 +38,7 @@ export function Conversation({
       : (room.members.find((p) => p.id === message.author)?.name ?? "Student");
   }
   async function post() {
-    if (!draft.trim() || sending) return;
+    if (!draft.trim() || sending || (examLocked && /@ai\b/i.test(draft))) return;
     setSending(true);
     const text = draft;
     setDraft("");

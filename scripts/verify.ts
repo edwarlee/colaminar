@@ -27,7 +27,7 @@ async function verify() {
  create schema auth;create table auth.users(id uuid primary key);
  create function auth.uid() returns uuid language sql as $$select null::uuid$$;
  create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
- create schema realtime;create table realtime.messages(id serial);
+ create schema realtime;create table realtime.messages(id serial,extension text);
  create function realtime.topic() returns text language sql as $$select ''::text$$;
  create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$select$$;`);
   await migrate(db, { migrationsFolder: "drizzle" });
@@ -312,7 +312,15 @@ async function verify() {
         session_title: "private topic",
         concepts_covered: [],
         qa_pairs: [],
-        peer_explanations: [],
+        peer_explanations: [
+          {
+            concept_id: "c1",
+            explainer_user_id: ids[0],
+            listener_user_ids: [ids[1]],
+            explanation_summary: "Example 1 explained the sign flip.",
+            effectiveness: "Clear",
+          },
+        ],
         participant_profiles: ids.map((user_id) => ({ user_id, ...profile })),
       },
     })
@@ -333,7 +341,12 @@ async function verify() {
   ]);
   assert.equal(archived.discussion?.concepts[0].grasp, "partial");
   assert.doesNotMatch(JSON.stringify(archived), /solid/);
-  await forgetSpeaker(db, r.id, ids[1]);
+  // Classmates' permanent user IDs are masked in archived peer_explanations.
+  assert.equal(archived.summary.peer_explanations[0].explainer_user_id, "peer");
+  assert.deepEqual(archived.summary.peer_explanations[0].listener_user_ids, [
+    ids[1],
+  ]);
+  await forgetSpeaker(db, r.id, ids[1], ["Example 1"]);
   const [scrubbed] = await db
     .select()
     .from(summaries)

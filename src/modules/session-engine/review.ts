@@ -2,15 +2,55 @@ import { and, eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
   answers,
+  rooms,
   type Answer,
   type AnswerKey,
   type StudyRoom,
 } from "@/db/schema";
-import type { Pairing } from "@/lib/contracts";
-import { currentConcept, lockRoom, recordEvent, transition } from "./store";
+import type { Pairing, Plan } from "@/lib/contracts";
+import {
+  currentConcept,
+  lockRoom,
+  recordEvent,
+  sameVersion,
+  transition,
+} from "./store";
 import { answerKey, keysForPlan } from "./answer-keys";
 import { gradeChoice, reviewUnkeyed, selectSpotlight } from "./grading";
 import { requireAnswers, withGeneration } from "./progression";
+
+async function executeUnkeyedReview(db: DB, active: StudyRoom) {
+  const entries = await db
+    .select()
+    .from(answers)
+    .where(currentConcept(active));
+  const { evaluations, key } = await reviewUnkeyed(active, entries);
+  await db.transaction((tx) =>
+    publishReview(tx, active, entries, evaluations, key),
+  );
+}
+
+export async function runClaimedReview(
+  db: DB,
+  active: StudyRoom,
+  previousPlan: Plan,
+) {
+  const clean = { ...active, plan: { ...active.plan, pending: undefined } };
+  try {
+    await executeUnkeyedReview(db, clean);
+  } catch (error) {
+    const [restored] = await db
+      .update(rooms)
+      .set({
+        version: active.version + 1,
+        plan: { ...previousPlan, pending: undefined },
+      })
+      .where(sameVersion(active))
+      .returning();
+    if (restored) await recordEvent(db, restored, "generating_failed", null);
+    throw error;
+  }
+}
 
 // A manual retry or the final submission of an unkeyed problem arrives here.
 // Model calls always run outside the write transaction.
@@ -28,16 +68,7 @@ export async function startReview(db: DB, room: StudyRoom) {
     db,
     room,
     "Reviewing answers",
-    async (active) => {
-      const entries = await db
-        .select()
-        .from(answers)
-        .where(currentConcept(active));
-      const { evaluations, key } = await reviewUnkeyed(active, entries);
-      await db.transaction((tx) =>
-        publishReview(tx, active, entries, evaluations, key),
-      );
-    },
+    (active) => executeUnkeyedReview(db, active),
     (tx) => requireAnswers(tx, room),
   );
 }

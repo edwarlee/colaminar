@@ -22,8 +22,15 @@ import {
 } from "@/db/schema";
 import { Problem } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
-import { roomTiming } from "@/lib/config/limits";
-import { sameVersion, staleRoom, transition, currentConcept } from "./store";
+import { roomTiming, speechTiming } from "@/lib/config/limits";
+import {
+  sameVersion,
+  staleRoom,
+  transition,
+  currentConcept,
+  membership,
+  recordEvent,
+} from "./store";
 import { keysForPlan } from "./answer-keys";
 import { startReview } from "./review";
 import { synthesizeMemory } from "../memory/synthesize";
@@ -178,6 +185,8 @@ export async function changeAgenda(
       : room.phase !== "COMPREHENSION_CHECK"
   )
     staleRoom();
+  if (!replace && room.plan.concepts.length >= 24)
+    throw new Problem("This session already reached its maximum problem count.");
   let score: number | undefined;
   return withGeneration(
     db,
@@ -267,6 +276,19 @@ export async function finishSession(
       log,
       discussion,
     );
+    // Finalize any active speaking intervals so the last speaking turn counts in insights.
+    const now = new Date();
+    for (const member of members) {
+      if (!member.speakingSince) continue;
+      const elapsed = Math.min(
+        Math.max(0, now.getTime() - member.speakingSince.getTime()),
+        speechTiming.maxSpeakingMs,
+      );
+      await db
+        .update(participants)
+        .set({ spokenMs: member.spokenMs + elapsed, speakingSince: null })
+        .where(membership(generating.id, member.user));
+    }
     const evaluations = await discussionInsights(db, generating);
     await db.transaction(async (tx) => {
       await transition(tx, generating, "COMPLETED", { ended: new Date() });
@@ -292,14 +314,16 @@ export async function finishSession(
     });
   } catch (error) {
     // A failed attempt can restore its own phase but cannot undo a later retry.
-    await db
+    const [restored] = await db
       .update(rooms)
       .set({
         phase: previous.phase,
         version: generating.version + 1,
         changed: previous.changed,
       })
-      .where(sameVersion(generating));
+      .where(sameVersion(generating))
+      .returning();
+    if (restored) await recordEvent(db, restored, "generating_failed", null);
     throw error;
   }
 }

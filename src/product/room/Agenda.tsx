@@ -37,11 +37,13 @@ export function FormatPicker({
 
 function EditAgenda({
   plan,
+  busy,
   save,
   cancel,
 }: {
   plan: Plan;
-  save: (items: Plan["concepts"], minutes: number) => void;
+  busy: boolean;
+  save: (items: Plan["concepts"], minutes: number) => Promise<void>;
   cancel: () => void;
 }) {
   const [items, setItems] = useState(plan.concepts);
@@ -61,7 +63,7 @@ function EditAgenda({
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        save(items, minutes);
+        void save(items, minutes);
       }}
     >
       <Field
@@ -104,6 +106,7 @@ function EditAgenda({
           <Field
             label="Concept name"
             required
+            pattern=".*\S.*"
             maxLength={2400}
             value={item.name}
             onChange={(e) => change(i, { name: e.target.value })}
@@ -111,6 +114,7 @@ function EditAgenda({
           <Field
             label="Difficulty"
             required
+            pattern=".*\S.*"
             maxLength={2400}
             value={item.difficulty}
             onChange={(e) => change(i, { difficulty: e.target.value })}
@@ -140,8 +144,10 @@ function EditAgenda({
         Add concept
       </Button>
       <div className="cl-row">
-        <Button type="submit">Save agenda</Button>
-        <Button variant="ghost" onClick={cancel}>
+        <Button type="submit" disabled={busy}>
+          Save agenda
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={cancel}>
           Cancel
         </Button>
       </div>
@@ -172,10 +178,10 @@ export function Agenda({ room, userId, act }: StageProps) {
       {editing && host ? (
         <EditAgenda
           plan={room.plan}
+          busy={busy}
           cancel={() => setEditing(false)}
-          save={(items, minutes) => {
-            void act({ op: "agenda", items, minutes });
-            setEditing(false);
+          save={async (items, minutes) => {
+            if (await act({ op: "agenda", items, minutes })) setEditing(false);
           }}
         />
       ) : (

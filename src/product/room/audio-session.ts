@@ -14,6 +14,8 @@ export class AudioSession {
   audio = new Map<string, HTMLAudioElement>();
   activity?: VoiceActivity;
   engine?: SpeechEngine;
+  engineAbort?: AbortController;
+  syncChain: Promise<void> = Promise.resolve();
   // Loudness of the speech segments since the last finished line, for crosstalk checks.
   levels: number[] = [];
   closed = false;
@@ -31,20 +33,23 @@ export class AudioSession {
     disconnect: () => void,
   ) {
     if (live) {
-      const { Room, RoomEvent } = await import("livekit-client");
+      const { Room, RoomEvent, Track } = await import("livekit-client");
       const credentials = await token();
       if (this.closed) return;
       const room = (this.room = new Room());
       room
         .on(RoomEvent.TrackSubscribed, (track, _, person) => {
+          if (this.closed || track.kind !== Track.Kind.Audio) return;
+          this.removeAudio(person.identity);
           const audio = track.attach() as HTMLAudioElement;
           this.audio.set(person.identity, audio);
           document.body.append(audio);
           void audio.play().catch(this.fail);
         })
-        .on(RoomEvent.TrackUnsubscribed, (track) =>
-          track.detach().forEach((el) => el.remove()),
-        )
+        .on(RoomEvent.TrackUnsubscribed, (track, _, person) => {
+          track.detach().forEach((el) => el.remove());
+          this.removeAudio(person.identity);
+        })
         .on(RoomEvent.Disconnected, () => {
           if (!this.closed) disconnect();
         });
@@ -61,18 +66,20 @@ export class AudioSession {
     await this.send({ op: "voice", voice: "muted" });
   }
   async mute(muted: boolean) {
+    if (this.closed) return;
     if (this.room) {
       const pub = await this.room.localParticipant.setMicrophoneEnabled(!muted);
+      if (this.closed) return;
       if (!muted && pub?.track)
         this.stream = new MediaStream([pub.track.mediaStreamTrack]);
     } else if (this.stream) this.stream.getAudioTracks()[0].enabled = !muted;
     this.muted = muted;
     this.speaking = false;
     this.stopActivity();
-    if (!muted && this.stream)
-      this.activity = await VoiceActivity.start(this.stream, {
+    if (!muted && this.stream) {
+      const activity = await VoiceActivity.start(this.stream, {
         speaking: (active) => {
-          if (this.speaking === active || this.muted) return;
+          if (this.closed || this.speaking === active || this.muted) return;
           this.speaking = active;
           void this.send({
             op: "voice",
@@ -80,20 +87,38 @@ export class AudioSession {
           }).catch(this.fail);
         },
         segment: (level) => {
-          if (!this.engine) return;
+          if (this.closed || !this.engine) return;
           this.levels.push(level);
           this.engine.pause();
         },
-        audio: (pcm) => this.engine?.push(pcm),
+        audio: (pcm) => {
+          if (!this.closed) this.engine?.push(pcm);
+        },
       });
+      if (this.closed || this.muted) {
+        activity.close();
+        return;
+      }
+      this.activity = activity;
+    }
+    if (this.closed) return;
     await this.send({ op: "voice", voice: muted ? "muted" : "live" });
   }
   private stopActivity() {
     this.activity?.close();
     this.activity = undefined;
   }
+  private removeAudio(id: string) {
+    const el = this.audio.get(id);
+    if (!el) return;
+    el.pause();
+    el.srcObject = null;
+    el.remove();
+    this.audio.delete(id);
+  }
   // Host ICE candidates suffice for the credential-free, same-machine demo.
   private async sendDescription(id: string, connection: RTCPeerConnection) {
+    if (this.closed || connection.signalingState === "closed") return;
     await connection.setLocalDescription();
     if (connection.iceGatheringState !== "complete")
       await new Promise<void>((resolve) => {
@@ -116,6 +141,8 @@ export class AudioSession {
     this.peers.set(id, connection);
     connection.addTrack(this.stream!.getAudioTracks()[0], this.stream!);
     connection.ontrack = ({ streams }) => {
+      if (this.closed || !streams[0]) return;
+      this.removeAudio(id);
       const el = new Audio();
       document.body.append(el);
       this.audio.set(id, el);
@@ -130,26 +157,29 @@ export class AudioSession {
   private removePeer(id: string) {
     this.peers.get(id)?.close();
     this.peers.delete(id);
-    const el = this.audio.get(id);
-    if (el) {
-      el.pause();
-      el.srcObject = null;
-      el.remove();
-      this.audio.delete(id);
-    }
+    this.removeAudio(id);
   }
-  async syncPeers(view: RoomView) {
+  syncPeers(view: RoomView) {
+    this.syncChain = this.syncChain
+      .then(() => this.runSyncPeers(view))
+      .catch((error) => {
+        if (!this.closed) this.fail(error);
+      });
+    return this.syncChain;
+  }
+  private async runSyncPeers(view: RoomView) {
     if (this.room || !this.stream || this.closed) return;
     const ids = view.members
       .filter((m) => m.id !== this.user && m.online && m.voice !== "off")
       .map((m) => m.id);
-    for (const id of this.peers.keys())
+    for (const id of [...this.peers.keys()])
       if (!ids.includes(id)) this.removePeer(id);
     // Exactly one peer initiates each connection, even if both users join together.
     for (const id of ids)
       if (this.user < id && !this.peers.has(id))
         void this.sendDescription(id, this.addPeer(id)).catch(this.fail);
     for (const { id, from, data } of view.signals) {
+      if (this.closed) return;
       if (id <= this.lastSignalId) continue;
       this.lastSignalId = id;
       if (!ids.includes(from)) continue;
@@ -157,6 +187,7 @@ export class AudioSession {
         this.removePeer(from);
         const connection = this.addPeer(from);
         await connection.setRemoteDescription(data);
+        if (this.closed) return;
         await this.sendDescription(from, connection);
       } else {
         const connection = this.peers.get(from);
@@ -170,33 +201,59 @@ export class AudioSession {
     speech: Config["speech"],
     language: SpeechLanguage,
     progress: (fraction: number) => void,
-  ) {
+  ): Promise<boolean> {
     if (!this.stream || this.closed || this.muted || !this.activity)
       throw Error("Unmute before enabling transcription.");
     this.stopTranscription(false);
-    const engine = await openEngine(speech, language, {
-      progress,
-      error: this.fail,
-      line: (text, duration) => {
-        if (this.engine !== engine || this.muted) return;
-        const heard = this.levels.splice(0);
-        const level = heard.length
-          ? heard.reduce((a, b) => a + b, 0) / heard.length
-          : 0;
-        void this.send({ op: "utterance", text, duration, level }).catch(
-          () => {},
-        );
-      },
-    });
-    if (this.closed || this.muted || !this.activity) {
+    const abort = new AbortController();
+    this.engineAbort = abort;
+    let engine: SpeechEngine;
+    try {
+      engine = await openEngine(
+        speech,
+        language,
+        {
+          progress: (fraction) => {
+            if (!this.closed && !abort.signal.aborted) progress(fraction);
+          },
+          error: (err) => {
+            if (!this.closed && !abort.signal.aborted) this.fail(err);
+          },
+          line: (text, duration) => {
+            if (this.closed || this.engine !== engine || this.muted) return;
+            const heard = this.levels.splice(0);
+            const level = heard.length
+              ? heard.reduce((a, b) => a + b, 0) / heard.length
+              : 0;
+            void this.send({ op: "utterance", text, duration, level }).catch(
+              () => {},
+            );
+          },
+        },
+        abort.signal,
+      );
+    } catch (error) {
+      if (this.closed || abort.signal.aborted) return false;
+      throw error;
+    } finally {
+      if (this.engineAbort === abort) this.engineAbort = undefined;
+    }
+    if (this.closed || abort.signal.aborted) {
+      engine.close();
+      return false;
+    }
+    if (this.muted || !this.activity) {
       engine.close();
       throw Error("Unmute before enabling transcription.");
     }
     this.engine = engine;
     this.levels = [];
     this.activity.capture(true);
+    return true;
   }
   stopTranscription(notify = true) {
+    this.engineAbort?.abort();
+    this.engineAbort = undefined;
     this.activity?.capture(false);
     const engine = this.engine;
     this.engine = undefined;

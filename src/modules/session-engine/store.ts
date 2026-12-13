@@ -75,15 +75,16 @@ export async function transition(
     Pick<StudyRoom, "idx" | "spotlight" | "ended" | "plan" | "answerKeys">
   > = {},
 ) {
+  const basePlan = extra.plan ?? room.plan;
   const [next] = await db
     .update(rooms)
     .set({
       phase,
-      plan: room.plan,
       changed: new Date(),
       nudged: new Date(),
       version: room.version + 1,
       ...extra,
+      plan: { ...basePlan, pending: undefined },
     })
     .where(sameVersion(room))
     .returning();

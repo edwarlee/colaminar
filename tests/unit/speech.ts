@@ -104,6 +104,19 @@ test("simultaneous speakers stay separate and only matching overlapping lines co
     isCrosstalk(near, line("The eigenvector flips its direction", 9000, 12000)),
     false,
   );
+  // A short backchannel overlapping a longer explanation is not crosstalk.
+  assert.equal(
+    isCrosstalk(
+      line(
+        "Yes the eigenvector keeps its line and reverses direction when negative",
+        0,
+        4000,
+        0.2,
+      ),
+      line("Yes", 1000, 1500, 0.5),
+    ),
+    false,
+  );
 });
 
 test("insights keep the latest evidence per concept and compute the speaking share", () => {

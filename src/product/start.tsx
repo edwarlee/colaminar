@@ -25,6 +25,7 @@ function checkUploads(files: File[]) {
   for (const file of files) {
     if (!kindOf(file))
       return `${file.name} isn't a PDF, Word (.docx) or image file.`;
+    if (file.size === 0) return `${file.name} is empty.`;
     if (file.size > materialLimits.fileMb * 1024 * 1024)
       return `${file.name} is larger than ${materialLimits.fileMb} MB.`;
   }
@@ -121,7 +122,7 @@ export function NewRoom() {
           // Files stay in the browser. Only the text of matching pages is sent.
           const uploads = data
             .getAll("files")
-            .filter((f): f is File => f instanceof File && f.size > 0);
+            .filter((f): f is File => f instanceof File && (f.size > 0 || !!f.name));
           data.delete("files");
           const problem = checkUploads(uploads);
           if (problem) return setError(problem);

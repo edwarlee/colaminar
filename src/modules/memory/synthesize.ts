@@ -114,7 +114,7 @@ export async function synthesizeMemory(
           return [
             c.concept_id,
             {
-              key_takeaway: c.intro,
+              key_takeaway: c.intro.trim() || c.name,
               ideal_answer:
                 "Practice prompt. Revisit this question with a classmate to check your reasoning.",
               misconceptions_resolved: [],
@@ -133,20 +133,23 @@ export async function synthesizeMemory(
           const strengths: string[] = [];
           const weaknesses: string[] = [];
           for (const response of rows.filter((a) => a.user === user)) {
+            const target = concepts[response.idx];
+            if (!target) continue;
             const understood = response.check
               ? response.check === "Got it"
               : (response.level ?? 0) >= 4;
             const topics = understood ? strengths : weaknesses;
-            topics.push(concepts[response.idx].name + " · " + room.title);
+            if (topics.length < 24)
+              topics.push((target.name + " · " + room.title).slice(0, 2400));
           }
           return [
             alias,
             {
-              strengths,
-              weaknesses,
+              strengths: strengths.slice(0, 24),
+              weaknesses: weaknesses.slice(0, 24),
               recommended_next_topics: weaknesses.length
-                ? weaknesses
-                : ["Apply " + room.title + " to a new example"],
+                ? weaknesses.slice(0, 24)
+                : [("Apply " + room.title + " to a new example").slice(0, 2400)],
             },
           ];
         }),
@@ -163,7 +166,8 @@ export async function synthesizeMemory(
       ...c,
       key_takeaway: generated.concepts[c.concept_id].key_takeaway,
     })),
-    qa_pairs: concepts.map(({ concept_id, question }, idx) => {
+    qa_pairs: concepts.flatMap(({ concept_id, question }, idx) => {
+      if (!question.trim()) return [];
       // The completed Memory should agree with the grade students received.
       const key = answerKey({
         plan: room.plan,
@@ -171,14 +175,16 @@ export async function synthesizeMemory(
         idx,
       });
       const review = generated.concepts[concept_id];
-      return {
-        concept_id,
-        question,
-        misconceptions_resolved: review.misconceptions_resolved,
-        ideal_answer: key
-          ? [key.answer, key.explanation].join("\n").slice(0, 2400)
-          : review.ideal_answer,
-      };
+      return [
+        {
+          concept_id,
+          question,
+          misconceptions_resolved: review.misconceptions_resolved,
+          ideal_answer: key
+            ? [key.answer, key.explanation].join("\n").slice(0, 2400)
+            : review.ideal_answer,
+        },
+      ];
     }),
     peer_explanations: concepts.flatMap(({ concept_id }, idx) => {
       const pair = pairs.get(idx);

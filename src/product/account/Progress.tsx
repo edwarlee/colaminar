@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RecordView } from "@/lib/contracts";
 import { api } from "../client";
+import { Button } from "@/design/components";
 import { Claim, Page, useApp } from "../shell";
 import { ObservationList } from "../memory/ObservationList";
 import {
@@ -16,10 +17,22 @@ import {
 export function Progress() {
   const { me, fail } = useApp();
   const [records, setRecords] = useState<RecordView[]>();
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (me && !me.guest)
-      api<RecordView[]>("memory").then(setRecords).catch(fail);
-  }, [me]);
+    if (!me || me.guest) return;
+    let active = true;
+    setFailed(false);
+    api<RecordView[]>("memory")
+      .then((rows) => active && setRecords(rows))
+      .catch((error) => {
+        if (!active) return;
+        setFailed(true);
+        fail(error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [me, fail]);
   if (!me || me.guest)
     return (
       <Page title="Learning profile">
@@ -31,6 +44,13 @@ export function Progress() {
             Sign in
           </Link>
         )}
+      </Page>
+    );
+  if (failed)
+    return (
+      <Page title="Learning profile">
+        <p>Could not load your sessions.</p>
+        <Button onClick={() => location.reload()}>Retry</Button>
       </Page>
     );
   if (!records)

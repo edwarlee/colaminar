@@ -28,8 +28,17 @@ export const acceptedMaterial =
 export function kindOf(file: File): MaterialKind | null {
   const name = file.name.toLowerCase();
   if (file.type === "application/pdf" || name.endsWith(".pdf")) return "pdf";
-  if (name.endsWith(".docx")) return "docx";
-  if (/^image\/(png|jpeg|webp)$/.test(file.type)) return "image";
+  if (
+    file.type ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    name.endsWith(".docx")
+  )
+    return "docx";
+  if (
+    /^image\/(png|jpeg|webp)$/.test(file.type) ||
+    /\.(png|jpe?g|webp)$/.test(name)
+  )
+    return "image";
   return null;
 }
 
@@ -57,7 +66,8 @@ async function toJpeg(
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext("2d")!;
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("Could not prepare page image.");
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
@@ -103,6 +113,10 @@ async function readPdf(file: File): Promise<ExtractedFile> {
   });
   try {
     const document = await task.promise;
+    if (document.numPages > materialLimits.pages)
+      throw Error(
+        `Choose material with up to ${materialLimits.pages} pages in total. Split long scripts into the chapters you need.`,
+      );
     const imageOps = new Set([
       lib.OPS.paintImageXObject,
       lib.OPS.paintInlineImageXObject,
@@ -135,21 +149,24 @@ async function readPdf(file: File): Promise<ExtractedFile> {
         unreadable: unreadable(text),
         image: async () => {
           const target = await document.getPage(n);
-          const size = target.getViewport({ scale: 1 });
-          // Render sharp enough for small print, then scale to the OCR size.
-          const viewport = target.getViewport({
-            scale: Math.min(
-              3,
-              (materialLimits.ocrPixels * 1.5) /
-                Math.max(size.width, size.height),
-            ),
-          });
-          const canvas = globalThis.document.createElement("canvas");
-          canvas.width = Math.round(viewport.width);
-          canvas.height = Math.round(viewport.height);
-          await target.render({ canvas, viewport }).promise;
-          target.cleanup();
-          return toJpeg(canvas, canvas.width, canvas.height);
+          try {
+            const size = target.getViewport({ scale: 1 });
+            // Render sharp enough for small print, then scale to the OCR size.
+            const viewport = target.getViewport({
+              scale: Math.min(
+                3,
+                (materialLimits.ocrPixels * 1.5) /
+                  Math.max(size.width, size.height, 1),
+              ),
+            });
+            const canvas = globalThis.document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(viewport.width));
+            canvas.height = Math.max(1, Math.round(viewport.height));
+            await target.render({ canvas, viewport }).promise;
+            return await toJpeg(canvas, canvas.width, canvas.height);
+          } finally {
+            target.cleanup();
+          }
         },
       });
     }
@@ -205,12 +222,23 @@ async function readDocx(file: File): Promise<ExtractedFile> {
   };
   for (const element of Array.from(body.children)) {
     if (/^H[1-3]$/.test(element.tagName) || text.length > 4_000) flush();
-    for (const row of Array.from(element.querySelectorAll("tr")))
-      row.append(" | ");
+    for (const row of Array.from(element.querySelectorAll("tr"))) {
+      const cells = Array.from(row.querySelectorAll("td, th"));
+      for (let c = 0; c < cells.length - 1; c++) cells[c].append(" | ");
+      row.append("\n");
+    }
     text += (element.textContent ?? "") + "\n";
-    for (const img of Array.from(element.querySelectorAll("img"))) {
-      const index = Number(img.getAttribute("src")?.split(":")[1]);
-      if (!Number.isInteger(index)) continue;
+    const imgs =
+      element.tagName === "IMG"
+        ? [element]
+        : Array.from(element.querySelectorAll("img"));
+    for (const img of imgs) {
+      const src = img.getAttribute("src") ?? "";
+      if (!src.startsWith("embedded:")) continue;
+      const rawIndex = src.slice("embedded:".length);
+      if (!/^\d+$/.test(rawIndex)) continue;
+      const index = Number(rawIndex);
+      if (!embedded[index]) continue;
       flush();
       pages.push({
         page: pages.length + 1,
@@ -253,6 +281,11 @@ export async function extract(file: File): Promise<ExtractedFile> {
     const name = (error as Error)?.name;
     if (name === "PasswordException")
       throw Error(`${file.name} is password protected. Unlock it first.`);
+    if (
+      error instanceof Error &&
+      error.message.includes(`up to ${materialLimits.pages} pages`)
+    )
+      throw error;
     throw Error(`${file.name} couldn't be read. Check that the file opens.`);
   }
   throw Error(`${file.name} isn't a PDF, Word (.docx) or image file.`);

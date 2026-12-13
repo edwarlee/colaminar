@@ -41,7 +41,10 @@ export async function* trainingRows(db: DB) {
         (e) => types.includes(e.type) && phases.some((p) => p === e.phase),
       )
       .map((e) => {
-        const value = e.payload as Record<string, unknown>;
+        const value =
+          e.payload && typeof e.payload === "object"
+            ? (e.payload as Record<string, unknown>)
+            : {};
         const check = choices.safeParse(value.check);
         return {
           phase: e.phase,

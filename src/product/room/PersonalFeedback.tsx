@@ -64,8 +64,11 @@ export function PersonalFeedback({ room, act }: StageProps) {
                 disabled={busy || !revision.trim()}
                 onClick={async () => {
                   setPending("Reviewing your revision");
-                  await act({ op: "revise", answer: revision });
-                  setPending("");
+                  try {
+                    await act({ op: "revise", answer: revision });
+                  } finally {
+                    setPending("");
+                  }
                 }}
               >
                 Submit revision
@@ -89,21 +92,26 @@ export function PersonalFeedback({ room, act }: StageProps) {
           ))}
           <form
             className="group"
-            key={thread.at(-1)?.reply}
+            key={thread.length}
             onSubmit={async (e) => {
               e.preventDefault();
               const question = String(
-                new FormData(e.currentTarget).get("question"),
-              );
+                new FormData(e.currentTarget).get("question") ?? "",
+              ).trim();
+              if (!question) return;
               setPending("Thinking about your question");
-              await act({ op: "followup", question });
-              setPending("");
+              try {
+                await act({ op: "followup", question });
+              } finally {
+                setPending("");
+              }
             }}
           >
             <Field
               label="Private question"
               name="question"
               required
+              pattern=".*\S.*"
               maxLength={textLimits.message}
             />
             <Button type="submit" variant="secondary" disabled={busy}>

@@ -1,3 +1,4 @@
+"use client";
 import { useEffect, useState } from "react";
 import { Facilitator } from "@/design/components";
 
@@ -10,13 +11,13 @@ export function Progress({
   started?: number;
   large?: boolean;
 }) {
-  const [since] = useState(() => started ?? Date.now());
-  const [seconds, setSeconds] = useState(0);
+  const [fallback] = useState(() => Date.now());
+  const since = started ?? fallback;
+  const elapsed = () => Math.max(0, Math.floor((Date.now() - since) / 1000));
+  const [seconds, setSeconds] = useState(elapsed);
   useEffect(() => {
-    const timer = setInterval(
-      () => setSeconds(Math.floor((Date.now() - since) / 1000)),
-      1000,
-    );
+    setSeconds(elapsed());
+    const timer = setInterval(() => setSeconds(elapsed()), 1000);
     return () => clearInterval(timer);
   }, [since]);
   return (

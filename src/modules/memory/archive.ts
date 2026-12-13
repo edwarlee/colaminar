@@ -9,9 +9,10 @@ export async function archive(
   me: Profile,
   ids?: string[],
 ): Promise<RecordView[]> {
-  if (me.guest && ids?.length !== 1)
+  const uniqueIds = ids ? [...new Set(ids)] : undefined;
+  if (me.guest && uniqueIds?.length !== 1)
     throw new Problem("Claim your account to browse Memories.", 403);
-  const data = await db
+  const query = db
     .select({
       summary: memories.summary,
       personal: links.personal,
@@ -27,15 +28,28 @@ export async function archive(
       and(eq(insights.room, memories.room), eq(insights.user, me.id)),
     )
     .where(
-      and(eq(links.user, me.id), ids ? inArray(links.memory, ids) : undefined),
+      and(
+        eq(links.user, me.id),
+        uniqueIds ? inArray(links.memory, uniqueIds) : undefined,
+      ),
     )
     .orderBy(desc(memories.created));
-  if (ids && data.length !== ids.length)
+  const data = uniqueIds ? await query : await query.limit(200);
+  if (uniqueIds && data.length !== uniqueIds.length)
     throw new Problem("Memory unavailable.", 404);
+  const mask = (id: string) => (id === me.id ? me.id : "peer");
   return data.map(({ summary, personal, id, created, discussion }) => ({
     id,
     date: created.toISOString(),
-    summary: { ...summary, participant_profiles: [personal] },
+    summary: {
+      ...summary,
+      peer_explanations: summary.peer_explanations.map((item) => ({
+        ...item,
+        explainer_user_id: mask(item.explainer_user_id),
+        listener_user_ids: item.listener_user_ids.map(mask),
+      })),
+      participant_profiles: [personal],
+    },
     discussion,
   }));
 }

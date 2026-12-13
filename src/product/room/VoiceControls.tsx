@@ -1,3 +1,4 @@
+"use client";
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, Segmented, VoiceBar } from "@/design/components";
 import type { RoomView } from "@/lib/contracts";
@@ -47,15 +48,23 @@ export function VoiceControls({
     };
   }, []);
   useEffect(() => {
-    if (connected) void sessionRef.current?.syncPeers(view).catch(fail);
+    if (connected) void sessionRef.current?.syncPeers(view);
   }, [view, connected]);
-  // The host changed the language. Load the matching model and keep transcribing.
+  // The host changed the language. Load the matching model once any pending voice op finishes.
   useEffect(() => {
     const session = sessionRef.current;
-    if (!stt || !session?.engine || session.engine.language === view.language)
+    if (
+      pending ||
+      !stt ||
+      !session?.engine ||
+      session.engine.language === view.language
+    )
       return;
-    void perform(() => loadModel(session), false);
-  }, [view.language, stt]);
+    void perform(async () => {
+      const active = await loadModel(session);
+      if (!active) setTranscribing(false);
+    }, false);
+  }, [view.language, stt, pending]);
   async function perform(fn: () => Promise<void>, leaveOnError = true) {
     if (pending) return;
     setPending(true);
@@ -94,14 +103,22 @@ export function VoiceControls({
 
   async function toggleMute() {
     if (stt) stopTranscription();
-    await sessionRef.current?.mute(!muted);
-    setMuted(!muted);
+    const session = sessionRef.current;
+    if (!session) return;
+    await session.mute(!muted);
+    if (!session.closed) setMuted(!muted);
   }
 
   async function loadModel(session: AudioSession) {
     setLoading(0);
     try {
-      await session.transcribe(config.speech, view.language, setLoading);
+      return await session.transcribe(
+        config.speech,
+        view.language,
+        (fraction) => {
+          if (!session.closed) setLoading(fraction);
+        },
+      );
     } finally {
       setLoading(null);
     }
@@ -112,13 +129,14 @@ export function VoiceControls({
     const session = sessionRef.current;
     if (!session) return;
     await roomRequest(view.code, { op: "stt", consent: true });
+    if (session.closed) return;
     try {
-      await loadModel(session);
+      const started = await loadModel(session);
+      if (started && !session.closed) setTranscribing(true);
     } catch (error) {
       session.stopTranscription();
       throw error;
     }
-    setTranscribing(true);
   }
 
   return (

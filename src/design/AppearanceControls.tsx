@@ -33,7 +33,7 @@ export function AppearanceControls() {
             aria-pressed={t === prefs.theme}
             onClick={() => {
               update({ theme: t });
-              picker.current?.hidePopover();
+              picker.current?.hidePopover?.();
             }}
           >
             <i />

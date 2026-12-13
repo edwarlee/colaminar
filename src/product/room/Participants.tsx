@@ -22,7 +22,7 @@ export function ParticipantAvatar({ member }: { member: Member }) {
     <Avatar
       person={{
         name: member.name,
-        tone: tones[member.tone],
+        tone: tones[member.tone % tones.length],
         status: status === "In voice" ? "Online" : status,
       }}
     />

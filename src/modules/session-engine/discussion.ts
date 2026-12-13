@@ -76,10 +76,14 @@ export function overlaps(a: Line, b: Line, tolerance = 0) {
 // Two people talking at once produce two separate lines, one from each browser.
 // Only near-identical text at the same moment means one microphone picked up the other.
 export function isCrosstalk(a: Line, b: Line) {
-  return (
-    overlaps(a, b, speechTiming.echoToleranceMs) &&
-    similarity(a.text, b.text) >= speechTiming.echoSimilarity
-  );
+  if (!overlaps(a, b, speechTiming.echoToleranceMs)) return false;
+  const x = tokens(a.text).size,
+    y = tokens(b.text).size;
+  const shorter = Math.min(x, y),
+    longer = Math.max(x, y);
+  // A 1-2 word backchannel ("yes", "okay") overlapping a full sentence is not an echo.
+  if (shorter < 3 && longer >= shorter * 3) return false;
+  return similarity(a.text, b.text) >= speechTiming.echoSimilarity;
 }
 
 export async function saveUtterance(
@@ -95,13 +99,37 @@ export async function saveUtterance(
     ended,
     started: new Date(ended.getTime() - input.duration),
   };
-  await db.transaction(async (tx) => {
-    // Serialize writes per room so two browsers cannot both keep the same sentence.
-    await tx
-      .select({ id: rooms.id })
+  const lookbackMs = Math.max(
+    speechTiming.echoWindowMs,
+    speechTiming.maxUtteranceMs + speechTiming.echoToleranceMs,
+  );
+  const lineWords = tokens(line.text).size;
+  const saved = await db.transaction(async (tx) => {
+    // Serialize writes per room and re-check live phase + consent under lock so no raw
+    // line can land in a completed room after finishSession deletes utterances.
+    const [current] = await tx
+      .select({ id: rooms.id, phase: rooms.phase, idx: rooms.idx })
       .from(rooms)
       .where(eq(rooms.id, room.id))
       .for("update");
+    if (
+      !current ||
+      current.phase === "COMPLETED" ||
+      current.phase === "SYNTHESIZING_MEMORY" ||
+      current.phase === "LOBBY"
+    )
+      return false;
+    const [member] = await tx
+      .select({ stt: participants.stt, voice: participants.voice })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.room, room.id),
+          eq(participants.user, participant.user),
+        ),
+      );
+    if (!member?.stt || !["live", "speaking"].includes(member.voice))
+      return false;
     const nearby = await tx
       .select()
       .from(utterances)
@@ -110,33 +138,36 @@ export async function saveUtterance(
           eq(utterances.room, room.id),
           ne(utterances.user, participant.user),
           eq(utterances.echo, false),
-          gt(
-            utterances.ended,
-            new Date(ended.getTime() - speechTiming.echoWindowMs),
-          ),
+          gt(utterances.ended, new Date(ended.getTime() - lookbackMs)),
         ),
       );
     const copies = nearby.filter((other) => isCrosstalk(line, other));
     // Keep the louder capture. The quieter microphone was further from the speaker.
-    if (copies.some((other) => other.level >= line.level)) return;
-    if (copies.length)
+    if (copies.some((other) => other.level >= line.level)) return false;
+    const toMark = copies.filter((other) => {
+      const otherWords = tokens(other.text).size;
+      // Never let a short 1-2 word overlap erase a substantially longer explanation.
+      return !(lineWords < 3 && otherWords >= Math.max(4, lineWords * 2));
+    });
+    if (toMark.length)
       await tx
         .update(utterances)
         .set({ echo: true })
         .where(
           inArray(
             utterances.id,
-            copies.map((c) => c.id),
+            toMark.map((c) => c.id),
           ),
         );
     await tx.insert(utterances).values({
       ...line,
       room: room.id,
       user: participant.user,
-      idx: room.idx,
+      idx: current.idx,
     });
+    return true;
   });
-  later(() => summarizeDiscussion(db, room.id));
+  if (saved) later(() => summarizeDiscussion(db, room.id));
 }
 
 // Speaking time comes from the browser's voice activity detector. No audio or text is involved.
@@ -254,87 +285,95 @@ export async function summarizeDiscussion(
   roomId: string,
   force = false,
 ) {
-  const pending = await db
-    .select()
-    .from(utterances)
-    .where(
-      and(
-        eq(utterances.room, roomId),
-        eq(utterances.echo, false),
-        eq(utterances.summarized, false),
-      ),
-    )
-    .orderBy(asc(utterances.ended));
-  if (!pending.length) return 0;
-  const [room] = await db.select().from(rooms).where(eq(rooms.id, roomId));
-  if (!room) return 0;
-  const groups = new Map<number, Utterance[]>();
-  for (const line of pending)
-    groups.set(line.idx, [...(groups.get(line.idx) ?? []), line]);
-  const due = [...groups.values()].filter((group) => {
-    const words = group.reduce((n, u) => n + wordCount(u.text), 0);
-    return (
-      force ||
-      group[0].idx !== room.idx ||
-      words >= speechTiming.summaryMaxWords ||
-      (words >= speechTiming.summaryMinWords &&
-        Date.now() - group[0].ended.getTime() >= speechTiming.summaryEveryMs)
-    );
-  });
-  if (!due.length) return 0;
-  if (!force) {
-    // One summary run per room at a time. Every browser's lines can trigger it.
-    const [lock] = await db
-      .update(rooms)
-      .set({ summarized: new Date() })
+  let totalWritten = 0;
+  const maxPasses = force ? 3 : 1;
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const pending = await db
+      .select()
+      .from(utterances)
       .where(
         and(
-          eq(rooms.id, roomId),
-          or(
-            isNull(rooms.summarized),
-            lt(
-              rooms.summarized,
-              new Date(Date.now() - speechTiming.summaryCooldownMs),
-            ),
-          ),
+          eq(utterances.room, roomId),
+          eq(utterances.echo, false),
+          eq(utterances.summarized, false),
         ),
       )
-      .returning({ id: rooms.id });
-    if (!lock) return 0;
-  }
-  let written = 0;
-  for (const group of due) {
-    const summary = await summarizeGroup(room, group, force);
-    await db
-      .transaction(async (tx) => {
-        const claimed = await tx
-          .update(utterances)
-          .set({ summarized: true })
-          .where(
-            and(
-              inArray(
-                utterances.id,
-                group.map((u) => u.id),
+      .orderBy(asc(utterances.ended));
+    if (!pending.length) return totalWritten;
+    const [room] = await db.select().from(rooms).where(eq(rooms.id, roomId));
+    if (!room) return totalWritten;
+    const groups = new Map<number, Utterance[]>();
+    for (const line of pending)
+      groups.set(line.idx, [...(groups.get(line.idx) ?? []), line]);
+    const due = [...groups.values()].filter((group) => {
+      const words = group.reduce((n, u) => n + wordCount(u.text), 0);
+      return (
+        force ||
+        group[0].idx !== room.idx ||
+        words >= speechTiming.summaryMaxWords ||
+        (words >= speechTiming.summaryMinWords &&
+          Date.now() - group[0].ended.getTime() >= speechTiming.summaryEveryMs)
+      );
+    });
+    if (!due.length) return totalWritten;
+    const hasClosedConcept = due.some((group) => group[0].idx !== room.idx);
+    if (!force && !hasClosedConcept) {
+      // One summary run per room at a time. Every browser's lines can trigger it.
+      const [lock] = await db
+        .update(rooms)
+        .set({ summarized: new Date() })
+        .where(
+          and(
+            eq(rooms.id, roomId),
+            or(
+              isNull(rooms.summarized),
+              lt(
+                rooms.summarized,
+                new Date(Date.now() - speechTiming.summaryCooldownMs),
               ),
-              eq(utterances.summarized, false),
             ),
-          )
-          .returning({ id: utterances.id });
-        // Another run already summarized these lines.
-        if (claimed.length !== group.length) {
-          tx.rollback();
-          return;
-        }
-        await tx
-          .insert(summaries)
-          .values({ room: roomId, idx: group[0].idx, summary });
-        written++;
-      })
-      .catch((error) => {
-        if (!(error instanceof TransactionRollbackError)) throw error;
-      });
+          ),
+        )
+        .returning({ id: rooms.id });
+      if (!lock) return totalWritten;
+    }
+    let conflicted = false;
+    for (const group of due) {
+      const summary = await summarizeGroup(room, group, force);
+      await db
+        .transaction(async (tx) => {
+          const claimed = await tx
+            .update(utterances)
+            .set({ summarized: true })
+            .where(
+              and(
+                inArray(
+                  utterances.id,
+                  group.map((u) => u.id),
+                ),
+                eq(utterances.echo, false),
+                eq(utterances.summarized, false),
+              ),
+            )
+            .returning({ id: utterances.id });
+          // Another run already summarized some lines or a louder mic marked an echo.
+          if (claimed.length !== group.length) {
+            conflicted = true;
+            tx.rollback();
+            return;
+          }
+          await tx
+            .insert(summaries)
+            .values({ room: roomId, idx: group[0].idx, summary });
+          totalWritten++;
+        })
+        .catch((error) => {
+          if (!(error instanceof TransactionRollbackError)) throw error;
+        });
+    }
+    if (!conflicted) break;
   }
-  return written;
+  return totalWritten;
 }
 
 // Recent raw speech plus the latest notes for the current concept, for chat replies and nudges.
@@ -375,9 +414,15 @@ export async function lastSpoken(db: DB, roomId: string) {
     .where(eq(utterances.room, roomId))
     .orderBy(desc(utterances.ended))
     .limit(1);
+  const now = Date.now();
   const talking = await db.$count(
     participants,
-    and(eq(participants.room, roomId), eq(participants.voice, "speaking")),
+    and(
+      eq(participants.room, roomId),
+      eq(participants.voice, "speaking"),
+      gt(participants.seen, new Date(now - roomTiming.onlineWindowMs)),
+      gt(participants.speakingSince, new Date(now - speechTiming.maxSpeakingMs)),
+    ),
   );
   return talking ? new Date() : line?.ended;
 }
@@ -454,17 +499,40 @@ export async function discussionInsights(db: DB, room: StudyRoom) {
   }));
 }
 
-export async function forgetSpeaker(tx: DB, roomId: string, userId: string) {
+export async function forgetSpeaker(
+  tx: DB,
+  roomId: string,
+  userId: string,
+  names: string[] = [],
+) {
   const rows = await tx
     .select()
     .from(summaries)
     .where(eq(summaries.room, roomId));
-  for (const row of rows)
-    if (row.summary.students[userId]) {
-      const { [userId]: _, ...students } = row.summary.students;
+  const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const scrub = (text: string) => {
+    let out = text.replaceAll(userId, "deleted");
+    for (const raw of new Set(names.map((n) => n.trim()).filter(Boolean))) {
+      const pattern = `(?<![\\p{L}\\p{N}_])${escape(raw)}(?![\\p{L}\\p{N}_])`;
+      out = out.replace(
+        new RegExp(pattern, raw.length >= 2 ? "giu" : "gu"),
+        "[removed]",
+      );
+    }
+    return out;
+  };
+  for (const row of rows) {
+    const hadUser = !!row.summary.students[userId];
+    const { [userId]: _, ...students } = row.summary.students;
+    const topics = row.summary.topics.map(scrub);
+    const open_questions = row.summary.open_questions.map(scrub);
+    const proseChanged =
+      topics.some((t, i) => t !== row.summary.topics[i]) ||
+      open_questions.some((q, i) => q !== row.summary.open_questions[i]);
+    if (hadUser || proseChanged)
       await tx
         .update(summaries)
-        .set({ summary: { ...row.summary, students } })
+        .set({ summary: { ...row.summary, topics, open_questions, students } })
         .where(eq(summaries.id, row.id));
-    }
+  }
 }

@@ -232,8 +232,38 @@ test("OCR sends page images to the configured model and keeps their order", asyn
   const text = new FormData();
   text.append("page", new Blob(["<svg/>"]), "page.svg");
   await assert.rejects(readPages(text), /JPEG, PNG or WebP/);
+  const fakePng = new FormData();
+  fakePng.append("page", new Blob(["XPNGnotapng"]), "fake.png");
+  await assert.rejects(readPages(fakePng), /JPEG, PNG or WebP/);
   const many = new FormData();
   for (let i = 0; i <= materialLimits.ocrPages; i++)
     many.append("page", new Blob([jpeg]), "p.jpg");
   await assert.rejects(readPages(many), /Send 1 to/);
+});
+
+test("materialInput caps total pages across files and selectMaterial rejects duplicate ids", async () => {
+  const pages = Array.from({ length: 301 }, (_, i) => ({
+    page: i + 1,
+    text: "ok",
+    ocr: false,
+  }));
+  const tooMany = materialInput.safeParse([
+    { name: "a.pdf", kind: "pdf", total: 301, pages },
+    { name: "b.pdf", kind: "pdf", total: 301, pages },
+  ]);
+  assert.equal(tooMany.success, false);
+  const { selectMaterial } = await engine();
+  await assert.rejects(
+    selectMaterial({
+      topic: "SQL",
+      files: [
+        {
+          name: "a.pdf",
+          kind: "pdf",
+          pages: [page("1:1", prose("SQL")), page("1:1", prose("SQL"))],
+        },
+      ],
+    }),
+    /Duplicate page ids/,
+  );
 });

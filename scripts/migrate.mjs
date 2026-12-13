@@ -3,7 +3,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { readFile } from "node:fs/promises";
-nextEnv.loadEnvConfig(process.cwd(), true);
+nextEnv.loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
 if (!process.env.DATABASE_URL)
   throw Error(
     "Set DATABASE_URL in .env.local or .env for Supabase. Embedded Postgres migrates automatically.",

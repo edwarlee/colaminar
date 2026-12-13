@@ -25,3 +25,13 @@ test("reject empty math even with visible surrounding text", () => {
     assert.equal(isProblemText("Evaluate " + empty + "."), false);
   }
 });
+
+test("currency amounts and escaped dollar signs are kept as plain text", () => {
+  assert.deepEqual(splitMath("The price rose from $10 to $20."), [
+    "The price rose from $10 to $20.",
+  ]);
+  assert.deepEqual(splitMath("Costs \\$10 and \\$20."), [
+    "Costs \\$10 and \\$20.",
+  ]);
+  assert.ok(isProblemText("The price rose from $10 to $20."));
+});

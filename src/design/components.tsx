@@ -147,7 +147,7 @@ export function Dialog({
   useLayoutEffect(() => {
     const el = ref.current!;
     const trigger = document.activeElement;
-    el.showModal();
+    if (!el.open) el.showModal();
     return () => {
       el.close();
       if (trigger instanceof HTMLElement)
@@ -204,7 +204,7 @@ export function Avatar({ person }: { person: Person }) {
       data-tone={tone}
       data-status={status}
     >
-      {name.slice(0, 1)}
+      {[...name][0] ?? ""}
       <span>
         {status === "Muted" ? (
           <MicOff size={12} />
@@ -277,15 +277,18 @@ export type CheckIn = (typeof checks)[number][0];
 export function Comprehension({
   value,
   onChange,
+  disabled = false,
 }: {
   value: CheckIn | null;
   onChange: (choice: CheckIn) => void;
+  disabled?: boolean;
 }) {
   return (
     <div role="group" aria-label="Understanding" className="cl-row">
       {checks.map(([name, Icon]) => (
         <Button
           key={name}
+          disabled={disabled}
           variant={value === name ? "primary" : "secondary"}
           aria-pressed={value === name}
           onClick={() => onChange(name)}
@@ -329,6 +332,7 @@ export function VoiceBar({
       {connected && (
         <IconButton
           label={muted ? "Unmute microphone" : "Mute microphone"}
+          aria-pressed={muted}
           onClick={onMute}
         >
           {muted ? <MicOff size={19} /> : <Mic size={19} />}

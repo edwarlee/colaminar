@@ -16,7 +16,7 @@ grant execute on function public.colaminar_member(text) to authenticated;
 drop policy if exists colaminar_receive on realtime.messages;
 create policy colaminar_receive on realtime.messages for select to authenticated using (public.colaminar_member((select realtime.topic())));
 drop policy if exists colaminar_publish on realtime.messages;
-create policy colaminar_publish on realtime.messages for insert to authenticated with check (public.colaminar_member((select realtime.topic())));
+create policy colaminar_publish on realtime.messages for insert to authenticated with check (extension = 'presence' and public.colaminar_member((select realtime.topic())));
 -- Notify room members to fetch their own filtered view. No answer or chat payload goes over this channel.
 create or replace function public.colaminar_notify() returns trigger
 language plpgsql security definer set search_path = '' as $$

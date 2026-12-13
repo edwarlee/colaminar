@@ -59,14 +59,16 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener("change", sync);
   }, []);
   function update(change: Partial<Preferences>) {
-    const next = { ...prefs, ...change };
-    setPrefs(next);
-    Object.assign(document.documentElement.dataset, next);
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      /* Ephemeral preferences in restricted browsers. */
-    }
+    setPrefs((current) => {
+      const next = { ...current, ...change };
+      Object.assign(document.documentElement.dataset, next);
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        /* Ephemeral preferences in restricted browsers. */
+      }
+      return next;
+    });
   }
   return (
     <Context.Provider

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { Button, Field, Toggle, Dialog } from "@/design/components";
 import { useAppearance } from "@/design/appearance";
@@ -7,14 +8,21 @@ import { Page, useApp, Claim } from "../shell";
 import { api, logout } from "../client";
 
 export function Settings() {
-  const { me, run, busy, notify } = useApp();
+  const { me, run, busy, notify, setMe } = useApp();
   const { prefs, update } = useAppearance();
   const [consent, setConsent] = useState(me?.consent ?? false);
   const [dialog, setDialogOpen] = useState(false);
   if (!me || me.guest)
     return (
       <Page title="Settings">
-        <Claim />
+        <p>Manage your profile and privacy preferences.</p>
+        {me ? (
+          <Claim />
+        ) : (
+          <Link className="cl-button cl-primary" href="/auth">
+            Sign in
+          </Link>
+        )}
       </Page>
     );
   return (
@@ -25,7 +33,13 @@ export function Settings() {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
           void run(async () => {
-            await api("account", { ...Object.fromEntries(form), consent });
+            const payload = {
+              name: String(form.get("name") ?? "").trim(),
+              university: String(form.get("university") ?? "").trim(),
+              consent,
+            };
+            await api("account", payload);
+            setMe({ ...me, ...payload });
             notify("Settings saved");
           });
         }}

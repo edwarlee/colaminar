@@ -11,7 +11,7 @@ import { config } from "@/lib/config/server";
 import { Problem } from "@/lib/contracts";
 import type { SpeechLanguage } from "@/lib/speech";
 import type { VoiceCommand } from "@/lib/room-commands";
-import { membership, recordEvent } from "./store";
+import { membership, recordEvent, staleRoom } from "./store";
 import { saveUtterance, speakingChange } from "./discussion";
 
 // Consent only. The browser downloads its model and transcribes locally.
@@ -50,18 +50,38 @@ export async function updateVoice(
   switch (command.op) {
     case "voice": {
       const { voice } = command;
-      await db
-        .update(participants)
-        .set({
-          voice,
-          ...(voice === "off" ? { stt: false } : {}),
-          ...speakingChange(participant, voice),
-        })
-        .where(member);
-      if (voice === "off")
-        await db
-          .delete(signals)
-          .where(and(eq(signals.room, room.id), eq(signals.from, userId)));
+      // Lock the participant row so concurrent updates cannot double-count speaking time or
+      // overwrite finishSession's cleanup after COMPLETED.
+      await db.transaction(async (tx) => {
+        const [currentRoom] = await tx
+          .select({ phase: rooms.phase })
+          .from(rooms)
+          .where(eq(rooms.id, room.id));
+        if (
+          !currentRoom ||
+          currentRoom.phase === "COMPLETED" ||
+          currentRoom.phase === "SYNTHESIZING_MEMORY"
+        )
+          staleRoom();
+        const [current] = await tx
+          .select()
+          .from(participants)
+          .where(member)
+          .for("update");
+        if (!current) staleRoom();
+        await tx
+          .update(participants)
+          .set({
+            voice,
+            ...(voice === "off" ? { stt: false } : {}),
+            ...speakingChange(current, voice),
+          })
+          .where(member);
+        if (voice === "off")
+          await tx
+            .delete(signals)
+            .where(and(eq(signals.room, room.id), eq(signals.from, userId)));
+      });
       break;
     }
     case "signal": {
@@ -69,6 +89,7 @@ export async function updateVoice(
       const { to, data } = command;
       if (
         config.voice ||
+        to === userId ||
         !(await db.$count(participants, membership(room.id, to)))
       )
         throw new Problem("Voice peer unavailable.");
@@ -86,6 +107,7 @@ export async function updateVoice(
     case "utterance":
       if (!participant.stt || !["live", "speaking"].includes(participant.voice))
         throw new Problem("Transcription is off.");
+      if (room.phase === "LOBBY") return;
       await saveUtterance(db, room, participant, command);
       break;
   }

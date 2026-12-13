@@ -3,7 +3,7 @@ const config: NextConfig = {
   devIndicators: false,
   turbopack: { root: process.cwd() },
   outputFileTracingRoot: process.cwd(),
-  serverExternalPackages: ["@electric-sql/pglite", "unpdf", "postgres"],
+  serverExternalPackages: ["@electric-sql/pglite", "postgres"],
   outputFileTracingIncludes: {
     "/api/*": ["./drizzle/**/*.sql", "./drizzle/meta/_journal.json"],
   },

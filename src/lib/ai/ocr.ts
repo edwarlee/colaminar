@@ -1,0 +1,53 @@
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { APICallError, generateText } from "ai";
+import { Problem } from "../contracts";
+import { config } from "../config/server";
+import { materialLimits } from "../config/limits";
+
+// PaddleOCR-VL reads one page image. Any OpenAI-compatible host works, including a
+// self-hosted vLLM server. OCR_API_KEY is optional for hosts without authentication.
+// Only the server calls this. The browser never learns the endpoint or the key.
+function model() {
+  const provider = createOpenAICompatible({
+    name: "ocr",
+    baseURL: process.env.OCR_API_URL!.trim(),
+    apiKey: process.env.OCR_API_KEY?.trim() || undefined,
+  });
+  return provider(process.env.OCR_MODEL!.trim());
+}
+
+// PaddleOCR-VL is trained on task prompts. "OCR:" returns the page text in reading order.
+const task = "OCR:";
+
+export async function recognize(
+  image: Uint8Array,
+  mediaType: string,
+  signal: AbortSignal,
+) {
+  if (!config.ocr) throw new Problem("Page reading isn't configured.", 503);
+  try {
+    const { text } = await generateText({
+      model: model(),
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "file", mediaType, data: image },
+            { type: "text", text: task },
+          ],
+        },
+      ],
+      temperature: 0,
+      maxRetries: 1,
+      abortSignal: signal,
+    });
+    return text.trim().slice(0, materialLimits.pageChars);
+  } catch (error) {
+    // Never log the request. It contains the page image.
+    console.warn("OCR failed", {
+      status: APICallError.isInstance(error) ? error.statusCode : undefined,
+      timeout: signal.aborted,
+    });
+    return "";
+  }
+}

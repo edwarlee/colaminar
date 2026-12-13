@@ -13,6 +13,8 @@ const liveKitKeys = [
   "LIVEKIT_API_SECRET",
 ];
 const modelKeys = ["NEBIUS_FAST_MODEL", "NEBIUS_REASONING_MODEL"];
+// PaddleOCR-VL behind an OpenAI-compatible endpoint. The key stays on the server.
+const ocrKeys = ["OCR_API_URL", "OCR_MODEL"];
 
 // A partial connection should report the missing keys instead of silently switching databases.
 const hasAny = (keys: string[]) => keys.some((key) => !!env[key]);
@@ -25,6 +27,7 @@ export const config = {
   cloud,
   ai: !offline && !!env.NEBIUS_API_KEY,
   voice: !offline && hasAny(liveKitKeys),
+  ocr: !offline && !!env.OCR_API_URL,
   // Browsers download the models once and transcribe locally. Tests use a simulated engine.
   speech: {
     engine: env.COLAMINAR_TEST === "1" ? "simulated" : "moonshine",
@@ -42,6 +45,7 @@ export function checkConfig() {
   if (cloud) required.push(...supabaseKeys);
   if (config.voice) required.push(...liveKitKeys);
   if (config.ai) required.push(...modelKeys);
+  if (config.ocr) required.push(...ocrKeys);
   const missing = required.filter((k) => !env[k]);
   if (missing.length)
     throw new Problem(
@@ -60,6 +64,16 @@ export function checkConfig() {
     );
   if (config.voice && !/^wss?:\/\//.test(env.NEXT_PUBLIC_LIVEKIT_URL!))
     throw new Problem("Use a WebSocket URL for LiveKit.", 503);
+  if (
+    config.ocr &&
+    !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(
+      env.OCR_API_URL!,
+    )
+  )
+    throw new Problem(
+      "Set OCR_API_URL to an HTTPS address of an OpenAI-compatible endpoint.",
+      503,
+    );
   if (
     !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/]|\/)/.test(
       config.speech.models,

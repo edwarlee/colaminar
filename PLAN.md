@@ -91,7 +91,7 @@ flowchart TB
 ### 4.1 Session Setup
 A user (guest or logged-in) creates a room by providing:
 1. **Topic / Study Goal** (required text, e.g., *"Dynamic Programming: memoization vs. tabulation"*).
-2. **Optional Material:** Pasted notes/syllabus **and/or** 1 PDF upload (max **5 MB**, parsed server-side to clean text—no vector DB needed in v1; clean text fits comfortably inside modern 128k–262k+ context open-weight models on Nebius).
+2. **Optional Material:** Pasted notes/syllabus **and/or** up to 6 scripts and worksheets (PDF, Word .docx or photos). The browser extracts text with pdf.js and mammoth, the fast model keeps only pages on the topic, and PaddleOCR-VL reads up to 8 relevant pages whose content is in scans, figures or formulas. Only clean text reaches the study models; OCR keys stay on the server. No vector DB in v1.
 3. **Optional "Continue from Past Memory"** *(logged-in users)*: Pick 1+ previous `session_memories` records so the AI reads prior `weaknesses` and `misconceptions` and prioritizes them in the new agenda.
 
 The backend uses the fast model to generate a **Study Plan JSON**.
@@ -275,7 +275,7 @@ Keep model IDs centralized in one config file (verify exact active slugs on your
 
 ### 8.1 Guest-to-Account Lifecycle
 1. **Guest Entry:** When a visitor lands and clicks *Create Room* or *Join Room*, they enter a `display_name`. Client calls `supabase.auth.signInAnonymously()` and creates a `profiles` row (`is_anonymous = true`).
-2. **Guest Capabilities (v1):** Create rooms, join via invite link/code, upload PDF (up to 5 MB), participate in chat/stage/voice/STT, and view the completed Memory summary for the session they just participated in.
+2. **Guest Capabilities (v1):** Create rooms, join via invite link/code, upload scripts and worksheets, participate in chat/stage/voice/STT, and view the completed Memory summary for the session they just participated in.
 3. **1-Click "Claim this session" Upgrade:** Clicking Sign Up / Save Memory calls `supabase.auth.linkIdentity({ provider: 'google' })` or `supabase.auth.updateUser({ email, password })`. Because `auth.users.id` **stays identical**, all their rooms, submissions, and `user_memory_links` immediately belong to their permanent account!
 4. **Logged-In Capabilities:** Persistent cross-session **Memory Archive**, **"Continue from Past Memory"** when starting new rooms, JSON/Markdown export of their own Memories, and account settings (including `training_consent` & Delete Account).
 
@@ -301,7 +301,7 @@ Keep model IDs centralized in one config file (verify exact active slugs on your
 | :--- | :--- | :--- |
 | `/` | Public | Entry point: quick actions to **Create a Room**, **Join via 6-char Code**, or **Sign In** (logged-in users see link to Memory Archive). |
 | `/auth` | Public | Google OAuth button, Email/Password sign-in & sign-up, plus "Claim Guest Account" mode when triggered by an anonymous user. |
-| `/rooms/new` | Guest or Logged-in | Room creation form: Display Name (if guest), Topic/Goal input, optional Pasted Notes, optional PDF upload (≤ 5 MB), and *(logged-in only)* multi-select **"Continue from Past Memory"** picker. |
+| `/rooms/new` | Guest or Logged-in | Room creation form: Display Name (if guest), Topic/Goal input, optional Pasted Notes, optional scripts and worksheets (PDF, Word, photos), and *(logged-in only)* multi-select **"Continue from Past Memory"** picker. |
 | `/rooms/[code]` | Guest or Logged-in | **Live Study Room** (main interactive workspace). If visitor has no session yet, prompt for Display Name → silent guest login → enter room. |
 | `/memory` | Logged-in (Guests see upgrade prompt) | **Memory Archive & Knowledge Wiki:** searchable/filterable list of past sessions by subject/tag, plus aggregate view of the user's recurring strengths & weaknesses. |
 | `/memory/[id]` | Participant of that room (Guest for current session; Logged-in permanently) | **Session Memory Detail:** structured display of `concepts_covered`, `qa_pairs`, `misconceptions_resolved`, `peer_explanations`, personal `strengths`/`weaknesses`/`recommended_next_topics`, plus actions: **"Start New Session From This Memory"**, **Export JSON**, and *(for guests)* **"Claim Account to Keep Permanently"**. |

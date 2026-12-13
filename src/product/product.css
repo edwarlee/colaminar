@@ -111,6 +111,17 @@
 }
 
 /* Forms and Memory archive */
+.study .materials {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.study .materials span {
+  overflow-wrap: anywhere;
+}
 .study .choices {
   margin: 0;
   padding: 0;

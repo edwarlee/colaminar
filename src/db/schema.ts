@@ -22,6 +22,7 @@ import type {
   DiscussionInsight,
 } from "@/lib/contracts";
 import type { SpeechLanguage } from "@/lib/speech";
+import type { MaterialSummary } from "@/lib/material";
 
 const id = () => uuid("id").defaultRandom().primaryKey(),
   time = (name = "created_at") =>
@@ -64,7 +65,12 @@ export const rooms = pgTable("rooms", {
     .notNull()
     .default({}),
   source: text("source_material_text").notNull(),
+  // Older rooms stored one uploaded PDF. New rooms keep only the extracted text.
   pdf: text("source_pdf_path"),
+  materials: jsonb("source_materials")
+    .$type<MaterialSummary[]>()
+    .notNull()
+    .default([]),
   parents: uuid("parent_memory_ids").array().notNull(),
   phase: text("phase").$type<Phase>().notNull().default("LOBBY"),
   version: integer("state_version").notNull().default(0),

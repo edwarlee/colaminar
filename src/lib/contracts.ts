@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { textLimits } from "./config/limits";
 import type { SpeechLanguage } from "./speech";
+import type { MaterialSummary } from "./material";
 
 export const nameSchema = z.string().trim().min(1).max(textLimits.displayName);
 export const phases = [
@@ -182,6 +183,8 @@ export type Config = {
   cloud: boolean;
   ai: boolean;
   voice: boolean;
+  // Whether the server can read page images. Keys and endpoints never leave the server.
+  ocr: boolean;
   // Transcription runs in the browser. The server only names the engine and the model host.
   speech: { engine: "moonshine" | "simulated"; models: string };
 };
@@ -214,6 +217,7 @@ export type RoomView = {
   version: number;
   index: number;
   pdf: boolean;
+  materials: MaterialSummary[];
   language: SpeechLanguage;
   members: Member[];
   messages: Message[];

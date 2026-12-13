@@ -18,7 +18,7 @@ type Handlers = {
   error: (error: Error) => void;
 };
 
-// Copied from the npm package by scripts/vendor-speech.mjs so its worker and WebAssembly
+// Copied from the npm package by scripts/vendor.mjs so its worker and WebAssembly
 // load from this origin. Bump both together when upgrading @moonshine-ai/moonshine-wasm.
 const runtime = "/vendor/moonshine-wasm/index.js";
 

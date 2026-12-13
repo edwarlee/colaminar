@@ -1,9 +1,25 @@
 // Shared by form controls, request validation and the practice facilitator.
 export const MAX_PARTICIPANTS = 8;
-export const MAX_PDF_MB = 5;
-export const MAX_PDF_BYTES = MAX_PDF_MB * 1024 * 1024;
 export const ROOM_CODE_LENGTH = 6;
 export const ROOM_CODE = new RegExp(`^[A-Z0-9]{${ROOM_CODE_LENGTH}}$`);
+
+// Scripts and worksheets are read in the browser. Only text and a few page images reach the server.
+export const materialLimits = {
+  files: 6,
+  fileMb: 40,
+  // Pages of a PDF, sections of a Word file or single images, across all files.
+  pages: 600,
+  // Per-page excerpts the topic check sees, in characters across all pages.
+  outlineChars: 60_000,
+  pageOutline: 1_200,
+  pageChars: 12_000,
+  // Pages sent to the OCR model per room. Images are re-encoded to stay below the size cap.
+  ocrPages: 8,
+  ocrImageBytes: 2 * 1024 * 1024,
+  ocrPixels: 1_800,
+  // Pages with less text than this, or with glyphs that have no text, need visual reading.
+  textlessChars: 40,
+} as const;
 
 export const textLimits = {
   displayName: 40,

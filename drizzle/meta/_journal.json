@@ -22,6 +22,13 @@
       "when": 1797157809824,
       "tag": "0002_on_device_speech",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797163497231,
+      "tag": "0003_source_materials",
+      "breakpoints": true
     }
   ]
 }

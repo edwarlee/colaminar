@@ -2,9 +2,9 @@
   "name": "colaminar",
   "private": true,
   "scripts": {
-    "predev": "node scripts/vendor-speech.mjs",
+    "predev": "node scripts/vendor.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/vendor-speech.mjs",
+    "prebuild": "node scripts/vendor.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -17,7 +17,7 @@
     "config:check": "tsx scripts/config.ts",
     "test:unit": "tsx --test tests/unit/*.ts",
     "check": "npm run typecheck && npm run test:unit && npm run verify && npm test",
-    "postinstall": "node scripts/vendor-speech.mjs"
+    "postinstall": "node scripts/vendor.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.105",
@@ -33,11 +33,12 @@
     "livekit-client": "^2.26.3",
     "livekit-server-sdk": "^2.20.2",
     "lucide-react": "^1.91.0",
+    "mammoth": "^1.13.1",
     "next": "^16.5.1",
+    "pdfjs-dist": "^6.5.438",
     "postgres": "^4.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

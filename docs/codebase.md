@@ -6,7 +6,8 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 
 | Change | Start here | Also check |
 | --- | --- | --- |
-| Home, join code or creation form | [Home and NewRoom](../src/product/start.tsx) | [Room creation, PDF extraction and joining](../src/modules/session-engine/rooms.ts) |
+| Home, join code or creation form | [Home and NewRoom](../src/product/start.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) |
+| Uploaded scripts, worksheets or OCR | [Browser extraction](../src/product/material/extract.ts) and [orchestration](../src/product/material/prepare.ts) | [Topic check and OCR endpoint](../src/modules/material.ts), [PaddleOCR client](../src/lib/ai/ocr.ts) and [shared schemas](../src/lib/material.ts) |
 | App navigation, notices or loading state | [Shell](../src/product/shell.tsx) | [Product layout](../src/product/product.css) |
 | Colors, materials, type or motion | [Design tokens](../src/design/tokens.css) | [Appearance](../src/design/appearance.tsx) and [shared controls](../src/design/components.tsx) |
 | Room layout or roster | [StudyRoom](../src/product/room/StudyRoom.tsx) | [Participants](../src/product/room/Participants.tsx) and [room snapshot](../src/modules/session-engine/snapshot.ts) |
@@ -22,7 +23,7 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 | Multiple-choice keys and grading | [Answer keys](../src/modules/session-engine/answer-keys.ts) | [Generation](../src/modules/session-engine/problems.ts) and [grading](../src/modules/session-engine/grading.ts) |
 | Answer review and peer selection | [Review transactions](../src/modules/session-engine/review.ts) | [Grading and speaker selection](../src/modules/session-engine/grading.ts) and [phase writes](../src/modules/session-engine/store.ts) |
 | Mic, WebRTC or speech language | [Voice controls](../src/product/room/VoiceControls.tsx) and [audio session](../src/product/room/audio-session.ts) | [Voice commands](../src/modules/session-engine/voice.ts) and [LiveKit tokens](../src/modules/voice-tokens.ts) |
-| Speech models, languages or engines | [Model registry](../src/lib/speech.ts) | [Voice activity](../src/product/room/speech/activity.ts), [engines](../src/product/room/speech/engines.ts) and [runtime copy](../scripts/vendor-speech.mjs) |
+| Speech models, languages or engines | [Model registry](../src/lib/speech.ts) | [Voice activity](../src/product/room/speech/activity.ts), [engines](../src/product/room/speech/engines.ts) and [runtime copy](../scripts/vendor.mjs) |
 | Transcripts, crosstalk, summaries or discussion evaluation | [Discussion](../src/modules/session-engine/discussion.ts) | [Summary prompt](../src/lib/ai/prompts.ts), [session end](../src/modules/session-engine/phases.ts) and [timing](../src/lib/config/limits.ts) |
 | Learning profile or personal discussion view | [Progress](../src/product/account/Progress.tsx) | [Discussion view](../src/product/memory/Discussion.tsx) and [personalized reads](../src/modules/memory/archive.ts) |
 | Sign-in, guest claim or profile | [Auth](../src/product/account/Auth.tsx) and [Settings](../src/product/account/Settings.tsx) | [Identity](../src/modules/identity.ts) and [account updates and erasure](../src/modules/account.ts) |
@@ -48,6 +49,13 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 4. `summarizeDiscussion` runs after the response (`later`) or on advance. It condenses due lines into `voice_summaries` under per-call labels. `finishSession` forces the rest, passes summaries to Memory synthesis, stores `discussion_insights` and deletes the raw lines.
 5. `archive` joins only the viewer's own insight. The Memory detail and `/progress` render it.
 
+## Trace an uploaded script
+
+1. `prepareMaterial` in [prepare.ts](../src/product/material/prepare.ts) runs after the guest sign-in. [extract.ts](../src/product/material/extract.ts) reads each file with pdf.js or mammoth. Files and full page text stay in the browser.
+2. Per-page excerpts go to `POST /api/material/select`. `selectMaterial` asks the fast model for relevant pages. `decide` adds pages to read visually: relevant pages without usable text, then textless neighbors, photos and scanned files, up to `materialLimits.ocrPages`.
+3. The browser renders only those pages and posts them to `POST /api/material/ocr`. `readPages` checks the image type and calls PaddleOCR-VL through `recognize`. The OCR key and endpoint exist only on the server.
+4. When pages were read for judging, a second `final` selection runs on their OCR text. The browser sends the kept pages as `material` with the room form. `assembleMaterial` labels them, caps the total and stores a summary in `rooms.source_materials` for the lobby.
+
 ## Adaptive questions
 
 The plan starts as an ordered outline. A blank question means the problem is still to be generated. The host can edit the outline only in the lobby. Extra practice inserts a new item immediately after the current problem. Earlier indices remain stable for answers, events and Memory. Revisiting an explanation keeps the existing problem and clears the check-ins. Earlier rooms may have ready-made questions and no mode or format. Treat those as Learn and Auto. Session length guides the facilitator and never ends a room automatically.
@@ -56,7 +64,7 @@ The fast model outlines the agenda. The reasoning model generates one problem at
 
 ## Safe places to tweak
 
-- **Limits and timing** live in [limits.ts](../src/lib/config/limits.ts). When changing the PDF cap, check the Supabase bucket limit too. When increasing room capacity, check the available avatar tones. The UI, storage and infrastructure have separate constraints.
+- **Limits and timing** live in [limits.ts](../src/lib/config/limits.ts). Upload caps in `materialLimits` apply in the browser. The server enforces the OCR image and page caps. When increasing room capacity, check the available avatar tones. The UI, storage and infrastructure have separate constraints.
 - **New room operations** start in `room-commands.ts`. Add the schema, handle the operation in `actions.ts` and update `RoomResponses` in `requests.ts` if it returns data. For stage changes, include it in `StudyCommand` and keep version checks and host rules on the server.
 - **New phases** affect `phases` and `phaseLabels` in `contracts.ts`, `nextStep`, and `StudyStage`. Add a [unit test](../tests/unit/session.ts) for the transition and exercise both host and participant views in [study.spec.ts](../tests/study.spec.ts).
 - **Memory changes** affect stored JSON, the practice generator, the model prompt, and the download formats. The database holds every participant profile. The archive replaces that array with just the viewer's profile. Preserve compatibility with previously saved Memories.

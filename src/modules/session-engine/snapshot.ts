@@ -92,6 +92,7 @@ export async function roomSnapshot(
     host: room.host,
     plan: room.plan,
     pdf: !!room.pdf,
+    materials: room.materials,
     index: room.idx,
     language: room.language,
     spotlight: room.spotlight,

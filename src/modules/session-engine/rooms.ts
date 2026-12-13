@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { languageFor } from "@/lib/speech";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -8,44 +8,26 @@ import { modes, formats, Problem, type Profile } from "@/lib/contracts";
 import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
-  MAX_PDF_BYTES,
-  MAX_PDF_MB,
   MAX_PARTICIPANTS,
   textLimits,
 } from "@/lib/config/limits";
-import { cloud } from "@/lib/config/server";
-import { admin } from "../identity";
+import { assembleMaterial, materialInput } from "@/lib/material";
 import { archive } from "../memory/archive";
 import { working } from "./progression";
 import { buildPlan } from "./facilitator";
 import { recordEvent } from "./store";
 
-async function readMaterial(form: FormData, userId: string) {
-  let extractedText = "";
-  const file = form.get("pdf");
-  let pdf: string | null = null;
-  if (form.getAll("pdf").length > 1) throw new Problem("Choose just one PDF.");
-  if (file instanceof File && file.size) {
-    if (file.size > MAX_PDF_BYTES)
-      throw new Problem(`Choose one PDF up to ${MAX_PDF_MB} MB.`);
-    try {
-      if ((await file.slice(0, 5).text()) !== "%PDF-") throw Error();
-      const { extractText } = await import("unpdf");
-      const { text } = await extractText(
-        new Uint8Array(await file.arrayBuffer()),
-        { mergePages: true },
-      );
-      if (!text.trim()) throw Error();
-      extractedText =
-        "\n" + text.replaceAll("\0", "").slice(0, textLimits.material);
-      pdf = userId + "/" + randomUUID() + ".pdf";
-    } catch {
-      throw new Problem(
-        "Choose an unlocked PDF with selectable text, or paste your notes.",
-      );
-    }
+// The browser sends the text of the pages that match the topic. Uploaded files never reach the server.
+function readMaterial(form: FormData) {
+  const raw = form.get("material");
+  if (!raw) return assembleMaterial([], 0);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(String(raw));
+  } catch {
+    throw new Problem("Check your input. The material couldn't be read.");
   }
-  return { file, pdf, extractedText };
+  return assembleMaterial(materialInput.parse(parsed), textLimits.material);
 }
 
 export async function createRoom(db: DB, me: Profile, form: FormData) {
@@ -63,8 +45,8 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   if (me.guest && parents.length)
     throw new Problem("Sign in to continue from a Memory.");
   const previous = parents.length ? await archive(db, me, parents) : [];
-  const { file, pdf, extractedText } = await readMaterial(form, me.id);
-  source += extractedText;
+  const material = readMaterial(form);
+  source += material.text;
   const mode = modes.parse(form.get("mode") ?? "Learn");
   const format = formats.parse(form.get("format") ?? "Auto");
   // The host's browser language picks the speech model. Unsupported languages use English.
@@ -92,41 +74,26 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
     { length: ROOM_CODE_LENGTH },
     () => alphabet[randomInt(alphabet.length)],
   ).join("");
-  if (cloud && pdf && file instanceof File) {
-    const { error } = await admin()
-      .storage.from("study-pdfs")
-      .upload(pdf, file, { contentType: "application/pdf" });
-    if (error)
-      throw new Problem(
-        "PDF storage failed. Check the study-pdfs bucket.",
-        502,
-      );
-  }
-  try {
-    await db.transaction(async (tx) => {
-      const [room] = await tx
-        .insert(rooms)
-        .values({
-          title,
-          source,
-          parents,
-          pdf,
-          plan,
-          host: me.id,
-          code,
-          language,
-          excluded: !me.consent,
-        })
-        .returning();
-      await tx
-        .insert(participants)
-        .values({ room: room.id, user: me.id, name: me.name, tone: 0 });
-      await recordEvent(tx, room, "create", me.id);
-    });
-  } catch (error) {
-    if (cloud && pdf) await admin().storage.from("study-pdfs").remove([pdf]);
-    throw error;
-  }
+  await db.transaction(async (tx) => {
+    const [room] = await tx
+      .insert(rooms)
+      .values({
+        title,
+        source,
+        parents,
+        materials: material.summary,
+        plan,
+        host: me.id,
+        code,
+        language,
+        excluded: !me.consent,
+      })
+      .returning();
+    await tx
+      .insert(participants)
+      .values({ room: room.id, user: me.id, name: me.name, tone: 0 });
+    await recordEvent(tx, room, "create", me.id);
+  });
   return { code };
 }
 

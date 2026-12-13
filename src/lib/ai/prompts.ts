@@ -1,6 +1,6 @@
 // Model instructions only. Study material and student text are passed separately.
 export const prompts = {
-  plan: "Build an ordered study plan of 3 to 6 distinct concepts. Give each a short name and difficulty label. Adapt to the requested mode and time. Only outline the concepts. Prioritize prior weaknesses and resolved misconceptions. Do not include names of people or answer the questions.",
+  plan: "Build an ordered study plan of exactly problemCount items, one per problem, with distinct concepts or applications. Give each a short name and difficulty label. Adapt to the requested mode. Only outline the concepts. Prioritize prior weaknesses and resolved misconceptions. Do not include names of people or answer the questions.",
   review:
     "Solve independently, checking units, signs and equivalent forms. Grade each short answer privately using the supplied student labels as keys. Give a verdict, one specific reason and one guiding hint. In Exam mode require precise justification and flag missing assumptions. Never quote another student or give the full solution.",
   recoverKey:

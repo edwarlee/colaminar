@@ -238,7 +238,7 @@
   padding: 32px;
   min-height: 360px;
 }
-.study .stage > * {
+.study .stage > :not(.problem-progress) {
   animation: cl-arrive var(--reveal) var(--ease);
 }
 .study .stage p,
@@ -449,15 +449,159 @@
   max-height: none;
   min-width: 0;
 }
-.study .stage .choices label {
-  align-items: baseline;
-  padding: 8px;
+.study .session-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
 }
-.study .stage input[type="radio"] {
-  accent-color: var(--accent);
+.study .elapsed {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--active);
+  font-weight: 600;
 }
-.study .stage ol:not(.agenda) {
-  padding-left: 24px;
+.study .stage .answers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.study .answers > :is(li, label) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 0;
+}
+.study .stage .answers label {
+  position: relative;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background var(--press),
+    border-color var(--press);
+}
+.study .answers input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.study .answers label:hover {
+  background: var(--surface);
+}
+.study .answers label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.study .answers label:has(:checked) {
+  border-color: var(--active);
+  background: color-mix(in srgb, var(--active) 9%, transparent);
+}
+.study .answers .choice-letter {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  color: var(--active);
+  font-size: var(--label);
+  font-weight: 650;
+  background: color-mix(in srgb, var(--active) 9%, transparent);
+}
+.study .answers :checked + .choice-letter {
+  color: white;
+  background: var(--accent);
+}
+.study .answers .choice-text {
+  min-width: 0;
+  overflow-x: auto;
+  color: var(--ink);
+  padding-block: 3px;
+}
+.study .stage:has(> .problem-progress) {
+  padding: 0;
+  overflow: hidden;
+}
+.study .problem-progress {
+  flex: 1;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  gap: 20px;
+}
+.study .problem-progress::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  z-index: -2;
+  background: var(--sweep);
+  opacity: 0.31;
+  animation: current-glow 7s ease-in-out infinite alternate;
+}
+.study .problem-progress .currents {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  fill: none;
+  stroke: var(--active);
+  stroke-width: 1;
+  mask-image: radial-gradient(ellipse 52% 39%, transparent 42%, black);
+}
+.study .currents g {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: current-flow 5s ease-in-out infinite alternate;
+}
+.study .currents g + g {
+  rotate: 180deg;
+  animation-duration: 6.7s;
+  animation-delay: -3s;
+}
+.study .problem-progress .cl-orb {
+  width: 56px;
+  height: 56px;
+  box-shadow:
+    inset 0 -4px 9px #fff9,
+    0 0 32px var(--surface);
+}
+.study .problem-progress strong {
+  font: var(--weight-heading) var(--heading)/1.2 var(--font-heading);
+}
+@keyframes current-flow {
+  from {
+    translate: -10% -7%;
+    scale: 1 0.87;
+  }
+  to {
+    translate: 10% 7%;
+    scale: 1 1.18;
+  }
+}
+@keyframes current-glow {
+  from {
+    transform: translate(-10%, -8%) rotate(-8deg);
+  }
+  to {
+    transform: translate(10%, 8%) rotate(9deg);
+  }
 }
 .study select.cl-input {
   width: 100%;

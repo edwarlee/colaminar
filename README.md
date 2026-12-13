@@ -16,7 +16,7 @@ npm run dev
 Open [the app](http://localhost:3000) or [the design reference](http://localhost:3000/design-system). Use the port printed by Next if it differs. No account or environment file is required. Run one development server per checkout.
 
 1. Choose **Create a room**. Enter a name, a study goal and optionally notes, scripts or worksheets (PDF, Word or photos, up to six files).
-   Choose Learn or Exam and a preferred problem format. The host can edit the agenda or prepare a problem before starting. The duration guides planning.
+   Choose Learn or Exam and a preferred problem format. The host can edit the agenda or prepare a problem before starting. Choose 1–12 problems. The elapsed timer starts when the first problem opens.
 2. Open an incognito window or a separate browser profile. Paste the invite link or enter the six-character code. Two tabs in one profile share an identity.
 3. Start the session and open private answers. Submit different responses and confidence levels. The last response unlocks private feedback and group discussion. Solo students go straight to feedback and check-in. Exam hints unlock here. After discussion, try revising your answer before checking in.
 4. Send a message with `@AI`, try voice with headphones, then choose **Ready for check**. Each student can add a takeaway before tapping a check-in.

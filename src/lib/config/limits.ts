@@ -1,4 +1,6 @@
 // Shared by form controls, request validation and the practice facilitator.
+export const MAX_AGENDA_ITEMS = 12;
+export const DEFAULT_PROBLEMS = 3;
 export const MAX_PARTICIPANTS = 8;
 export const ROOM_CODE_LENGTH = 6;
 export const ROOM_CODE = new RegExp(`^[A-Z0-9]{${ROOM_CODE_LENGTH}}$`);

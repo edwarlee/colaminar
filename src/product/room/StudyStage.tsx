@@ -1,3 +1,4 @@
+import { AnswerChoices } from "./AnswerChoices";
 import { useState } from "react";
 import { Agenda, FormatPicker } from "./Agenda";
 import { NextProblem } from "./NextProblem";
@@ -95,13 +96,7 @@ export function StudyStage(props: StageProps) {
       </p>
       {!!concept.options?.length &&
         (room.phase !== "DIAGNOSTIC_SUBMIT" || room.answered) && (
-          <ol>
-            {concept.options.map((o, i) => (
-              <li key={i}>
-                <MathText text={o} />
-              </li>
-            ))}
-          </ol>
+          <AnswerChoices options={concept.options} />
         )}
       {room.phase === "CONCEPT_INTRO" && (
         <div className="group">
@@ -162,20 +157,11 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
       {!room.answered ? (
         <>
           {options?.length ? (
-            <fieldset className="choices">
-              <legend>Choose one answer</legend>
-              {options.map((option, i) => (
-                <label key={i}>
-                  <input
-                    type="radio"
-                    name="choice"
-                    checked={answer === option}
-                    onChange={() => setAnswer(option)}
-                  />
-                  <MathText text={option} />
-                </label>
-              ))}
-            </fieldset>
+            <AnswerChoices
+              options={options}
+              value={answer}
+              onSelect={setAnswer}
+            />
           ) : (
             <PrivateAnswer
               value={answer}

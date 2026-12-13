@@ -19,13 +19,14 @@
   padding: 10px 18px;
   border-radius: var(--radius-md);
   transition:
-    transform var(--press),
+    transform var(--settle) var(--spring),
     filter var(--press),
     background-color var(--press);
 }
-.cl-button:active:enabled,
+.cl-button:active:not(:disabled),
 .cl-segmented button:active {
   transform: scale(0.97);
+  transition: transform var(--press) var(--ease);
 }
 .cl-primary,
 .cl-confidence input:checked + span {
@@ -90,7 +91,6 @@
   border-radius: 50%;
   background: white;
   box-shadow: 0 1px 3px #16254233;
-  transition: transform var(--reveal) var(--ease);
 }
 .cl-toggle[aria-checked="true"] span {
   background: var(--accent);
@@ -136,9 +136,10 @@ textarea.cl-input {
   color: var(--danger);
 }
 .cl-segmented {
-  display: inline-flex;
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
   align-items: center;
-  gap: 2px;
   background: light-dark(#294d8a17, #d1e4ff1c);
   padding: 4px;
   border-radius: var(--round);
@@ -155,6 +156,15 @@ textarea.cl-input {
 }
 .cl-segmented [aria-pressed="true"] {
   color: var(--ink);
+}
+.cl-thumb {
+  position: absolute;
+  grid-column: 1 / 2;
+  inset: 4px 0;
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: -1;
+  transition: transform var(--settle) var(--spring);
   background: light-dark(white, #46516d);
   box-shadow: 0 2px 6px #132f6221;
 }
@@ -172,7 +182,7 @@ body:has(.cl-dialog[open]) {
   backdrop-filter: blur(6px);
 }
 .cl-dialog[open] {
-  animation: cl-arrive var(--reveal) var(--ease);
+  animation: cl-arrive var(--settle) var(--spring);
 }
 .cl-dialog > div {
   padding: 26px;
@@ -191,7 +201,7 @@ body:has(.cl-dialog[open]) {
 }
 @keyframes cl-arrive {
   from {
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(12px) scale(0.96);
     opacity: 0.5;
   }
 }
@@ -301,11 +311,16 @@ body:has(.cl-dialog[open]) {
   position: relative;
 }
 .cl-confidence label span {
+  pointer-events: none;
   width: 100%;
   padding: 0;
 }
 .cl-confidence input {
   position: absolute;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  z-index: 1;
   inset: 0;
   opacity: 0;
   cursor: pointer;
@@ -428,7 +443,7 @@ body:has(.cl-dialog[open]) {
   font-weight: 550;
 }
 .cl-notice > div {
-  animation: cl-arrive var(--reveal) var(--ease);
+  animation: cl-arrive var(--settle) var(--spring);
 }
 .cl-orb {
   width: 38px;
@@ -477,5 +492,79 @@ body:has(.cl-dialog[open]) {
     width: 1px;
     height: 1px;
     overflow: hidden;
+  }
+}
+
+/* The native popover stays responsible for dismissal and focus. */
+.cl-menu {
+  transform-origin: 24px top;
+  transition:
+    opacity var(--press),
+    transform var(--reveal) var(--ease),
+    display var(--reveal) allow-discrete,
+    overlay var(--reveal) allow-discrete;
+}
+.cl-menu:not(:popover-open) {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+  pointer-events: none;
+}
+@starting-style {
+  .cl-menu:popover-open {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+.cl-theme svg,
+.cl-toggle span::after {
+  transition: transform var(--settle) var(--spring);
+}
+.cl-theme:has(+ :popover-open) svg {
+  transform: rotate(180deg);
+}
+.cl-dialog[open]::backdrop {
+  animation: cl-dim var(--reveal) var(--ease);
+}
+@keyframes cl-dim {
+  from {
+    opacity: 0;
+  }
+}
+.cl-avatar[data-status="Speaking"]::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--tone);
+  animation: cl-voice-ring 1.4s var(--ease) infinite;
+  pointer-events: none;
+}
+@keyframes cl-voice-ring {
+  to {
+    opacity: 0;
+    transform: scale(1.34);
+  }
+}
+.cl-confidence label:active span {
+  transform: scale(0.95);
+}
+.cl-button[aria-pressed="true"] svg,
+.cl-confidence input:checked + span {
+  animation: cl-select var(--settle) var(--spring);
+}
+@keyframes cl-select {
+  from {
+    scale: 0.91;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .cl-button:not(:disabled):hover:not(:active) {
+    transform: translateY(-1px);
+  }
+  .cl-button svg {
+    transition: translate var(--reveal) var(--ease);
+  }
+  .cl-button:hover svg.lucide-arrow-right {
+    translate: 3px 0;
   }
 }

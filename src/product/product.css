@@ -238,9 +238,6 @@
   padding: 32px;
   min-height: 360px;
 }
-.study .stage > :not(.problem-progress) {
-  animation: cl-arrive var(--reveal) var(--ease);
-}
 .study .stage p,
 .study .log p {
   white-space: pre-wrap;
@@ -343,15 +340,27 @@
     gap: 16px;
   }
   .study .chat {
-    display: none;
-  }
-  .study .chat.opened {
-    display: block;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(32px) scale(0.97);
+    transform-origin: bottom;
+    transition:
+      transform var(--reveal) var(--ease),
+      opacity var(--press),
+      visibility 0s var(--reveal);
     position: fixed;
     inset: auto 12px 12px;
     z-index: 3;
     height: min(78dvh, 680px);
     background-color: var(--panel);
+  }
+  .study .chat.opened {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      transform var(--settle) var(--spring),
+      opacity var(--press);
   }
   .study .chat-content > div:first-child .cl-icon,
   .study .mobile-chat {
@@ -490,6 +499,7 @@
 }
 .study .answers input {
   position: absolute;
+  z-index: 1;
   width: 100%;
   height: 100%;
   inset: 0;

@@ -73,7 +73,8 @@ On wide screens, keep the study activity and chat visible together. On narrow sc
 - Joining voice and enabling transcription require separate choices. Show the microphone state and transcription state together. Keep the consent prompt explicit. The preview resets transcription on leaving voice. Show model download progress next to the voice controls. Never show transcripts or another student's evaluation in the room.
 - Private evaluations use plain text labels, never outcome colors. A speaking-share bar repeats a value that is always written next to it. Its fill (`#1445CC` light, `#5A8BFF` dark) passes contrast on the panel in both modes.
 - Confirm successful changes briefly. Put validation errors beside the field and tell the student how to correct them.
-- Use 120 ms for a press and 240 ms for a reveal. Wallpaper motion takes 70 seconds per pass. Pass `paused` to `Wallpaper` during private work. Respect device and browser preferences for reduced effects. Keep labels visible when motion stops.
+- Use 120 ms for a press, 240 ms for a reveal and the 360 ms critically damped spring for controls that move between positions. Wallpaper motion takes 70 seconds per pass. Pass `paused` to `Wallpaper` during private work. Respect device and browser preferences for reduced effects. Keep labels visible when motion stops.
+- Keep the question still during phase changes. Introduce the new problem with a sweep of light, bring the speaker in from the roster side and reveal private feedback in place. The lens marks the start and end of the session. See [study motion](src/product/motion.css).
 
 ## Implementation
 

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Lens } from "./Lens";
 import { Facilitator } from "@/design/components";
 
 // Offset the crests across each ribbon so the two currents weave together.
@@ -57,6 +58,8 @@ export function Progress({
           <Currents />
           <span className="cl-orb" data-thinking="true" aria-hidden />
         </>
+      ) : large && label.includes("Memory") ? (
+        <Lens />
       ) : (
         <Facilitator thinking />
       )}

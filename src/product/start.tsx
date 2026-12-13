@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ArrowRight, Plus, Users, FileText, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
+import { Lens } from "./Lens";
 import { Progress } from "./Progress";
 import { FormatPicker } from "./room/Agenda";
 import type { Mode, Format } from "@/lib/contracts";
@@ -40,6 +41,7 @@ export function Home() {
   return (
     <main className="landing">
       <section className={glass("reading") + " welcome stack"}>
+        <Lens />
         <h1>Study together.</h1>
         <p>
           Bring a question, compare your reasoning and teach each other. Keep

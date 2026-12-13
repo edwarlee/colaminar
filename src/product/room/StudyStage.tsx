@@ -7,7 +7,13 @@ import { Progress } from "../Progress";
 import { roomTiming } from "@/lib/config/limits";
 import type { Format } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
-import { ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  LockKeyhole,
+  MessagesSquare,
+  ListChecks,
+} from "lucide-react";
 import {
   Button,
   Confidence,
@@ -74,14 +80,40 @@ export function StudyStage(props: StageProps) {
         )}
       </>
     );
+  const PhaseIcon = {
+    CONCEPT_INTRO: BookOpen,
+    DIAGNOSTIC_SUBMIT: LockKeyhole,
+    PEER_EXPLAIN: MessagesSquare,
+    COMPREHENSION_CHECK: ListChecks,
+  }[room.phase];
   return (
     <>
-      <div className="group">
-        <p className="small">
-          {room.plan.mode ?? "Learn"} · {concept.practice ?? "Problem"}{" "}
-          {room.index + 1} of {room.plan.concepts.length} ·{" "}
-          {phaseLabels[room.phase]}
+      {room.phase === "CONCEPT_INTRO" && <div className="phase-light" aria-hidden />}
+      <div className="group phase-heading">
+        <p className="small between">
+          <span>
+            {room.plan.mode ?? "Learn"} · {concept.practice ?? "Problem"}{" "}
+            {room.index + 1} of {room.plan.concepts.length}
+          </span>
+          <span className="phase-label">
+            <PhaseIcon size={16} aria-hidden />
+            {phaseLabels[room.phase]}
+          </span>
         </p>
+        <div className="phase-track" aria-hidden>
+          {room.plan.concepts.map((_, i) => (
+            <span
+              key={i}
+              data-step={
+                i < room.index
+                  ? "past"
+                  : i === room.index
+                    ? "current"
+                    : "future"
+              }
+            />
+          ))}
+        </div>
         <h2>
           <MathText text={concept.name} />
         </h2>
@@ -221,7 +253,7 @@ function PeerExplanation({ room, userId, act }: StageProps) {
     ) : null;
   return (
     <>
-      <div className="cl-row ruled">
+      <div className="cl-row ruled speaker-cue">
         {speaker && <ParticipantAvatar member={speaker} />}
         <div>
           <h2>

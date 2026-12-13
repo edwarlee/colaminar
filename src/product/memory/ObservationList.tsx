@@ -3,12 +3,15 @@ import { MathText } from "../math";
 export function ObservationList({
   title,
   items,
+  empty = "No observations yet.",
 }: {
   title: string;
   items: string[];
+  empty?: string | null;
 }) {
+  if (!items.length && empty === null) return null;
   return (
-    <section className="group">
+    <section className="obs-list">
       <h3>{title}</h3>
       {items.length ? (
         <ul>
@@ -19,7 +22,7 @@ export function ObservationList({
           ))}
         </ul>
       ) : (
-        <p className="small">No observations yet.</p>
+        <p className="small">{empty}</p>
       )}
     </section>
   );

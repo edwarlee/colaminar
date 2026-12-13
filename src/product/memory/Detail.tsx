@@ -1,15 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import type { RecordView } from "@/lib/contracts";
+import { Button, glass } from "@/design/components";
 import { api } from "../client";
 import { Claim, Page, useApp } from "../shell";
-import { ObservationList } from "./ObservationList";
-import { useParams } from "next/navigation";
-import { Download } from "lucide-react";
-import { Button } from "@/design/components";
 import { MathText } from "../math";
-import { downloadMemory } from "./download";
 import { DiscussionInsightView } from "./Discussion";
 
 const uuid =
@@ -79,88 +77,266 @@ export function Detail() {
         <p>Opening Memory…</p>
       </Page>
     );
-  const { summary: memory } = record,
-    profile = memory.participant_profiles[0];
+
+  const { summary: memory } = record;
+  const profile = memory.participant_profiles[0];
+  const tags = memory.subject_tags.length
+    ? memory.subject_tags
+    : memory.subject
+      ? [memory.subject]
+      : [];
+  const formattedDate = new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+  }).format(new Date(record.date));
+
+  const conceptIds = new Set(memory.concepts_covered.map((c) => c.concept_id));
+  const qaByConcept = new Map<string, typeof memory.qa_pairs>();
+  const extraQa: typeof memory.qa_pairs = [];
+  for (const qa of memory.qa_pairs) {
+    if (conceptIds.has(qa.concept_id)) {
+      qaByConcept.set(qa.concept_id, [
+        ...(qaByConcept.get(qa.concept_id) ?? []),
+        qa,
+      ]);
+    } else {
+      extraQa.push(qa);
+    }
+  }
+  const peerByConcept = new Map<string, typeof memory.peer_explanations>();
+  const extraPeers: typeof memory.peer_explanations = [];
+  for (const peer of memory.peer_explanations) {
+    if (conceptIds.has(peer.concept_id)) {
+      peerByConcept.set(peer.concept_id, [
+        ...(peerByConcept.get(peer.concept_id) ?? []),
+        peer,
+      ]);
+    } else {
+      extraPeers.push(peer);
+    }
+  }
+
+  const hasProgress =
+    profile.strengths.length > 0 ||
+    profile.weaknesses.length > 0 ||
+    profile.recommended_next_topics.length > 0;
+
   return (
-    <Page title={memory.session_title} wide>
-      <p className="small">
-        Session Memory · {new Date(record.date).toLocaleDateString()} ·{" "}
-        {memory.subject_tags.join(" · ") || memory.subject}
-      </p>
-      {me.guest ? (
-        <Claim id={id} />
-      ) : (
-        <div className="cl-row">
-          <Link
-            className="cl-button cl-primary"
-            href={"/rooms/new?from=" + encodeURIComponent(id)}
+    <main className="memory-layout stack">
+      <article className={glass("reading") + " memory-panel stack"}>
+        <header className="memory-header">
+          <div className="memory-meta">
+            <time className="small" dateTime={record.date}>
+              {formattedDate}
+            </time>
+            {tags.map((tag) => (
+              <span className="memory-tag" key={tag}>
+                {tag}
+              </span>
+            ))}
+          </div>
+          <h1>{memory.session_title}</h1>
+          <div className="memory-actions">
+            {me.guest ? (
+              <Claim id={id} />
+            ) : (
+              <Link
+                className="cl-button cl-primary"
+                href={"/rooms/new?from=" + encodeURIComponent(id)}
+              >
+                Continue from this Memory
+                <ArrowRight size={18} />
+              </Link>
+            )}
+          </div>
+        </header>
+
+        <section
+          className="memory-section stack"
+          aria-labelledby="memory-progress-heading"
+        >
+          <h2 id="memory-progress-heading">Your progress</h2>
+          {hasProgress ? (
+            <>
+              {(profile.strengths.length > 0 ||
+                profile.weaknesses.length > 0) && (
+                <div className="memory-columns">
+                  {profile.strengths.length > 0 && (
+                    <div className="memory-column memory-strengths">
+                      <h3>Strengths</h3>
+                      <ul className="memory-bullets">
+                        {profile.strengths.map((item, i) => (
+                          <li key={i}>
+                            <MathText text={item} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {profile.weaknesses.length > 0 && (
+                    <div className="memory-column memory-revisit">
+                      <h3>To revisit</h3>
+                      <ul className="memory-bullets">
+                        {profile.weaknesses.map((item, i) => (
+                          <li key={i}>
+                            <MathText text={item} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+              {profile.recommended_next_topics.length > 0 && (
+                <div className="memory-next">
+                  <h3>Up next</h3>
+                  <ul className="memory-next-list">
+                    {profile.recommended_next_topics.map((topic, i) => (
+                      <li key={i}>
+                        <MathText text={topic} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="small">
+              Complete a problem or check-in to collect personal takeaways here.
+            </p>
+          )}
+        </section>
+
+        {memory.concepts_covered.length > 0 && (
+          <section
+            className="memory-section stack"
+            aria-labelledby="memory-concepts-heading"
           >
-            Continue from this Memory
-          </Link>
-          {(["json", "markdown"] as const).map((format) => (
-            <Button
-              variant="secondary"
-              key={format}
-              onClick={() => downloadMemory(memory, format, record.discussion)}
-            >
-              <Download size={18} />
-              {format === "markdown" ? "Markdown" : "Export JSON"}
-            </Button>
-          ))}
-        </div>
-      )}
-      <section className="stack ruled">
-        <h2>Your progress</h2>
-        <div className="split">
-          <ObservationList title="Strengths" items={profile.strengths} />
-          <ObservationList title="To revisit" items={profile.weaknesses} />
-        </div>
-        <ObservationList
-          title="Recommended next topics"
-          items={profile.recommended_next_topics}
-        />
-      </section>
+            <div className="between">
+              <h2 id="memory-concepts-heading">Concepts covered</h2>
+              <span className="small">
+                {memory.concepts_covered.length}{" "}
+                {memory.concepts_covered.length === 1 ? "concept" : "concepts"}
+              </span>
+            </div>
+            <div className="memory-concepts">
+              {memory.concepts_covered.map((concept) => {
+                const masteryPct = Math.round(
+                  concept.group_mastery_score * 100,
+                );
+                const qas = qaByConcept.get(concept.concept_id) ?? [];
+                const peers = peerByConcept.get(concept.concept_id) ?? [];
+                const hasDetails = qas.length > 0 || peers.length > 0;
+                return (
+                  <article className="memory-concept" key={concept.concept_id}>
+                    <div className="memory-concept-head">
+                      <div className="group">
+                        <h3>{concept.name}</h3>
+                        <span className="small">{concept.difficulty}</span>
+                      </div>
+                      <div className="memory-mastery">
+                        <span className="small">
+                          {masteryPct}% group mastery
+                        </span>
+                        <span className="memory-meter" aria-hidden>
+                          <span style={{ width: `${masteryPct}%` }} />
+                        </span>
+                      </div>
+                    </div>
+                    <p className="memory-takeaway">
+                      <MathText text={concept.key_takeaway} />
+                    </p>
+                    {hasDetails && (
+                      <details className="memory-disclosure">
+                        <summary>
+                          <ChevronDown size={16} />
+                          <span>
+                            {qas.length > 1
+                              ? `Questions and worked answers (${qas.length})`
+                              : "Question and worked answer"}
+                          </span>
+                        </summary>
+                        <div className="memory-disclosure-body">
+                          {qas.map((qa, i) => (
+                            <div className="memory-qa" key={i}>
+                              <p className="memory-question">
+                                <MathText text={qa.question} />
+                              </p>
+                              <p className="memory-answer">
+                                <MathText text={qa.ideal_answer} />
+                              </p>
+                              {qa.misconceptions_resolved.length > 0 && (
+                                <div className="memory-clarifications">
+                                  <span className="small">Clarified</span>
+                                  <ul className="memory-bullets">
+                                    {qa.misconceptions_resolved.map((x, j) => (
+                                      <li key={j}>
+                                        <MathText text={x.misconception} /> →{" "}
+                                        <MathText text={x.resolution} />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                          {peers.length > 0 && (
+                            <div className="memory-peers">
+                              <span className="small">
+                                {config.ai
+                                  ? "Peer explanation"
+                                  : "Peer prompt"}
+                              </span>
+                              {peers.map((peer, i) => (
+                                <p key={i}>
+                                  <MathText text={peer.explanation_summary} />
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {(extraQa.length > 0 || extraPeers.length > 0) && (
+          <section className="memory-section stack">
+            <h2>Additional notes</h2>
+            {extraQa.map((qa, i) => (
+              <details className="memory-disclosure" key={`qa-${i}`}>
+                <summary>
+                  <ChevronDown size={16} />
+                  <span>
+                    <MathText text={qa.question} />
+                  </span>
+                </summary>
+                <div className="memory-disclosure-body">
+                  <p className="memory-answer">
+                    <MathText text={qa.ideal_answer} />
+                  </p>
+                </div>
+              </details>
+            ))}
+            {extraPeers.length > 0 && (
+              <ul className="memory-bullets">
+                {extraPeers.map((peer, i) => (
+                  <li key={`peer-${i}`}>
+                    <MathText text={peer.explanation_summary} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+      </article>
+
       {record.discussion && (
         <DiscussionInsightView insight={record.discussion} />
       )}
-      <section className="stack ruled">
-        <h2>Concepts covered</h2>
-        {memory.concepts_covered.map((c) => (
-          <article className="group" key={c.concept_id}>
-            <h3>{c.name}</h3>
-            <span className="small">
-              {c.difficulty} · {Math.round(c.group_mastery_score * 100)}% group
-              mastery
-            </span>
-            <p>
-              <MathText text={c.key_takeaway} />
-            </p>
-          </article>
-        ))}
-      </section>
-      <section className="stack ruled">
-        <h2>Questions and discussion</h2>
-        {memory.qa_pairs.map((q, i) => (
-          <article className="group" key={i}>
-            <strong>
-              <MathText text={q.question} />
-            </strong>
-            <p>
-              <MathText text={q.ideal_answer} />
-            </p>
-            {q.misconceptions_resolved.map((x, j) => (
-              <p key={j}>
-                <MathText text={x.misconception} /> →{" "}
-                <MathText text={x.resolution} />
-              </p>
-            ))}
-          </article>
-        ))}
-      </section>
-      <ObservationList
-        title={config.ai ? "Peer explanations" : "Peer prompts"}
-        items={memory.peer_explanations.map((e) => e.explanation_summary)}
-      />
-    </Page>
+    </main>
   );
 }

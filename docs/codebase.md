@@ -27,7 +27,7 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 | Transcripts, crosstalk, summaries or discussion evaluation | [Discussion](../src/modules/session-engine/discussion.ts) | [Summary prompt](../src/lib/ai/prompts.ts), [session end](../src/modules/session-engine/phases.ts) and [timing](../src/lib/config/limits.ts) |
 | Learning profile or personal discussion view | [Progress](../src/product/account/Progress.tsx) | [Discussion view](../src/product/memory/Discussion.tsx) and [personalized reads](../src/modules/memory/archive.ts) |
 | Sign-in, guest claim or profile | [Auth](../src/product/account/Auth.tsx) and [Settings](../src/product/account/Settings.tsx) | [Identity](../src/modules/identity.ts) and [account updates and erasure](../src/modules/account.ts) |
-| Memory content or access | [Synthesis](../src/modules/memory/synthesize.ts) | [Personalized reads](../src/modules/memory/archive.ts) and [Memory screens and download](../src/product/memory/) |
+| Memory content or access | [Synthesis](../src/modules/memory/synthesize.ts) | [Personalized reads](../src/modules/memory/archive.ts) and [Memory screens](../src/product/memory/) |
 | Training consent and export | [Operator export](../src/modules/memory/export-training.ts) | [Consent changes](../src/modules/account.ts) and [entry rules](../src/modules/session-engine/rooms.ts) |
 | Provider selection or schema | [Environment checks](../src/lib/config/server.ts) and [database connection](../src/db/index.ts) | [Drizzle schema](../src/db/schema.ts), [migrations](../drizzle/) and [Supabase setup](../scripts/supabase.sql) |
 
@@ -67,7 +67,7 @@ The fast model outlines the agenda. The reasoning model generates one problem at
 - **Limits and timing** live in [limits.ts](../src/lib/config/limits.ts). Upload caps in `materialLimits` apply in the browser. The server enforces the OCR image and page caps. When increasing room capacity, check the available avatar tones. The UI, storage and infrastructure have separate constraints.
 - **New room operations** start in `room-commands.ts`. Add the schema, handle the operation in `actions.ts` and update `RoomResponses` in `requests.ts` if it returns data. For stage changes, include it in `StudyCommand` and keep version checks and host rules on the server.
 - **New phases** affect `phases` and `phaseLabels` in `contracts.ts`, `nextStep`, and `StudyStage`. Add a [unit test](../tests/unit/session.ts) for the transition and exercise both host and participant views in [study.spec.ts](../tests/study.spec.ts).
-- **Memory changes** affect stored JSON, the practice generator, the model prompt, and the download formats. The database holds every participant profile. The archive replaces that array with just the viewer's profile. Preserve compatibility with previously saved Memories.
+- **Memory changes** affect stored JSON, the practice generator, the model prompt and the Memory screens. The database holds every participant profile. The archive replaces that array with just the viewer's profile. Preserve compatibility with previously saved Memories.
 - **Study UI** uses the design primitives directly. The [showcase](../src/showcase/) is an interactive reference with sample data. Its simulated voice and study interactions are independent of real rooms.
 
 ## Local checks

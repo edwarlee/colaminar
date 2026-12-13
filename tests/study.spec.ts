@@ -139,9 +139,8 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
     .fill("only-for-local-testing");
   await button(host, "Claim account").click();
   await expect(host.getByText("Continue from this Memory")).toBeVisible();
-  const download = host.waitForEvent("download");
-  await button(host, "Export JSON").click();
-  expect((await download).suggestedFilename()).toContain(".json");
+  await expect(button(host, "Export JSON")).toHaveCount(0);
+  await expect(button(host, "Markdown")).toHaveCount(0);
   await host.getByText("Continue from this Memory").click();
   await expect(host.getByRole("checkbox", { name: "Energy" })).toBeChecked();
   await host.getByLabel(/What do you/).fill("Potential energy");

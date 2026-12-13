@@ -20,7 +20,7 @@ Open [the app](http://localhost:3000) or [the design reference](http://localhost
 2. Open an incognito window or a separate browser profile. Paste the invite link or enter the six-character code. Two tabs in one profile share an identity.
 3. Start the session and open private answers. Submit different responses and confidence levels. The last response unlocks private feedback and group discussion. Solo students go straight to feedback and check-in. Exam hints unlock here. After discussion, try revising your answer before checking in.
 4. Send a message with `@AI`, try voice with headphones, then choose **Ready for check**. Each student can add a takeaway before tapping a check-in.
-5. Once everyone checks in, try verification or additional practice. If someone is unsure, revisit the concept or confirm continuing anyway. The host can also end the session early. Claim the guest account to keep your history, export JSON or Markdown, or continue from one or more Memories.
+5. Once everyone checks in, try verification or additional practice. If someone is unsure, revisit the concept or confirm continuing anyway. The host can also end the session early. Claim the guest account to keep your history or continue from one or more Memories.
 
 ### What runs without credentials
 

@@ -1,0 +1,355 @@
+/* A prismatic lens built from moving translucent layers under a stationary rim. */
+.study-lens {
+  position: relative;
+  width: 108px;
+  aspect-ratio: 1;
+  flex: none;
+  isolation: isolate;
+  pointer-events: none;
+  animation: lens-in 600ms var(--spring);
+}
+.lens-core {
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--sweep);
+  box-shadow: 0 15px 32px -9px
+    color-mix(in srgb, var(--accent) 48%, transparent);
+}
+.lens-core::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      ellipse 32% 18% at 32% 18%,
+      #fff,
+      #fffa 16%,
+      transparent 85%
+    ),
+    radial-gradient(circle at 54% 48%, transparent 55%, #fff5 66%, #fffc 70%);
+  box-shadow:
+    inset 1px 2px 3px #fffd,
+    inset -5px -9px 14px #ffffff65,
+    inset 3px -6px 6px #071a6f45;
+}
+.lens-core i {
+  position: absolute;
+  width: 155%;
+  height: 84%;
+  left: -34%;
+  top: 36%;
+  border-radius: 50%;
+  border-top: 2px solid #fffe;
+  background: linear-gradient(
+    #ffffffab,
+    transparent 11%,
+    var(--accent) 45%,
+    transparent
+  );
+  transform-origin: 55% 18%;
+  transform: rotate(-32deg);
+  animation: lens-current 9s ease-in-out infinite alternate;
+}
+.lens-core i:nth-child(2) {
+  transform: rotate(38deg);
+  animation-duration: 7s;
+  animation-direction: alternate-reverse;
+  opacity: 0.8;
+}
+.lens-core i:nth-child(3) {
+  transform: rotate(143deg);
+  animation-duration: 12s;
+  opacity: 0.62;
+}
+.study-lens > span {
+  position: absolute;
+  inset: 32% -12%;
+  border: 1px solid var(--active);
+  border-top-color: transparent;
+  border-bottom-color: white;
+  border-radius: 50%;
+  transform: rotate(-24deg);
+  animation: orbit 8s ease-in-out infinite alternate;
+}
+.study-lens > span:last-child {
+  z-index: -1;
+  inset: -5% 21%;
+  border: 1px solid color-mix(in srgb, var(--active) 50%, transparent);
+  transform: rotate(-42deg);
+  animation-direction: alternate-reverse;
+}
+@keyframes lens-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.91) rotate(-22deg);
+  }
+}
+@keyframes lens-current {
+  from {
+    rotate: -28deg;
+    translate: 0 -7%;
+  }
+  to {
+    rotate: 34deg;
+    translate: 0 9%;
+  }
+}
+@keyframes orbit {
+  from {
+    rotate: -9deg;
+  }
+  to {
+    rotate: 9deg;
+  }
+}
+.study .welcome {
+  position: relative;
+  isolation: isolate;
+}
+.study .welcome::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 67% 84% at 8% 0%,
+    color-mix(in srgb, var(--active) 14%, transparent),
+    transparent
+  );
+}
+.study .memory-header .study-lens {
+  width: 76px;
+}
+.study .memory-header .study-lens :is(i, span) {
+  animation-iteration-count: 1;
+  animation-duration: 1.4s;
+  animation-fill-mode: both;
+}
+@media (max-width: 680px) {
+  .study-lens {
+    width: 76px;
+  }
+}
+.study .navlink {
+  transition:
+    color var(--press),
+    transform var(--reveal) var(--ease);
+}
+.study .navlink:active {
+  transform: scale(0.97);
+}
+.study .surface,
+.study .join,
+.study .issue {
+  animation: enter-surface var(--settle) var(--spring);
+}
+@keyframes enter-surface {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* The question stays in place. Each phase brings its new action into focus. */
+.study .phase-heading {
+  gap: 14px;
+}
+.study .phase-heading .between {
+  gap: 6px 14px;
+  max-width: none;
+}
+.phase-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--active);
+  font-weight: 600;
+}
+.phase-track {
+  display: flex;
+  gap: 4px;
+}
+.phase-track span {
+  flex: 1;
+  height: 4px;
+  background: var(--line);
+  border-radius: var(--round);
+  overflow: hidden;
+}
+.phase-track [data-step="past"] {
+  background: var(--accent);
+}
+.phase-track [data-step="current"]::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--sweep);
+}
+[data-phase="CONCEPT_INTRO"] .phase-track [data-step="current"]::before,
+.study .memory-meter > span {
+  transform-origin: left;
+  animation: draw-progress 600ms var(--ease);
+}
+@keyframes draw-progress {
+  from {
+    transform: scaleX(0.04);
+    opacity: 0;
+  }
+}
+[data-phase="CONCEPT_INTRO"] .phase-heading h2 {
+  animation: reveal-title var(--settle) var(--spring);
+}
+@keyframes reveal-title {
+  from {
+    opacity: 0;
+    transform: translateY(12px) rotateX(-15deg);
+  }
+}
+[data-phase="DIAGNOSTIC_SUBMIT"] :is(.cl-field, .answers:has(input)) {
+  animation: focus-work var(--reveal) var(--ease);
+}
+@keyframes focus-work {
+  from {
+    opacity: 0.25;
+    transform: scale(0.985) translateY(6px);
+  }
+}
+.study .answers .choice-letter {
+  transition:
+    transform var(--settle) var(--spring),
+    background-color var(--press),
+    color var(--press);
+}
+.study .answers label:active .choice-letter {
+  transform: scale(0.92);
+}
+.study .answers :checked + .choice-letter {
+  animation: cl-select var(--reveal) var(--spring);
+}
+.study .speaker-cue {
+  animation: speaker-arrival var(--settle) var(--spring);
+}
+@keyframes speaker-arrival {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+.study .feedback {
+  position: relative;
+  padding: 18px 20px;
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--active) 8%, transparent),
+      transparent
+    ),
+    var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  animation: enter-surface var(--settle) var(--spring);
+}
+.study .feedback h3 {
+  color: var(--active);
+}
+.study [aria-label="Understanding"] {
+  animation: focus-work var(--reveal) var(--ease);
+}
+.study .log > article:last-child {
+  animation: message-in var(--reveal) var(--ease);
+}
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    :root:not([data-still="true"]) .study details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition:
+        block-size var(--reveal) var(--ease),
+        opacity var(--press),
+        content-visibility var(--reveal) allow-discrete;
+    }
+    :root:not([data-still="true"]) .study details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .study .navlink:hover {
+    color: var(--active);
+  }
+  .study .answers label:hover .choice-letter {
+    translate: 2px 0;
+  }
+  .study .answers .choice-letter {
+    transition:
+      translate var(--reveal) var(--ease),
+      transform var(--press),
+      background-color var(--press),
+      color var(--press);
+  }
+}
+
+/* Let the loading colors recede along the top edge of the new problem. */
+.study .stage {
+  position: relative;
+  isolation: isolate;
+}
+.phase-light {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 140px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: inherit;
+  mask-image: linear-gradient(black, transparent);
+}
+.phase-light::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--sweep);
+  opacity: 0.08;
+  animation: phase-light 800ms var(--ease);
+}
+@keyframes phase-light {
+  from {
+    opacity: 0.42;
+    transform: translateY(0) scale(1.3);
+  }
+  to {
+    opacity: 0.08;
+    transform: none;
+  }
+}
+.study .verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.study .verdict[data-correct="true"] {
+  color: var(--success);
+}
+.study .verdict[data-correct="true"] path {
+  stroke-dasharray: 26;
+  animation: mark-answer var(--settle) var(--ease);
+}
+@keyframes mark-answer {
+  from {
+    stroke-dashoffset: 26;
+  }
+}

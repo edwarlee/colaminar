@@ -42,14 +42,14 @@ export const agendaItem = z.object({
   difficulty: line,
   format: formats.optional(),
 });
-export const planSchema = z.object({
-  subject: line,
-  subject_tags: list,
-  concepts: z
-    .array(agendaItem.pick({ name: true, difficulty: true }))
-    .min(3)
-    .max(6),
-});
+export const planSchema = (count: number) =>
+  z.object({
+    subject: line,
+    subject_tags: list,
+    concepts: z
+      .array(agendaItem.pick({ name: true, difficulty: true }))
+      .length(count),
+  });
 export type Concept = z.infer<typeof agendaItem> & {
   intro: string;
   question: string;
@@ -57,9 +57,9 @@ export type Concept = z.infer<typeof agendaItem> & {
   practice?: "Practice" | "Verification" | "Simpler";
   recap?: string;
 };
-export type Plan = Omit<z.infer<typeof planSchema>, "concepts"> & {
+export type Plan = Omit<z.infer<ReturnType<typeof planSchema>>, "concepts"> & {
   mode?: Mode;
-  minutes?: number;
+  startedAt?: number;
   concepts: Concept[];
   pending?: { label: string; started: number };
 };

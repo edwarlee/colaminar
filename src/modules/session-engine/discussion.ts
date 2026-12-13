@@ -35,11 +35,14 @@ import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 
 // Runs after the response when Next provides a request scope, otherwise immediately.
-export function later(task: () => Promise<unknown>) {
+export function later(
+  task: () => Promise<unknown>,
+  label = "Discussion summary",
+) {
   const run = () =>
     task().catch((error) =>
       console.warn(
-        "Discussion summary failed",
+        label + " failed",
         error instanceof Error ? error.name : "unknown",
       ),
     );
@@ -426,7 +429,10 @@ export async function lastSpoken(db: DB, roomId: string) {
       eq(participants.room, roomId),
       eq(participants.voice, "speaking"),
       gt(participants.seen, new Date(now - roomTiming.onlineWindowMs)),
-      gt(participants.speakingSince, new Date(now - speechTiming.maxSpeakingMs)),
+      gt(
+        participants.speakingSince,
+        new Date(now - speechTiming.maxSpeakingMs),
+      ),
     ),
   );
   return talking ? new Date() : line?.ended;

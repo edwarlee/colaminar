@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ArrowRight, Plus, Users, FileText, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
+import { Lens } from "./Lens";
 import { Progress } from "./Progress";
 import { FormatPicker } from "./room/Agenda";
 import type { Mode, Format } from "@/lib/contracts";
@@ -10,6 +11,8 @@ import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
   MAX_PARTICIPANTS,
+  MAX_AGENDA_ITEMS,
+  DEFAULT_PROBLEMS,
   materialLimits,
   textLimits,
 } from "@/lib/config/limits";
@@ -38,6 +41,7 @@ export function Home() {
   return (
     <main className="landing">
       <section className={glass("reading") + " welcome stack"}>
+        <Lens />
         <h1>Study together.</h1>
         <p>
           Bring a question, compare your reasoning and teach each other. Keep
@@ -122,7 +126,9 @@ export function NewRoom() {
           // Files stay in the browser. Only the text of matching pages is sent.
           const uploads = data
             .getAll("files")
-            .filter((f): f is File => f instanceof File && (f.size > 0 || !!f.name));
+            .filter(
+              (f): f is File => f instanceof File && (f.size > 0 || !!f.name),
+            );
           data.delete("files");
           const problem = checkUploads(uploads);
           if (problem) return setError(problem);
@@ -185,13 +191,13 @@ export function NewRoom() {
           <FormatPicker value={format} onChange={setFormat} />
           <input type="hidden" name="format" value={format} />
           <Field
-            label="Length (minutes)"
-            name="minutes"
+            label="Number of problems"
+            name="problemCount"
             type="number"
-            min={5}
-            max={240}
+            min={1}
+            max={MAX_AGENDA_ITEMS}
             required
-            defaultValue={30}
+            defaultValue={DEFAULT_PROBLEMS}
           />
         </div>
         <label className="cl-field">

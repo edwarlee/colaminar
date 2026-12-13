@@ -16,6 +16,8 @@ import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
   MAX_PARTICIPANTS,
+  MAX_AGENDA_ITEMS,
+  DEFAULT_PROBLEMS,
   textLimits,
 } from "@/lib/config/limits";
 import { assembleMaterial, materialInput } from "@/lib/material";
@@ -59,18 +61,18 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   const format = formats.parse(form.get("format") ?? "Auto");
   // The host's browser language picks the speech model. Unsupported languages use English.
   const language = languageFor(String(form.get("language") ?? ""));
-  const minutes = z.coerce
+  const problemCount = z.coerce
     .number()
     .int()
-    .min(5)
-    .max(240)
-    .parse(form.get("minutes") ?? 30);
+    .min(1)
+    .max(MAX_AGENDA_ITEMS)
+    .parse(form.get("problemCount") ?? DEFAULT_PROBLEMS);
   const agenda = await buildPlan(
     title,
     source,
     previous.map((x) => x.summary),
     mode,
-    minutes,
+    problemCount,
   );
   const plan = {
     ...agenda,

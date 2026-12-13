@@ -24,6 +24,8 @@
   --radius-xl: 26px;
   --round: 999px;
   --press: 120ms;
+  --settle: 360ms;
+  --spring: var(--ease);
   --reveal: 240ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --canvas: light-dark(#e2edff, #070e23);
@@ -60,7 +62,8 @@
   --mint: #21c9ae;
   --rose: #fa81b0;
   --honey: #ffb454;
-  --sweep: linear-gradient(
+  --sweep: var(--aurora-sweep);
+  --aurora-sweep: linear-gradient(
     140deg,
     #8af4ff 8%,
     #2d8afc 42%,
@@ -68,11 +71,42 @@
     #ffc9e6
   );
 }
+/* Samples of a critically damped step response, normalized at t = 8. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(
+      0,
+      0.062,
+      0.192,
+      0.338,
+      0.476,
+      0.596,
+      0.694,
+      0.771,
+      0.831,
+      0.877,
+      0.911,
+      0.936,
+      0.955,
+      0.969,
+      0.979,
+      0.986,
+      0.991,
+      0.995,
+      0.997,
+      0.999,
+      1
+    );
+  }
+}
 :root[data-mode="Light"] {
   color-scheme: light;
 }
 :root[data-mode="Dark"] {
   color-scheme: dark;
+}
+[data-theme="Aurora"] {
+  --sweep: var(--aurora-sweep);
 }
 [data-theme="Abyss"] {
   --wall-filter: hue-rotate(-20deg) saturate(1.25) brightness(0.93);
@@ -285,7 +319,8 @@ svg.lucide {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
@@ -293,8 +328,28 @@ svg.lucide {
 }
 :root[data-still="true"] *,
 :root[data-still="true"] *::before,
-:root[data-still="true"] *::after {
+:root[data-still="true"] *::after,
+:root[data-still="true"] *::backdrop {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+/* Move a single pre-painted highlight behind the glass. */
+.cl-light {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  width: 64vmin;
+  height: 64vmin;
+  left: -32vmin;
+  top: -32vmin;
+  background: radial-gradient(
+    closest-side,
+    light-dark(#fff9, #74ecff40),
+    transparent
+  );
+  transition:
+    transform var(--settle) var(--ease),
+    opacity var(--reveal) var(--ease);
 }

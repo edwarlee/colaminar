@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type {
+  Concept,
   PersonalWork,
   CheckIn,
   Memory,
@@ -98,6 +99,14 @@ const room = () =>
   uuid("room_id")
     .notNull()
     .references(() => rooms.id, { onDelete: "cascade" });
+
+// Only the server can see speculative questions and keys, never room snapshots.
+export const preparedProblems = pgTable("prepared_problems", {
+  room: room().primaryKey(),
+  fingerprint: text("fingerprint").notNull(),
+  generated: jsonb("generated").$type<{ concept: Concept; key?: AnswerKey }>(),
+  started: time("started_at"),
+}).enableRLS();
 
 export const participants = pgTable(
   "room_participants",

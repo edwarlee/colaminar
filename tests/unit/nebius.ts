@@ -11,6 +11,9 @@ process.env.NEBIUS_FAST_MODEL = "fast";
 function mockProvider(t: TestContext, responses: (number | string)[]) {
   const calls: {
     model: string;
+    temperature?: number;
+    chat_template_kwargs?: { thinking: boolean; enable_thinking: boolean };
+    reasoning_effort?: string;
     response_format?: {
       type: string;
       json_schema?: { strict: boolean; schema: z.core.JSONSchema.JSONSchema };
@@ -65,7 +68,10 @@ test("retry malformed math JSON once and preserve LaTeX escapes", async (t) => {
   assert.deepEqual(await generate(), { math });
   assert.equal(calls.length, 2);
   assert.equal(calls[0].response_format?.type, "json_schema");
-  assert.match(calls[1].messages.at(-1)!.content, /plain text for math/);
+  assert.match(
+    calls[1].messages.at(-1)!.content,
+    /Keep math inside \$\.\.\.\$/,
+  );
 });
 
 test("models rejecting JSON mode can return validated text", async (t) => {
@@ -138,7 +144,7 @@ test("Memory repairs a missing student and maps profiles by label even when reor
   assert.equal(result.concepts_covered[0].group_mastery_score, 0);
 });
 
-test("fast planning defers problems, then one reasoning call provides the private key", async (t) => {
+test("fast planning defers problems, then a blind solve checks the private key", async (t) => {
   const { buildPlan } = await import("@/modules/session-engine/facilitator");
   const { makeProblem } = await import("@/modules/session-engine/problems");
   const outline = {
@@ -161,11 +167,14 @@ test("fast planning defers problems, then one reasoning call provides the privat
   };
   const calls = mockProvider(
     t,
-    [outline, { ...item, key: null }, { ...item, key }].map((value) =>
-      JSON.stringify(value),
-    ),
+    [
+      outline,
+      { ...item, key: null },
+      { ...item, key },
+      { solution: "Joule", verdict: "A" },
+    ].map((value) => JSON.stringify(value)),
   );
-  const plan = await buildPlan("Energy", "", [], "Exam", 25);
+  const plan = await buildPlan("Energy", "", [], "Exam", 3);
   assert.ok(plan.concepts.every((c) => !c.question));
   assert.deepEqual(
     calls.map((c) => c.model),
@@ -193,8 +202,15 @@ test("fast planning defers problems, then one reasoning call provides the privat
   assert.equal(selectSpotlight([entries[0]], [grades[0]]), null);
   assert.deepEqual(
     calls.map((c) => c.model),
-    ["fast", "reasoning", "reasoning"],
+    ["fast", "reasoning", "reasoning", "reasoning"],
   );
+  assert.deepEqual(
+    JSON.parse(calls[3].messages.at(-1)!.content.split("\nInput: ")[1]),
+    item,
+  );
+  assert.equal(calls[3].temperature, 0.2);
+  assert.equal(calls[2].chat_template_kwargs, undefined);
+  assert.equal(calls[3].reasoning_effort, undefined);
   assert.match(calls[2].messages.at(-1)!.content, /"mode":"Exam"/);
 });
 
@@ -244,9 +260,9 @@ test("Qwen schema echo during room creation retries with field guidance and no l
       (name) => ({ name, difficulty: "introductory" }),
     ),
   };
-  const echo = z.toJSONSchema(planSchema);
+  const echo = z.toJSONSchema(planSchema(3));
   const calls = mockProvider(t, [JSON.stringify(echo), JSON.stringify(agenda)]);
-  const plan = await buildPlan(topic, "", [], "Learn", 20);
+  const plan = await buildPlan(topic, "", [], "Learn", 3);
   assert.equal(plan.concepts.length, 3);
   assert.equal(plan.concepts[0].name, "Indeterminate forms");
   assert.equal(calls.length, 2);
@@ -282,7 +298,6 @@ const calculus = {
     subject: "Calculus",
     subject_tags: [],
     mode: "Learn" as const,
-    minutes: 20,
     concepts: [
       {
         name: "Indeterminate Forms",
@@ -302,15 +317,19 @@ test("a question filled with empty formulas is retried and excluded from history
   const calls = mockProvider(t, [
     JSON.stringify({ intro, question, options, key: limitKey }),
     JSON.stringify({ intro, question: complete, options, key: limitKey }),
+    JSON.stringify({ solution: "One", verdict: "B" }),
   ]);
   const result = await makeProblem(calculus, 0, "Multiple choice");
   assert.equal(result.concept.question, complete);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.doesNotMatch(
     calls[0].messages.at(-1)!.content,
     /What is the value of/,
   );
-  assert.match(calls[1].messages.at(-1)!.content, /without dollar signs/);
+  assert.match(
+    calls[1].messages.at(-1)!.content,
+    /double every LaTeX backslash/,
+  );
   assert.match(calls[1].messages.at(-1)!.content, /"path":\["question"\]/);
 });
 
@@ -379,12 +398,102 @@ test("Auto requires a key for choices and accepts unkeyed short answers", async 
   const calls = mockProvider(t, [
     JSON.stringify({ ...short, options: ["1", "2", "3", "4"] }),
     JSON.stringify(short),
+    JSON.stringify({ solution: "Private sample", verdict: "Short" }),
     JSON.stringify({ ...short, options: ["0", "1", "2", "3"], key: limitKey }),
+    JSON.stringify({ solution: "One", verdict: "B" }),
   ]);
   const free = await makeProblem(calculus, 0, "Auto");
   assert.equal(free.key, undefined);
   assert.deepEqual(free.concept.options, []);
   const choice = await makeProblem(calculus, 0, "Auto");
   assert.equal(choice.key?.answer, "1");
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 5);
+  assert.doesNotMatch(JSON.stringify(free), /Private sample/);
+});
+
+const physics = {
+  intro: "Use SI units.",
+  question: "What is the kinetic energy of a 2 kg mass moving at 3 m/s?",
+  options: ["3 J", "6 J", "9 J", "18 J"],
+  key: { correct: "B", explanation: "Incorrect draft", hint: "Check mass." },
+};
+const solved = JSON.stringify({
+  solution: "Half the mass times speed squared gives 9 J.",
+  verdict: "C",
+});
+
+test("disagreement discards the draft and checks the replacement", async (t) => {
+  const { makeProblem } = await import("@/modules/session-engine/problems");
+  const replacement = {
+    ...physics,
+    question: "Find the kinetic energy for m=1 kg and v=6 m/s.",
+    key: { ...physics.key, correct: "D", explanation: "The energy is 18 J." },
+  };
+  const calls = mockProvider(t, [
+    JSON.stringify(physics),
+    solved,
+    JSON.stringify(replacement),
+    JSON.stringify({ solution: "0.5 times 36 J", verdict: "D" }),
+  ]);
+  const result = await makeProblem(calculus, 0, "Multiple choice");
+  assert.equal(result.key?.answer, "18 J");
+  assert.equal(result.concept.question, replacement.question);
+  assert.equal(calls.length, 4);
+  assert.doesNotMatch(JSON.stringify(calls.slice(1)), /Incorrect draft/);
+});
+
+test("ambiguous replacements never reach the room", async (t) => {
+  const { makeProblem } = await import("@/modules/session-engine/problems");
+  const invalid = JSON.stringify({
+    solution: "Insufficient data",
+    verdict: "Invalid",
+  });
+  const short = JSON.stringify({
+    intro: "Estimate.",
+    question: "How fast?",
+    options: [],
+    key: null,
+  });
+  const calls = mockProvider(t, [short, invalid, short, invalid]);
+  await assert.rejects(
+    makeProblem(calculus, 0, "Short answer"),
+    /Could not verify/,
+  );
+  assert.equal(calls.length, 4);
+});
+
+test("a failed solver cannot silently approve a draft", async (t) => {
+  const { makeProblem } = await import("@/modules/session-engine/problems");
+  const calls = mockProvider(t, [JSON.stringify(physics), 504]);
+  await assert.rejects(makeProblem(calculus, 0, "Multiple choice"), /too long/);
+  assert.equal(calls.length, 2);
+});
+
+test("DeepSeek drafts quickly even on repair and retains reasoning for the solver", async (t) => {
+  const { makeProblem } = await import("@/modules/session-engine/problems");
+  const original = process.env.NEBIUS_REASONING_MODEL;
+  t.after(() => {
+    process.env.NEBIUS_REASONING_MODEL = original;
+  });
+  process.env.NEBIUS_REASONING_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+  const draft = { ...physics, key: { ...physics.key, correct: "C" } };
+  const calls = mockProvider(t, [
+    "invalid",
+    JSON.stringify(draft),
+    solved,
+    '{"math":"ok"}',
+  ]);
+  await makeProblem(calculus, 0, "Multiple choice");
+  await generate();
+  for (const call of calls.slice(0, 2)) {
+    assert.deepEqual(call.chat_template_kwargs, {
+      thinking: false,
+      enable_thinking: false,
+    });
+    assert.equal(call.reasoning_effort, undefined);
+  }
+  assert.equal(calls[2].chat_template_kwargs, undefined);
+  assert.equal(calls[2].reasoning_effort, "low");
+  assert.equal(calls[3].chat_template_kwargs, undefined);
+  assert.equal(calls[3].reasoning_effort, undefined);
 });

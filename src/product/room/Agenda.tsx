@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { ArrowUp, ArrowDown, Trash2, FileText } from "lucide-react";
 import { Button, Field, IconButton } from "@/design/components";
-import { formats, type Format, type Plan } from "@/lib/contracts";
+import {
+  formats,
+  type Format,
+  type Plan,
+  type RoomView,
+} from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import { useApp } from "../shell";
 import { MathText } from "../math";
@@ -153,7 +158,7 @@ export function Agenda({ room, userId, act }: StageProps) {
     <>
       <div className="between">
         <h2>Study agenda</h2>
-        {room.pdf && (
+        {room.pdf && !room.materials.length && (
           <span className="small cl-row">
             <FileText size={18} /> PDF included
           </span>
@@ -163,6 +168,7 @@ export function Agenda({ room, userId, act }: StageProps) {
         {room.plan.mode ?? "Learn"} · {room.plan.minutes ?? 30} min · Problems
         are prepared as you go.
       </p>
+      <Materials files={room.materials} />
       {editing && host ? (
         <EditAgenda
           plan={room.plan}
@@ -240,5 +246,32 @@ export function Agenda({ room, userId, act }: StageProps) {
         </>
       )}
     </>
+  );
+}
+
+// Shows which uploaded pages informed the agenda. The text itself stays on the server.
+function Materials({ files }: { files: RoomView["materials"] }) {
+  if (!files.length) return null;
+  return (
+    <ul className="small materials" aria-label="Study material">
+      {files.map((file, i) => (
+        <li key={i} className="cl-row">
+          <FileText size={16} />
+          <span>
+            {file.name} ·{" "}
+            {file.kind === "image"
+              ? file.used
+                ? "read"
+                : "not used"
+              : `${file.used} of ${file.total} ${file.kind === "pdf" ? "pages" : "sections"} used`}
+            {file.ocr ? ` · ${file.ocr} read from images` : ""}
+            {file.skipped
+              ? ` · ${file.skipped} unreadable ${file.skipped === 1 ? "page" : "pages"} left out`
+              : ""}
+            {file.formulas ? " · Word equations left out" : ""}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

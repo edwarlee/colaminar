@@ -179,5 +179,5 @@ CLAUDE.local.md
 # Local operator exports
 *.jsonl
 
-# On-device speech runtime, copied from node_modules by scripts/vendor-speech.mjs
+# Speech and PDF runtimes, copied from node_modules by scripts/vendor.mjs
 public/vendor/

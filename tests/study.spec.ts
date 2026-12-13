@@ -5,7 +5,7 @@ const headers = { "X-Colaminar": "1" };
 const call = (page: Page, path: string, data = {}) =>
   page.request.post("/api/" + path, { headers, data });
 
-test("PDF, two private students, voice, peer teaching, claim and continue", async ({
+test("Script, two private students, voice, peer teaching, claim and continue", async ({
   page: host,
   browser,
 }) => {
@@ -24,15 +24,18 @@ test("PDF, two private students, voice, peer teaching, claim and continue", asyn
   await host.goto("/");
   await host.getByText("Create a room").click();
   await expect(
-    host.getByText("One PDF with selectable text, up to 5 MB."),
+    host.getByText(/PDF, Word or photos, up to 6 files/),
   ).toBeVisible();
   await host.getByLabel("Display name").fill("Maya");
   await host.getByLabel(/What do you/).fill("Energy");
   await host
     .locator("input[type=file]")
     .setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer });
+  // The browser extracts the text. The topic check keeps the page on energy.
   await button(host, "Create room").click();
-  await expect(host.getByText("PDF included")).toBeVisible({ timeout: 18000 });
+  await expect(host.getByText("notes.pdf · 1 of 1 pages used")).toBeVisible({
+    timeout: 18000,
+  });
   const code = host.url().split("/").at(-1)!;
   const room = "rooms/" + code + "/";
   await student.goto("/");

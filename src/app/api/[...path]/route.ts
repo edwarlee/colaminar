@@ -7,6 +7,7 @@ import { archive } from "@/modules/memory/archive";
 import { updateAccount, eraseAccount } from "@/modules/account";
 import { createRoom, joinRoom } from "@/modules/session-engine/rooms";
 import { runRoomCommand } from "@/modules/session-engine/actions";
+import { readPages, selectMaterial } from "@/modules/material";
 export const maxDuration = 150;
 type Context = { params: Promise<{ path: string[] }> };
 async function handle(req: Request, ctx: Context) {
@@ -20,6 +21,11 @@ async function handle(req: Request, ctx: Context) {
   if (route === "me") return { me };
   if (route === "auth") return localAuth(db, me, await req.json());
   if (!me) throw new Problem("Please sign in or join as a guest.", 401);
+  // Uploads are read in the browser. These steps pick pages and read page images.
+  if (route === "material" && code === "select")
+    return selectMaterial(await req.json());
+  if (route === "material" && code === "ocr")
+    return readPages(await req.formData());
   if (route === "rooms") {
     if (!code) return createRoom(db, me, await req.formData());
     if (op === "join") return joinRoom(db, code, me);

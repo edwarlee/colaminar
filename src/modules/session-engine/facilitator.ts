@@ -14,7 +14,9 @@ export function buildPlan(
   const review = previous
     .flatMap((m) => m.participant_profiles.flatMap((p) => p.weaknesses))
     .slice(0, 3);
+  // Skip the [file · page] labels that mark uploaded material.
   const excerpt = source
+    .replace(/^\[[^\]\n]*\]$/gm, "")
     .split(/\n|(?<=[.!?])\s+/)
     .find((s) => s.length > 10)
     ?.slice(0, 180);

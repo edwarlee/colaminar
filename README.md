@@ -15,7 +15,7 @@ npm run dev
 
 Open [the app](http://localhost:3000) or [the design reference](http://localhost:3000/design-system). Use the port printed by Next if it differs. No account or environment file is required. Run one development server per checkout.
 
-1. Choose **Create a room**. Enter a name, a study goal and optionally notes or a PDF with selectable text, up to 5 MB.
+1. Choose **Create a room**. Enter a name, a study goal and optionally notes, scripts or worksheets (PDF, Word or photos, up to six files).
    Choose Learn or Exam and a preferred problem format. The host can edit the agenda or prepare a problem before starting. The duration guides planning.
 2. Open an incognito window or a separate browser profile. Paste the invite link or enter the six-character code. Two tabs in one profile share an identity.
 3. Start the session and open private answers. Submit different responses and confidence levels. The last response unlocks private feedback and group discussion. Solo students go straight to feedback and check-in. Exam hints unlock here. After discussion, try revising your answer before checking in.
@@ -26,7 +26,7 @@ Open [the app](http://localhost:3000) or [the design reference](http://localhost
 
 The server runs the Drizzle migrations automatically against embedded Postgres in the ignored `.colaminar/` directory. Accounts, sessions and study records persist across restarts. Use disposable local passwords. Local email accounts have no verification or recovery. Guest identity depends on the browser cookie. Local room updates poll the same Next server. Audio uses direct WebRTC intended for two browsers on the same machine. Allow microphone access on localhost. Transcription runs in the browser and needs no key. The first use downloads the speech model from the Moonshine CDN.
 
-The practice facilitator generates a three-part agenda with scripted problems. It grades scripted multiple-choice questions from a private key. Short answers get self-review prompts and use confidence for speaker selection. PDF text is extracted locally and the original file is discarded in this mode. This setup is for local development only.
+The practice facilitator generates a three-part agenda with scripted problems. It grades scripted multiple-choice questions from a private key. Short answers get self-review prompts and use confidence for speaker selection. Uploads are read in the browser and only pages that mention the topic are kept. Scans and photos are skipped because page reading needs an OCR model. This setup is for local development only.
 
 ## Connect real services on localhost
 
@@ -52,11 +52,22 @@ Use a dedicated project in Frankfurt. Fill in the project URL, publishable/anon 
 4. Disable public channel access under [Realtime settings](https://supabase.com/docs/guides/realtime/authorization). Run `npm run db:migrate` against the dedicated project. This installs the schema, private study-pdfs bucket, auth reference and private channel policies. The command targets DATABASE_URL even if the app is in local mode.
 5. Start `npm run dev`. Confirm the local data label is gone. Create a test room and verify the profile and room rows in Supabase. Check that the second browser sees updates. Private channels carry refresh signals. The API filters each student's view.
 
-**Upgrading an existing database** — Run `npm run db:migrate` before starting or deploying the updated server. [Migration 0002](drizzle/0002_on_device_speech.sql) adds the speech language, speaking time, utterance, summary and evaluation tables. Older rooms default to English. [Migration 0001](drizzle/0001_private_answer_keys.sql) adds a private JSON column with an empty default. Older rooms keep their existing questions. The first review of an older multiple-choice question may need one model request to recover its key. Embedded Postgres migrates automatically.
+**Upgrading an existing database** — Run `npm run db:migrate` before starting or deploying the updated server. [Migration 0003](drizzle/0003_source_materials.sql) adds the per-room list of uploaded files. Older rooms keep their stored PDF and its indicator. [Migration 0002](drizzle/0002_on_device_speech.sql) adds the speech language, speaking time, utterance, summary and evaluation tables. Older rooms default to English. [Migration 0001](drizzle/0001_private_answer_keys.sql) adds a private JSON column with an empty default. Older rooms keep their existing questions. The first review of an older multiple-choice question may need one model request to recover its key. Embedded Postgres migrates automatically.
 
 ### Nebius Token Factory
 
 Create an EU project API key and set `NEBIUS_API_KEY`. Run `npm run ai:models` to list the models accessible to that key. Set both model variables to available chat model IDs. Use a fast model for agenda planning, streamed replies and nudges. Use a reasoning model for problem generation, short-answer grading and Memory. Both must support JSON output. The server grades new multiple-choice questions and chooses peer speakers without calling Nebius. You may use the same ID twice. Restart Next and verify that the practice facilitator label disappears. Try an original topic and check the generated agenda before inviting others. Generation failures surface in the app.
+
+### Scripts and worksheets
+
+Hosts can add up to six PDF, Word (.docx) or image files. Files never leave the browser.
+
+1. The browser extracts text with [pdf.js](https://mozilla.github.io/pdf.js/) and [mammoth](https://github.com/mwilliamson/mammoth.js). Word files are split into sections at headings and embedded images. `scripts/vendor.mjs` serves pdf.js from this origin, like the speech runtime.
+2. `POST /api/material/select` receives short per-page excerpts. The fast model keeps the pages on the room's topic and names pages whose content sits in figures, formulas or scans. Without Nebius, word stems decide.
+3. Only those pages, at most eight, are rendered to JPEG and sent to `POST /api/material/ocr`. The server reads them with PaddleOCR-VL. Pages read this way are checked against the topic again.
+4. Room creation receives just the text of the kept pages, labelled with file and page. The lobby lists what was used, read from images or left out. Word equations are dropped by mammoth, so the lobby suggests a PDF export.
+
+Set `OCR_API_URL` to an OpenAI-compatible endpoint that serves PaddleOCR-VL and `OCR_MODEL` to its model ID. `OCR_API_KEY` is optional for hosts without authentication. A self-hosted [vLLM server](https://docs.vllm.ai/projects/recipes/en/latest/PaddlePaddle/PaddleOCR-VL.html) keeps page images in your region. Hosted providers such as DeepInfra or Novita work too, but check their data location first. These variables have no `NEXT_PUBLIC_` prefix, and the browser only learns whether page reading is available. Without them, rooms use the text pages only.
 
 ### LiveKit
 
@@ -66,7 +77,7 @@ Set the LiveKit EU project's WebSocket URL, API key and API secret together. The
 
 Each browser transcribes only its own microphone with [Moonshine](https://github.com/moonshine-ai/moonshine), so the speaker is always known and two people talking at once produce two separate lines. Audio never leaves the device. The models and their versions are listed in [src/lib/speech.ts](src/lib/speech.ts). The host's browser language picks the model and the host can switch at any time. English uses Medium Streaming (about 305 MB). German uses Small Streaming, but the bundled runtime (`@moonshine-ai/moonshine-wasm` 0.1.6) cannot load its split frontend files yet, so German rooms show a notice until a runtime update. Other languages use English.
 
-- `npm install` copies the runtime to the ignored `public/vendor/` folder (`scripts/vendor-speech.mjs`). `predev` and `prebuild` repeat the copy.
+- `npm install` copies the runtime to the ignored `public/vendor/` folder (`scripts/vendor.mjs`). `predev` and `prebuild` repeat the copy.
 - The runtime is multithreaded WebAssembly. [next.config.ts](next.config.ts) sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every route. Cross-origin requests must use CORS.
 - Browsers fetch models from `https://download.moonshine.ai` by default and cache them. Set `SPEECH_MODEL_URL` to an EU mirror that reproduces the `/model/<id>/<version>/<file>` layout and serves CORS headers. No browser then contacts Moonshine.
 - A voice activity detector runs while the microphone is on. It drives the speaking indicator and speaking time and only feeds speech to the model.
@@ -83,6 +94,6 @@ Each browser transcribes only its own microphone with [Moonshine](https://github
 - `npm test` builds the production app and runs Chrome on port 3212 against a fresh in-memory database with providers disabled and simulated microphones. Install Google Chrome first. Stop any running production server for this checkout before rebuilding.
 - `npm run --silent export:training > sessions.jsonl` is a database operator command for connected mode. It includes completed sessions only when everyone opted in at entry and remains opted in. It exports relative times, ephemeral student labels, phases, confidence, turn types, speaker choices and outcomes. It omits free text, including chat, answers, prompts and transcripts. No training job runs.
 - In this MVP, deleting the host account deletes its rooms and shared Memories. The confirmation dialog explains this before deletion.
-- Before a public launch, verify provider regions, data handling agreements, retention, privacy notices, consent flows, HTTPS, abuse controls and upload limits with the actual deployment. The Vercel region setting requests Frankfurt. It cannot configure third-party accounts. Long material is limited to the first 100,000 characters for planning. No automatic guest cleanup runs.
+- Before a public launch, verify provider regions, data handling agreements, retention, privacy notices, consent flows, HTTPS, abuse controls and upload limits with the actual deployment. The Vercel region setting requests Frankfurt. It cannot configure third-party accounts. Long material is limited to the first 100,000 characters of the kept pages. The OCR endpoint accepts eight images per request and has no per-user rate limit yet. No automatic guest cleanup runs.
 
 See [PLAN.md](PLAN.md) for product mechanics and [DESIGN.md](DESIGN.md) for the visual system.

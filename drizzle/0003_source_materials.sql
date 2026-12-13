@@ -1,0 +1,1 @@
+ALTER TABLE "rooms" ADD COLUMN "source_materials" jsonb DEFAULT '[]'::jsonb NOT NULL;

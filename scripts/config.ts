@@ -13,6 +13,9 @@ async function main() {
       : "Embedded PostgreSQL",
     "Study facilitator": config.ai ? "Nebius" : "Scripted practice",
     Voice: config.voice ? "LiveKit" : "Local WebRTC",
+    "Page reading (OCR)": config.ocr
+      ? process.env.OCR_MODEL + " via " + new URL(process.env.OCR_API_URL!).host
+      : "Off · text pages only",
     Transcription:
       config.speech.engine === "simulated"
         ? "Simulated (tests)"

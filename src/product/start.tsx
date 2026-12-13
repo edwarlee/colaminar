@@ -9,14 +9,27 @@ import { Button, Field, glass, Segmented } from "@/design/components";
 import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
-  MAX_PDF_BYTES,
-  MAX_PDF_MB,
   MAX_PARTICIPANTS,
+  materialLimits,
   textLimits,
 } from "@/lib/config/limits";
 import type { RecordView } from "@/lib/contracts";
 import { api, guest } from "./client";
 import { Page, useApp } from "./shell";
+import { acceptedMaterial, kindOf } from "./material/extract";
+import { prepareMaterial } from "./material/prepare";
+
+function checkUploads(files: File[]) {
+  if (files.length > materialLimits.files)
+    return `Choose up to ${materialLimits.files} files.`;
+  for (const file of files) {
+    if (!kindOf(file))
+      return `${file.name} isn't a PDF, Word (.docx) or image file.`;
+    if (file.size > materialLimits.fileMb * 1024 * 1024)
+      return `${file.name} is larger than ${materialLimits.fileMb} MB.`;
+  }
+  return "";
+}
 export function Home() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -82,7 +95,7 @@ export function Home() {
 }
 
 export function NewRoom() {
-  const { me, busy, run, fail } = useApp();
+  const { me, busy, run, fail, config } = useApp();
   const [mode, setMode] = useState<Mode>("Learn");
   const [format, setFormat] = useState<Format>("Auto");
   const [preparing, setPreparing] = useState("");
@@ -105,17 +118,27 @@ export function NewRoom() {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           data.set("language", navigator.language);
-          const file = data.get("pdf");
-          if (file instanceof File && file.size > MAX_PDF_BYTES)
-            return setError(`Choose a PDF up to ${MAX_PDF_MB} MB.`);
+          // Files stay in the browser. Only the text of matching pages is sent.
+          const uploads = data
+            .getAll("files")
+            .filter((f): f is File => f instanceof File && f.size > 0);
+          data.delete("files");
+          const problem = checkUploads(uploads);
+          if (problem) return setError(problem);
           void run(async () => {
-            setPreparing(
-              file instanceof File && file.size
-                ? "Reading material and building your agenda"
-                : "Building your agenda",
-            );
+            setPreparing("Building your agenda");
             try {
               if (!me) await guest(String(data.get("name")).trim());
+              if (uploads.length) {
+                const material = await prepareMaterial(
+                  uploads,
+                  String(data.get("topic")).trim(),
+                  config.ocr,
+                  setPreparing,
+                );
+                data.set("material", JSON.stringify(material));
+                setPreparing("Building your agenda");
+              }
               const { code } = await api<{ code: string }>("rooms", data);
               location.assign("/rooms/" + code);
             } catch (error) {
@@ -182,17 +205,21 @@ export function NewRoom() {
         <label className="cl-field">
           <span className="cl-row">
             <FileText size={18} />
-            Study PDF (optional)
+            Scripts and worksheets (optional)
           </span>
           <input
             type="file"
-            name="pdf"
+            name="files"
+            multiple
             className="cl-input"
-            accept=".pdf,application/pdf"
-            onChange={() => setError("")}
+            accept={acceptedMaterial}
+            onChange={(e) =>
+              setError(checkUploads(Array.from(e.currentTarget.files ?? [])))
+            }
           />
           <span role={error ? "alert" : undefined}>
-            {error || `One PDF with selectable text, up to ${MAX_PDF_MB} MB.`}
+            {error ||
+              `PDF, Word or photos, up to ${materialLimits.files} files. Only pages on your topic are used.`}
           </span>
         </label>
         {!!memories.length && (

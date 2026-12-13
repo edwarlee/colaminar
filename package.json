@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
     "db:migrate": "node scripts/migrate.mjs",
+    "predev:local": "node scripts/vendor.mjs",
     "dev:local": "COLAMINAR_MODE=local next dev",
     "ai:models": "node scripts/models.mjs",
     "export:training": "tsx scripts/export.ts",

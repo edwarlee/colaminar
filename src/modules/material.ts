@@ -23,9 +23,13 @@ const textless = (page: OutlinePage) =>
 
 // Without a model, keep pages that mention the topic. Word stems cover simple inflections.
 export function lexicalChoice(request: SelectionRequest): Choice {
-  const stems = [
+  const longStems = [
     ...new Set(request.topic.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)),
   ].map((word) => word.slice(0, 5));
+  const shortTerms = longStems.length
+    ? []
+    : [...new Set(request.topic.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu))];
+  const stems = longStems.length ? longStems : shortTerms;
   const pages = request.files.flatMap((file) => file.pages);
   const hits = pages.filter((page) =>
     stems.some((stem) => page.text.toLowerCase().includes(stem)),
@@ -78,8 +82,14 @@ export function decide(
 export async function selectMaterial(body: unknown): Promise<Selection> {
   const request = selectionRequest.parse(body);
   request.files.forEach((file, i) => {
-    if (file.pages.some((page) => !page.id.startsWith(i + 1 + ":")))
-      throw new Problem("Check your input. Page ids don't match their file.");
+    const seen = new Set<string>();
+    for (const page of file.pages) {
+      if (!page.id.startsWith(i + 1 + ":"))
+        throw new Problem("Check your input. Page ids don't match their file.");
+      if (seen.has(page.id))
+        throw new Problem("Check your input. Duplicate page ids in file.");
+      seen.add(page.id);
+    }
   });
   if (
     request.files.reduce((sum, file) => sum + file.pages.length, 0) >
@@ -109,13 +119,20 @@ export async function selectMaterial(body: unknown): Promise<Selection> {
   return decide(request, answer, config.ocr);
 }
 
+const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
 function imageType(bytes: Uint8Array) {
   const ascii = (from: number, to: number) =>
     String.fromCharCode(...bytes.subarray(from, to));
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
     return "image/jpeg";
-  if (ascii(1, 4) === "PNG") return "image/png";
-  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  if (
+    bytes.length >= pngSignature.length &&
+    pngSignature.every((b, i) => bytes[i] === b)
+  )
+    return "image/png";
+  if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP")
+    return "image/webp";
   return null;
 }
 

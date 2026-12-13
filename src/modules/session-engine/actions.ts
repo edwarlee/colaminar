@@ -27,10 +27,9 @@ async function applyStudyCommand(
 
   if (command.op === "followup" || command.op === "revise")
     return privateWork(db, room, userId, command);
+  if (command.op === "ready" && room.phase !== "PEER_EXPLAIN") staleRoom();
   const explainerReady =
-    command.op === "ready" &&
-    room.phase === "PEER_EXPLAIN" &&
-    room.spotlight?.explainer === userId;
+    command.op === "ready" && room.spotlight?.explainer === userId;
   if (room.host !== userId && !explainerReady)
     throw new Problem("Only the host can move the group on.", 403);
   if (
@@ -87,7 +86,10 @@ export async function runRoomCommand(
     case "check":
       await applyStudyCommand(db, room, me.id, command, body.version);
       // A new concept closes the previous discussion. Summarize it without delaying the room.
-      if (command.op === "advance" || command.op === "problem")
+      if (
+        (command.op === "advance" && room.phase === "COMPREHENSION_CHECK") ||
+        (command.op === "problem" && command.kind !== "Replace")
+      )
         later(() => summarizeDiscussion(db, room.id));
       break;
     case "chat":

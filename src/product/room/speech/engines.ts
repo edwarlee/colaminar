@@ -1,5 +1,6 @@
 import type * as Moonshine from "@moonshine-ai/moonshine-wasm";
 import type { Config } from "@/lib/contracts";
+import { speechTiming, textLimits } from "@/lib/config/limits";
 import { modelUrls, speechLanguages, type SpeechLanguage } from "@/lib/speech";
 import { SPEECH_RATE } from "./activity";
 
@@ -22,10 +23,15 @@ type Handlers = {
 // load from this origin. Bump both together when upgrading @moonshine-ai/moonshine-wasm.
 const runtime = "/vendor/moonshine-wasm/index.js";
 
+function clampDuration(durationMs: number) {
+  return Math.max(0, Math.min(speechTiming.maxUtteranceMs, Math.round(durationMs)));
+}
+
 async function moonshine(
   language: SpeechLanguage,
   models: string,
   on: Handlers,
+  signal?: AbortSignal,
 ): Promise<SpeechEngine> {
   const model = speechLanguages[language].model;
   if (!model.browser)
@@ -40,8 +46,11 @@ async function moonshine(
   const lib = (await import(
     /* webpackIgnore: true */ /* turbopackIgnore: true */ runtime
   )) as typeof Moonshine;
+  if (signal?.aborted) throw Error("Transcription cancelled.");
   const host = new lib.SttWorkerHost();
   const stream = "microphone";
+  const onAbort = () => host.close();
+  signal?.addEventListener("abort", onAbort, { once: true });
   // Files fetched by URL report bytes without a total, so use the registry's size.
   host.onProgress = (_, loaded) =>
     on.progress(Math.min(0.99, loaded / model.bytes));
@@ -51,19 +60,23 @@ async function moonshine(
       modelArch: lib.ModelArch[model.arch],
       source: { kind: "urls", files: modelUrls(model, models) },
     });
+    if (signal?.aborted) throw Error("Transcription cancelled.");
     await host.createStream(model.id, stream);
     host.setListener(stream, {
       onLineCompleted: ({ line }) => {
-        const text = line.text.trim();
-        if (text) on.line(text, Math.round(line.duration * 1000));
+        const text = line.text.trim().slice(0, textLimits.utterance);
+        if (text) on.line(text, clampDuration(line.duration * 1000));
       },
       onError: ({ error }) => on.error(error),
     });
     await host.start(stream);
+    if (signal?.aborted) throw Error("Transcription cancelled.");
   } catch (error) {
+    signal?.removeEventListener("abort", onAbort);
     host.close();
     throw error;
   }
+  signal?.removeEventListener("abort", onAbort);
   on.progress(1);
   // A second of silence lets the model's own detector close the line.
   const silence = new Float32Array(SPEECH_RATE);
@@ -98,7 +111,7 @@ function simulated(language: SpeechLanguage, on: Handlers): SpeechEngine {
       if (!closed && samples > SPEECH_RATE * 0.2)
         on.line(
           "Simulated speech about the current question",
-          Math.round((samples / SPEECH_RATE) * 1000),
+          clampDuration((samples / SPEECH_RATE) * 1000),
         );
       samples = 0;
     },
@@ -112,8 +125,9 @@ export function openEngine(
   speech: Config["speech"],
   language: SpeechLanguage,
   on: Handlers,
+  signal?: AbortSignal,
 ) {
   return speech.engine === "simulated"
     ? Promise.resolve(simulated(language, on))
-    : moonshine(language, speech.models, on);
+    : moonshine(language, speech.models, on, signal);
 }

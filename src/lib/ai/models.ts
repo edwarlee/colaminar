@@ -58,6 +58,7 @@ export async function structured<T>(
       return schema.parse(
         JSON.parse(
           text
+            .replace(/<think>[\s\S]*?<\/think>/gi, "")
             .trim()
             .replace(/^\x60{3}(json)?\s*/i, "")
             .replace(/\x60{3}$/, ""),
@@ -143,12 +144,20 @@ export async function* reply(context: unknown, topic: string) {
     }
     return;
   }
+  const signal = AbortSignal.timeout(45000);
   const result = streamText({
     model: model("fast"),
     system: prompts.system,
     prompt: prompts.reply + JSON.stringify(context),
     maxRetries: 1,
-    abortSignal: AbortSignal.timeout(45000),
+    abortSignal: signal,
+    // Never log raw SDK errors — they embed study material and chat context.
+    onError({ error }) {
+      console.warn("Nebius stream failed", {
+        status: APICallError.isInstance(error) ? error.statusCode : undefined,
+        timeout: signal.aborted,
+      });
+    },
   });
   yield* result.textStream;
 }

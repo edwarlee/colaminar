@@ -1,12 +1,18 @@
 import { eq } from "drizzle-orm";
 import type { DB } from "@/db";
-import { answers, participants, type StudyRoom } from "@/db/schema";
+import { answers, participants, rooms, type StudyRoom } from "@/db/schema";
 import { Problem } from "@/lib/contracts";
 import type { StudyCommand } from "@/lib/room-commands";
-import { currentConcept, recordEvent, lockRoom, staleRoom } from "./store";
+import {
+  currentConcept,
+  recordEvent,
+  lockRoom,
+  sameVersion,
+  staleRoom,
+} from "./store";
 import { gradeChoice } from "./grading";
 import { answerKey } from "./answer-keys";
-import { startReview, finishChoiceReview } from "./review";
+import { runClaimedReview, finishChoiceReview } from "./review";
 
 type Submission = Extract<StudyCommand, { op: "answer" | "check" }>;
 
@@ -30,7 +36,7 @@ export async function saveSubmission(
     throw new Problem("Choose one of the listed answers.");
 
   // Serialize with joins and phase changes so only the last answer triggers discussion.
-  const needsReview = await db.transaction(async (tx) => {
+  const claimedReview = await db.transaction(async (tx) => {
     const current = await lockRoom(tx, room);
     const key = answerKey(current);
     const evaluation =
@@ -57,17 +63,39 @@ export async function saveSubmission(
         set: value,
       });
     }
-    await recordEvent(tx, room, op, userId, value);
-    if (op === "check") return false;
-    const submitted = await tx.$count(answers, currentConcept(room));
+    // Minimize private data in session_events; raw answer/takeaway stay only in answers.
+    const eventPayload =
+      command.op === "answer"
+        ? { level: command.level }
+        : { check: command.check };
+    await recordEvent(tx, current, op, userId, eventPayload);
+    if (op === "check") return null;
+    const submitted = await tx.$count(answers, currentConcept(current));
     const rosterSize = await tx.$count(
       participants,
       eq(participants.room, room.id),
     );
-    if (submitted !== rosterSize) return false;
-    if (!key) return true;
+    if (submitted !== rosterSize) return null;
+    if (!key) {
+      // Claim the review lock atomically so concurrent joins cannot race with startReview.
+      const [claimed] = await tx
+        .update(rooms)
+        .set({
+          version: current.version + 1,
+          plan: {
+            ...current.plan,
+            pending: { label: "Reviewing answers", started: Date.now() },
+          },
+        })
+        .where(sameVersion(current))
+        .returning();
+      if (!claimed) staleRoom();
+      await recordEvent(tx, claimed, "generating", null);
+      return { active: claimed, previousPlan: current.plan };
+    }
     await finishChoiceReview(tx, current, key);
-    return false;
+    return null;
   });
-  if (needsReview) await startReview(db, room);
+  if (claimedReview)
+    await runClaimedReview(db, claimedReview.active, claimedReview.previousPlan);
 }

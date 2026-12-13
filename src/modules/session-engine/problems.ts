@@ -33,17 +33,23 @@ export function editAgenda(
   items: Pick<Concept, "name" | "difficulty" | "format">[],
   minutes: number,
 ): Plan {
+  const used = new Set<number>();
   return {
     ...plan,
     minutes,
     concepts: items.map((item) => {
-      const same = plan.concepts.find(
-        (c) =>
+      const matchIndex = plan.concepts.findIndex(
+        (c, i) =>
+          !used.has(i) &&
           c.name === item.name &&
           c.difficulty === item.difficulty &&
-          c.format === item.format,
+          (c.format ?? "Auto") === (item.format ?? "Auto"),
       );
-      return same ?? { ...item, question: "", intro: "" };
+      if (matchIndex >= 0) {
+        used.add(matchIndex);
+        return plan.concepts[matchIndex];
+      }
+      return { ...item, question: "", intro: "" };
     }),
   };
 }

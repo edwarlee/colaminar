@@ -1,5 +1,6 @@
 "use client";
 import {
+  useCallback,
   useEffect,
   useState,
   createContext,
@@ -7,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Settings, LibraryBig, LogIn, TrendingUp, X } from "lucide-react";
 import { Wallpaper } from "@/design/appearance";
 import { AppearanceControls } from "@/design/AppearanceControls";
@@ -23,11 +25,12 @@ import "./product.css";
 
 type Session = { me: Profile | null; config: Config };
 type App = Session & {
-  run: (fn: () => Promise<unknown>) => Promise<void>;
+  run: (fn: () => Promise<unknown>) => Promise<boolean>;
   busy: boolean;
   notify: (s: string) => void;
   fail: (e: unknown) => void;
   pause: (v: boolean) => void;
+  setMe: (me: Profile | null) => void;
 };
 const Context = createContext<App | null>(null);
 export function useApp() {
@@ -36,26 +39,41 @@ export function useApp() {
   return app;
 }
 export function Shell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [session, setSession] = useState<Session>();
-  const [busy, setBusy] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState("");
   const [notice, notify] = useState("");
   const [paused, pause] = useState(false);
-  const fail = (e: unknown) =>
-    setError(
-      e instanceof Error ? e.message : "Something went wrong. Try again.",
-    );
-  async function run(fn: () => Promise<unknown>) {
-    setError("");
-    setBusy(true);
-    try {
-      await fn();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const busy = pendingCount > 0;
+  const fail = useCallback(
+    (e: unknown) =>
+      setError(
+        e instanceof Error ? e.message : "Something went wrong. Try again.",
+      ),
+    [],
+  );
+  const setMe = useCallback(
+    (me: Profile | null) =>
+      setSession((current) => (current ? { ...current, me } : current)),
+    [],
+  );
+  const run = useCallback(
+    async (fn: () => Promise<unknown>) => {
+      setError("");
+      setPendingCount((n) => n + 1);
+      try {
+        await fn();
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      } finally {
+        setPendingCount((n) => Math.max(0, n - 1));
+      }
+    },
+    [fail],
+  );
   useEffect(() => {
     let active = true;
     configure()
@@ -67,7 +85,7 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [fail]);
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => notify(""), 3200);
@@ -75,6 +93,8 @@ export function Shell({ children }: { children: ReactNode }) {
     }
   }, [notice]);
   const signedIn = session?.me && !session.me.guest;
+  const current = (href: string) =>
+    pathname === href || pathname?.startsWith(href + "/") ? "page" : undefined;
   return (
     <div className="study">
       <Wallpaper paused={paused} />
@@ -85,20 +105,37 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav className="cl-row">
           {signedIn ? (
             <>
-              <Link href="/memory" className="navlink">
+              <Link
+                href="/memory"
+                className="navlink"
+                aria-current={current("/memory")}
+              >
                 <LibraryBig size={19} />
                 Memory
               </Link>
-              <Link href="/progress" className="navlink">
+              <Link
+                href="/progress"
+                className="navlink"
+                aria-current={current("/progress")}
+              >
                 <TrendingUp size={19} />
                 Progress
               </Link>
-              <Link href="/settings" aria-label="Settings" className="navlink">
+              <Link
+                href="/settings"
+                aria-label="Settings"
+                className="navlink"
+                aria-current={current("/settings")}
+              >
                 <Settings size={19} />
               </Link>
             </>
           ) : (
-            <Link href="/auth" className="navlink">
+            <Link
+              href="/auth"
+              className="navlink"
+              aria-current={current("/auth")}
+            >
               <LogIn size={18} />
               {session?.me ? "Claim account" : "Sign in"}
             </Link>
@@ -109,15 +146,18 @@ export function Shell({ children }: { children: ReactNode }) {
       {error && (
         <div role="alert" className={glass("reading") + " issue between"}>
           {error}
-          <IconButton label="Dismiss error" onClick={() => setError("")}>
-            <X size={18} />
-          </IconButton>
-          {!session && <Button onClick={() => location.reload()}>Retry</Button>}
+          {session ? (
+            <IconButton label="Dismiss error" onClick={() => setError("")}>
+              <X size={18} />
+            </IconButton>
+          ) : (
+            <Button onClick={() => location.reload()}>Retry</Button>
+          )}
         </div>
       )}
       {session ? (
         <Context.Provider
-          value={{ ...session, run, busy, notify, fail, pause }}
+          value={{ ...session, run, busy, notify, fail, pause, setMe }}
         >
           {children}
           {(!session.config.ai || !session.config.cloud) && (
@@ -163,7 +203,7 @@ export function Claim({ id }: { id?: string }) {
   return (
     <Link
       className="cl-button cl-primary"
-      href={"/auth?claim=1" + (id ? "&memory=" + id : "")}
+      href={"/auth?claim=1" + (id ? "&memory=" + encodeURIComponent(id) : "")}
     >
       Claim account to save
     </Link>

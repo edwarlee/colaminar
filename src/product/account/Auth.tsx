@@ -21,9 +21,13 @@ export function Auth() {
       setMessage("Sign-in was interrupted. Try again.");
     if (me && !me.guest && params.has("finish")) setNeedsPassword(true);
   }, [me]);
-  function destination() {
+  function memoryParam() {
     const id = new URLSearchParams(location.search).get("memory");
-    return id && /^[a-f0-9-]{36}$/.test(id) ? "/memory/" + id : "/memory";
+    return id && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
+  }
+  function destination() {
+    const id = memoryParam();
+    return id ? "/memory/" + id : "/memory";
   }
   const origin = () => process.env.NEXT_PUBLIC_APP_URL || location.origin;
   async function signInWithGoogle() {
@@ -55,9 +59,15 @@ export function Auth() {
         if (error) throw error;
       } else if (claim) {
         // A guest must verify the address before setting a password on the same identity.
+        const id = memoryParam();
         const { error } = await auth.updateUser(
           { email },
-          { emailRedirectTo: origin() + "/auth?finish=1" },
+          {
+            emailRedirectTo:
+              origin() +
+              "/auth?finish=1" +
+              (id ? "&memory=" + encodeURIComponent(id) : ""),
+          },
         );
         if (error) throw error;
         setMessage(
@@ -71,7 +81,7 @@ export function Auth() {
               password,
               options: {
                 data: { display_name: name },
-                emailRedirectTo: origin() + "/memory",
+                emailRedirectTo: origin() + destination(),
               },
             })
           : await auth.signInWithPassword({ email, password });

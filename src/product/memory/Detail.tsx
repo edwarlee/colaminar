@@ -12,20 +12,65 @@ import { MathText } from "../math";
 import { downloadMemory } from "./download";
 import { DiscussionInsightView } from "./Discussion";
 
+const uuid =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function Detail() {
   const { me, fail, config } = useApp(),
     { id } = useParams<{ id: string }>();
+  const valid = !!id && uuid.test(id);
   const [record, setRecord] = useState<RecordView>();
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (me)
-      api<RecordView[]>("memory/" + id)
-        .then((rows) => setRecord(rows[0]))
-        .catch(fail);
-  }, [id, me]);
+    if (!me || !valid) return;
+    let active = true;
+    setRecord(undefined);
+    setFailed(false);
+    api<RecordView[]>("memory/" + encodeURIComponent(id))
+      .then((rows) => {
+        if (!active) return;
+        if (rows[0]) setRecord(rows[0]);
+        else setFailed(true);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setFailed(true);
+        fail(error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, me, valid]);
+  if (!valid)
+    return (
+      <Page title="Session Memory">
+        <p>This Memory link isn’t valid.</p>
+        <Link className="cl-button cl-secondary" href="/">
+          Back to home
+        </Link>
+      </Page>
+    );
   if (!me)
     return (
       <Page title="Session Memory">
-        <Link href="/auth">Sign in to view this session</Link>
+        <Link
+          className="cl-button cl-primary"
+          href={"/auth?memory=" + encodeURIComponent(id)}
+        >
+          Sign in to view this session
+        </Link>
+      </Page>
+    );
+  if (failed)
+    return (
+      <Page title="Session Memory">
+        <p>This Memory couldn’t be loaded.</p>
+        <div className="cl-row">
+          <Button onClick={() => location.reload()}>Retry</Button>
+          <Link className="cl-button cl-secondary" href="/memory">
+            Back to Memory
+          </Link>
+        </div>
       </Page>
     );
   if (!record)
@@ -46,7 +91,10 @@ export function Detail() {
         <Claim id={id} />
       ) : (
         <div className="cl-row">
-          <Link className="cl-button cl-primary" href={"/rooms/new?from=" + id}>
+          <Link
+            className="cl-button cl-primary"
+            href={"/rooms/new?from=" + encodeURIComponent(id)}
+          >
             Continue from this Memory
           </Link>
           {(["json", "markdown"] as const).map((format) => (

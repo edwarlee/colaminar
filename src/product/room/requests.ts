@@ -3,7 +3,7 @@ import type { RoomCommand } from "@/lib/room-commands";
 import { api } from "../client";
 
 export function joinRoom(code: string) {
-  return api(`rooms/${code}/join`);
+  return api(`rooms/${encodeURIComponent(code)}/join`);
 }
 
 // Only these operations return data. All other commands acknowledge the write.
@@ -21,8 +21,11 @@ export function roomRequest<Command extends RoomCommand>(
   version?: number,
 ) {
   const { op, ...fields } = command;
-  return api<ResponseFor<Command["op"]>>(`rooms/${code}/${op}`, {
-    ...fields,
-    version,
-  });
+  return api<ResponseFor<Command["op"]>>(
+    `rooms/${encodeURIComponent(code)}/${encodeURIComponent(op)}`,
+    {
+      ...fields,
+      version,
+    },
+  );
 }

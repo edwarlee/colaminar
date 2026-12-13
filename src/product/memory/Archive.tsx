@@ -6,17 +6,29 @@ import { api } from "../client";
 import { Claim, Page, useApp } from "../shell";
 import { ObservationList } from "./ObservationList";
 import { ArrowUpRight, Plus } from "lucide-react";
-import { Field } from "@/design/components";
+import { Button, Field } from "@/design/components";
 
 export function Archive() {
   const { me, fail } = useApp();
   const [memories, setMemories] = useState<RecordView[]>();
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
   useEffect(() => {
-    if (me && !me.guest)
-      api<RecordView[]>("memory").then(setMemories).catch(fail);
-  }, [me]);
+    if (!me || me.guest) return;
+    let active = true;
+    setFailed(false);
+    api<RecordView[]>("memory")
+      .then((rows) => active && setMemories(rows))
+      .catch((error) => {
+        if (!active) return;
+        setFailed(true);
+        fail(error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [me, fail]);
   if (!me || me.guest)
     return (
       <Page title="Memory">
@@ -62,7 +74,14 @@ export function Archive() {
           Create a room
         </Link>
       </div>
-      {!memories ? (
+      {failed ? (
+        <div className="group">
+          <p>Could not load your Memories.</p>
+          <div>
+            <Button onClick={() => location.reload()}>Retry</Button>
+          </div>
+        </div>
+      ) : !memories ? (
         <p>Loading Memories…</p>
       ) : !memories.length ? (
         <p>Finish your first session to see your notes here.</p>

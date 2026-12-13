@@ -10,6 +10,20 @@ import { reply, structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 import { sameVersion, postMessage, recordEvent } from "./store";
 
+const activeStreams = new Set<string>();
+
+async function isRoomActive(db: DB, roomId: string) {
+  const [current] = await db
+    .select({ phase: rooms.phase })
+    .from(rooms)
+    .where(eq(rooms.id, roomId));
+  return (
+    !!current &&
+    current.phase !== "COMPLETED" &&
+    current.phase !== "SYNTHESIZING_MEMORY"
+  );
+}
+
 async function discussionContext(db: DB, room: StudyRoom) {
   const recent = await db
     .select()
@@ -35,30 +49,51 @@ async function discussionContext(db: DB, room: StudyRoom) {
   };
 }
 async function streamReply(db: DB, room: StudyRoom) {
+  if (activeStreams.has(room.id))
+    throw new Problem(
+      "Wait for the current AI response to finish before asking again.",
+      429,
+    );
+  activeStreams.add(room.id);
   let text = "",
     lastFlush = 0;
-  const history = await discussionContext(db, room);
-  const [row] = await db
-    .insert(messages)
-    .values({ room: room.id, kind: "ai", text: "…" })
-    .returning();
+  let rowId: string | null = null;
   try {
+    const history = await discussionContext(db, room);
+    const [row] = await db
+      .insert(messages)
+      .values({ room: room.id, kind: "ai", text: "…" })
+      .returning();
+    rowId = row.id;
     for await (const part of reply(
       history,
-      room.plan.concepts[room.idx].name,
+      room.plan.concepts[room.idx]?.name ?? room.title,
     )) {
       text += part;
       if (Date.now() - lastFlush > 450) {
+        if (!(await isRoomActive(db, room.id))) {
+          await db.delete(messages).where(eq(messages.id, row.id));
+          return;
+        }
         await db.update(messages).set({ text }).where(eq(messages.id, row.id));
         lastFlush = Date.now();
       }
     }
     if (!text.trim()) throw Error();
+    if (!(await isRoomActive(db, room.id))) {
+      await db.delete(messages).where(eq(messages.id, row.id));
+      return;
+    }
     await db.update(messages).set({ text }).where(eq(messages.id, row.id));
     await recordEvent(db, room, "ai", null, { text });
   } catch {
-    await db.delete(messages).where(eq(messages.id, row.id));
+    if (rowId) {
+      await db.delete(messages).where(eq(messages.id, rowId));
+      await recordEvent(db, room, "refresh", null);
+    }
     throw new Problem("AI response interrupted. Try asking again.", 502);
+  } finally {
+    activeStreams.delete(room.id);
   }
 }
 
@@ -108,21 +143,26 @@ export async function maybeNudge(db: DB, room: StudyRoom) {
   const nudge = await structured(
     z.object({
       shouldIntervene: z.boolean(),
-      message: z.string().optional(),
+      message: z.string().trim().min(1).max(1200).nullish(),
     }),
     prompts.nudge,
     { ...(await discussionContext(db, room)), silent },
     () => ({
       shouldIntervene: silent,
-      message:
-        "Try explaining just the first step. What would change if you reversed it?",
+      message: silent
+        ? "Try explaining just the first step. What would change if you reversed it?"
+        : null,
     }),
     "fast",
   );
-  if (
-    nudge.shouldIntervene &&
-    nudge.message &&
-    (await db.$count(rooms, sameVersion(room)))
-  )
-    await postMessage(db, room, "ai", nudge.message);
+  if (!nudge.shouldIntervene || !nudge.message) return;
+  await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(rooms)
+      .where(sameVersion(room))
+      .for("update");
+    if (!current || current.phase !== "PEER_EXPLAIN") return;
+    await postMessage(tx, current, "ai", nudge.message!);
+  });
 }

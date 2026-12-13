@@ -39,6 +39,8 @@ export type SelectionRequest = z.infer<typeof selectionRequest>;
 // Pages in document order. ocr lists pages to read visually, most important first.
 export type Selection = { relevant: string[]; ocr: string[] };
 
+const maxMaterialChars = 2_000_000;
+
 export const materialInput = z
   .array(
     z.object({
@@ -59,7 +61,25 @@ export const materialInput = z
         .max(materialLimits.pages),
     }),
   )
-  .max(materialLimits.files);
+  .max(materialLimits.files)
+  .superRefine((files, ctx) => {
+    let totalPages = 0,
+      totalChars = 0;
+    for (const file of files) {
+      totalPages += file.pages.length;
+      for (const page of file.pages) totalChars += page.text.length;
+    }
+    if (totalPages > materialLimits.pages)
+      ctx.addIssue({
+        code: "custom",
+        message: `Choose material with up to ${materialLimits.pages} pages in total.`,
+      });
+    if (totalChars > maxMaterialChars)
+      ctx.addIssue({
+        code: "custom",
+        message: "Study material text is too large.",
+      });
+  });
 export type MaterialInput = z.input<typeof materialInput>;
 
 // Stored with the room and shown in the lobby. Never includes the text itself.
@@ -97,7 +117,9 @@ export function assembleMaterial(
       const label = [file.name, pageLabel(file.kind, page.page)]
         .filter(Boolean)
         .join(" · ");
-      text += ("\n\n[" + label + "]\n" + body).slice(0, budget - text.length);
+      const header = "\n\n[" + label + "]\n";
+      if (text.length + header.length >= budget) continue;
+      text += (header + body).slice(0, budget - text.length);
       used++;
       if (page.ocr) ocr++;
     }

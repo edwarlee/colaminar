@@ -19,6 +19,26 @@ export function responseFormat(schema: z.ZodType) {
         node.additionalProperties = false;
         delete node.propertyNames;
       }
+      // OpenAI strict json_schema requires every key in properties to appear in required.
+      if (node.type === "object" && node.properties) {
+        const req = new Set(node.required ?? []);
+        for (const [key, prop] of Object.entries(node.properties)) {
+          if (req.has(key)) continue;
+          req.add(key);
+          if (typeof prop === "object" && prop !== null) {
+            const allowsNull =
+              prop.type === "null" ||
+              (Array.isArray(prop.type) && prop.type.includes("null")) ||
+              prop.anyOf?.some((item) => item.type === "null");
+            if (!allowsNull) {
+              node.properties[key] = {
+                anyOf: [prop, { type: "null" }],
+              };
+            }
+          }
+        }
+        node.required = [...req];
+      }
     },
   });
   delete shape.$schema;
@@ -39,9 +59,12 @@ export function responseFormat(schema: z.ZodType) {
 
 function describe(node: z.core.JSONSchema.JSONSchema | boolean): string {
   if (typeof node === "boolean") return "value";
+  if ("const" in node && node.const !== undefined)
+    return JSON.stringify(node.const);
   if (node.enum)
     return node.enum.map((value) => JSON.stringify(value)).join(" or ");
   if (node.anyOf) return node.anyOf.map(describe).join(" or ");
+  if (node.oneOf) return node.oneOf.map(describe).join(" or ");
   if (node.properties) {
     return (
       "{ " +

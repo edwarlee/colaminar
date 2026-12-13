@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Copy, Link2, MessagesSquare } from "lucide-react";
 import { Button, Dialog, Field, IconButton, glass } from "@/design/components";
 import { phaseLabels, type Profile } from "@/lib/contracts";
-import { textLimits } from "@/lib/config/limits";
+import { ROOM_CODE, textLimits } from "@/lib/config/limits";
 import { api, guest } from "../client";
 import { Page, useApp } from "../shell";
 import { Participants } from "./Participants";
@@ -18,17 +18,35 @@ import { useRoom } from "./use-room";
 
 export function StudyRoom() {
   const { code: raw } = useParams<{ code: string }>();
-  const code = raw.toUpperCase();
-  const { me, busy, run } = useApp();
+  const code = (raw ?? "").toUpperCase();
+  const validCode = ROOM_CODE.test(code);
+  const { me, busy, run, setMe } = useApp();
   const [user, setJoinedUser] = useState<Profile | null>(null);
   async function join(name?: string) {
-    if (!me && name) await guest(name);
+    if (!validCode) throw Error("Enter a six-character room code.");
+    const trimmed = name?.trim();
+    if (!me) {
+      if (!trimmed) throw Error("Enter your display name.");
+      await guest(trimmed);
+    }
     await joinRoom(code);
-    setJoinedUser(me ?? (await api<{ me: Profile }>("me")).me);
+    const current = me ?? (await api<{ me: Profile }>("me")).me;
+    if (!me && current) setMe(current);
+    setJoinedUser(current);
   }
   useEffect(() => {
-    if (me) void run(() => join());
-  }, [me, code]);
+    setJoinedUser(null);
+    if (me && validCode) void run(() => join());
+  }, [me, code, validCode]);
+  if (!validCode)
+    return (
+      <Page title="Room not found">
+        <p>Room codes are six letters or numbers.</p>
+        <Link className="cl-button cl-secondary" href="/">
+          Back to home
+        </Link>
+      </Page>
+    );
   if (user) return <Workspace code={code} me={user} />;
   return (
     <Page title={"Join " + code}>
@@ -37,7 +55,7 @@ export function StudyRoom() {
         onSubmit={(e) => {
           e.preventDefault();
           const name = new FormData(e.currentTarget).get("name");
-          void run(() => join(String(name).trim()));
+          void run(() => join(String(name ?? "").trim()));
         }}
       >
         {!me && (
@@ -45,6 +63,7 @@ export function StudyRoom() {
             name="name"
             label="Display name"
             required
+            pattern=".*\S.*"
             maxLength={textLimits.displayName}
           />
         )}
@@ -104,14 +123,14 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
           <Button
             variant="secondary"
             aria-label={"Copy room code " + room.code}
-            onClick={() => copy(code)}
+            onClick={() => copy(room.code)}
           >
             <Copy size={18} />
-            {code}
+            {room.code}
           </Button>
           <Button
             variant="secondary"
-            onClick={() => copy(location.origin + "/rooms/" + code)}
+            onClick={() => copy(location.origin + "/rooms/" + room.code)}
           >
             <Link2 size={18} />
             Invite

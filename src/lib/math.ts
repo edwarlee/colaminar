@@ -5,7 +5,7 @@ import type { Concept } from "./contracts";
 export function splitMath(text: string) {
   const parts: (string | { tex: string; display: boolean })[] = [];
   const formula =
-    /\$\$([\s\S]*?)\$\$|\$([^$\n]*)\$|\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)/g;
+    /(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$([^$\n]*?)(?<!\\)\$(?![0-9])|(?<!\\)\\\[([\s\S]*?)(?<!\\)\\\]|(?<!\\)\\\(([\s\S]*?)(?<!\\)\\\)/g;
   let start = 0;
   for (const match of text.matchAll(formula)) {
     if (match.index > start) parts.push(text.slice(start, match.index));

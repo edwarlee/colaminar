@@ -3,7 +3,7 @@ import { languageFor } from "@/lib/speech";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "@/db";
-import { rooms, participants } from "@/db/schema";
+import { rooms, participants, profiles } from "@/db/schema";
 import { modes, formats, Problem, type Profile } from "@/lib/contracts";
 import {
   ROOM_CODE,
@@ -70,30 +70,55 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   };
   // Avoid ambiguous characters in invite codes.
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const code = Array.from(
-    { length: ROOM_CODE_LENGTH },
-    () => alphabet[randomInt(alphabet.length)],
-  ).join("");
-  await db.transaction(async (tx) => {
-    const [room] = await tx
-      .insert(rooms)
-      .values({
-        title,
-        source,
-        parents,
-        materials: material.summary,
-        plan,
-        host: me.id,
-        code,
-        language,
-        excluded: !me.consent,
-      })
-      .returning();
-    await tx
-      .insert(participants)
-      .values({ room: room.id, user: me.id, name: me.name, tone: 0 });
-    await recordEvent(tx, room, "create", me.id);
-  });
+  const nextCode = () =>
+    Array.from(
+      { length: ROOM_CODE_LENGTH },
+      () => alphabet[randomInt(alphabet.length)],
+    ).join("");
+  let code = nextCode();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      await db.transaction(async (tx) => {
+        // Re-read consent inside the transaction so a concurrent opt-out is never missed.
+        const [fresh] = await tx
+          .select({ consent: profiles.consent, name: profiles.name })
+          .from(profiles)
+          .where(eq(profiles.id, me.id));
+        const consent = fresh ? fresh.consent : me.consent;
+        const [room] = await tx
+          .insert(rooms)
+          .values({
+            title,
+            source,
+            parents,
+            materials: material.summary,
+            plan,
+            host: me.id,
+            code,
+            language,
+            excluded: !consent,
+          })
+          .returning();
+        await tx.insert(participants).values({
+          room: room.id,
+          user: me.id,
+          name: fresh?.name ?? me.name,
+          tone: 0,
+        });
+        await recordEvent(tx, room, "create", me.id);
+      });
+      return { code };
+    } catch (error) {
+      const pgCode =
+        (error as { code?: string; cause?: { code?: string } })?.code ??
+        (error as { cause?: { code?: string } })?.cause?.code;
+      if (pgCode === "23505" && attempt < 4) {
+        code = nextCode();
+        continue;
+      }
+      throw error;
+    }
+  }
   return { code };
 }
 
@@ -124,10 +149,17 @@ export async function joinRoom(db: DB, code: string, me: Profile) {
     const tone = Array.from({ length: MAX_PARTICIPANTS }, (_, i) => i).find(
       (i) => !roster.some((m) => m.tone === i),
     )!;
-    await tx
-      .insert(participants)
-      .values({ room: room.id, user: me.id, name: me.name, tone });
-    if (!me.consent)
+    const [fresh] = await tx
+      .select({ consent: profiles.consent, name: profiles.name })
+      .from(profiles)
+      .where(eq(profiles.id, me.id));
+    await tx.insert(participants).values({
+      room: room.id,
+      user: me.id,
+      name: fresh?.name ?? me.name,
+      tone,
+    });
+    if (!(fresh ? fresh.consent : me.consent))
       await tx
         .update(rooms)
         .set({ excluded: true })

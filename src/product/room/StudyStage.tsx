@@ -24,14 +24,14 @@ import { ParticipantAvatar } from "./Participants";
 export type StageProps = {
   room: RoomView;
   userId: string;
-  act: (command: StudyCommand) => Promise<void>;
+  act: (command: StudyCommand) => Promise<boolean>;
 };
 
 export function StudyStage(props: StageProps) {
   const { room, userId } = props;
   const isHost = room.host === userId;
   const concept = room.plan.concepts[room.index];
-  const [format, setFormat] = useState<Format>(concept.format ?? "Auto");
+  const [format, setFormat] = useState<Format>(concept?.format ?? "Auto");
   const { busy } = useApp();
   const job = room.plan.pending;
   if (job && Date.now() - job.started < roomTiming.memoryRetryMs)
@@ -46,6 +46,7 @@ export function StudyStage(props: StageProps) {
       </>
     );
   if (room.phase === "LOBBY") return <Agenda {...props} />;
+  if (!concept) return null;
   function regenerate() {
     return props.act({
       op: "problem",
@@ -224,7 +225,14 @@ function PeerExplanation({ room, userId, act }: StageProps) {
   const speaker = room.members.find(
     (member) => member.id === room.spotlight?.explainer,
   );
-  if (!room.spotlight) return null;
+  if (!room.spotlight)
+    return isHost ? (
+      <div>
+        <Button disabled={busy} onClick={() => act({ op: "ready" })}>
+          Ready for check
+        </Button>
+      </div>
+    ) : null;
   return (
     <>
       <div className="cl-row ruled">
@@ -273,6 +281,7 @@ function PeerExplanation({ room, userId, act }: StageProps) {
 }
 
 function UnderstandingCheck({ room, userId, act }: StageProps) {
+  const { busy } = useApp();
   const [takeaway, setTakeaway] = useState("");
 
   return (
@@ -289,6 +298,7 @@ function UnderstandingCheck({ room, userId, act }: StageProps) {
       </label>
       <Comprehension
         value={room.check}
+        disabled={busy}
         onChange={(check) => act({ op: "check", check, takeaway })}
       />
       <p className="small" role="status">

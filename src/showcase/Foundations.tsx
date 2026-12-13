@@ -187,9 +187,10 @@ export function Colors({
       <div className="ds-palette">
         {palette.map((name, i) => (
           <button
+            type="button"
             key={name}
-            title={"Copy " + values[i]}
-            onClick={() => copy(values[i])}
+            title={values[i] ? "Copy " + values[i] : name}
+            onClick={() => values[i] && copy(values[i])}
           >
             <span
               style={{ backgroundColor: "var(--" + name.toLowerCase() + ")" }}

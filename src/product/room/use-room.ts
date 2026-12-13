@@ -1,3 +1,4 @@
+"use client";
 import { useEffect, useRef, useState } from "react";
 import type { RoomView } from "@/lib/contracts";
 import type { StudyCommand, RoomCommand } from "@/lib/room-commands";
@@ -11,29 +12,62 @@ export function useRoom(code: string, userId: string) {
   const [room, setRoom] = useState<RoomView>();
   const [progress, setProgress] = useState("");
   const [disconnected, setDisconnected] = useState(false);
+  const mounted = useRef(true);
   const requestNumber = useRef(0),
     lastApplied = useRef(0),
     signalCursor = useRef(0);
+  const recentSignals = useRef<RoomView["signals"]>([]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      pause(false);
+    };
+  }, [pause]);
+
+  useEffect(() => {
+    requestNumber.current = 0;
+    lastApplied.current = 0;
+    signalCursor.current = 0;
+    recentSignals.current = [];
+    setRoom(undefined);
+  }, [code]);
+
   async function refresh() {
     const ticket = ++requestNumber.current;
     const view = await roomRequest(code, {
       op: "view",
       after: signalCursor.current,
     });
+    if (!mounted.current) return;
+    // Retain incoming WebRTC signals across overlapping refreshes so AudioSession never drops them.
+    if (view.signals.length) {
+      const merged = new Map<number, RoomView["signals"][number]>();
+      for (const s of recentSignals.current) merged.set(s.id, s);
+      for (const s of view.signals) merged.set(s.id, s);
+      recentSignals.current = [...merged.values()]
+        .sort((a, b) => a.id - b.id)
+        .slice(-100);
+      signalCursor.current = Math.max(
+        signalCursor.current,
+        recentSignals.current.at(-1)?.id ?? 0,
+      );
+    }
     // Realtime and polling may overlap. Never replace a newer snapshot with an older response.
     if (ticket < lastApplied.current) return;
     lastApplied.current = ticket;
-    signalCursor.current = view.signals.at(-1)?.id ?? signalCursor.current;
     setDisconnected(false);
-    setRoom(view);
-    if (view.memoryId) location.replace("/memory/" + view.memoryId);
+    setRoom({ ...view, signals: recentSignals.current });
+    if (view.memoryId)
+      location.replace("/memory/" + encodeURIComponent(view.memoryId));
   }
   useEffect(() => {
     let active = true;
     const update = () => {
-      if (active) void refresh().catch(() => setDisconnected(true));
+      if (active) void refresh().catch(() => active && setDisconnected(true));
     };
-    void refresh().catch(fail);
+    void refresh().catch((err) => active && fail(err));
     const timer = setInterval(
       update,
       config.cloud ? roomTiming.cloudPollMs : roomTiming.localPollMs,
@@ -72,12 +106,20 @@ export function useRoom(code: string, userId: string) {
     command: StudyCommand | Extract<RoomCommand, { op: "chat" }>,
   ) {
     if (!room) return;
+    let actionError: unknown;
     try {
       await roomRequest(code, command, room.version);
-    } finally {
-      // A rejected version means another student has already advanced the room.
-      await refresh();
+    } catch (error) {
+      actionError = error;
     }
+    // A rejected version means another student has already advanced the room.
+    // Never mask a command error or fail a succeeded mutation because of a transient refresh hiccup.
+    try {
+      await refresh();
+    } catch {
+      if (mounted.current) setDisconnected(true);
+    }
+    if (actionError) throw actionError;
   }
 
   return {

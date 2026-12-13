@@ -44,10 +44,18 @@ export async function recognize(
     return text.trim().slice(0, materialLimits.pageChars);
   } catch (error) {
     // Never log the request. It contains the page image.
+    const status = APICallError.isInstance(error)
+      ? error.statusCode
+      : undefined;
     console.warn("OCR failed", {
-      status: APICallError.isInstance(error) ? error.statusCode : undefined,
+      status,
       timeout: signal.aborted,
     });
+    if (status === 401 || status === 403 || status === 404)
+      throw new Problem(
+        "Page reading could not connect to the configured OCR model.",
+        502,
+      );
     return "";
   }
 }

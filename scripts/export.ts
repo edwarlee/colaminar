@@ -1,6 +1,6 @@
 import { loadEnvConfig } from "@next/env";
 async function main() {
-  loadEnvConfig(process.cwd(), true);
+  loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
   if (!process.env.DATABASE_URL || process.env.COLAMINAR_MODE === "local")
     throw Error(
       "Set DATABASE_URL and use connected mode for the operator export.",

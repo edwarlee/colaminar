@@ -128,4 +128,24 @@ test("agenda edits keep prepared questions only for unchanged concepts", async (
   assert.equal(changed.minutes, 45);
   assert.equal(changed.concepts[0].question, "Define Energy");
   assert.equal(changed.concepts[1].question, "");
+  // Duplicate items in an agenda edit must not clone the same prepared question twice.
+  const duplicated = editAgenda(
+    plan,
+    [plan.concepts[1], { name: "Energy", difficulty: "introductory" }],
+    30,
+  );
+  assert.equal(duplicated.concepts[0].question, "Define Energy");
+  assert.equal(duplicated.concepts[1].question, "");
+});
+
+test("account scrubbing uses word boundaries and preserves unrelated words", async () => {
+  const { scrubText } = await import("@/modules/account");
+  assert.equal(
+    scrubText("Alex explained a variable to Ava.", "user-1", ["a", "Alex"]),
+    "[removed] explained [removed] variable to Ava.",
+  );
+  assert.equal(
+    scrubText("A variable v1 stays intact for c1.", "user-1", ["v", "c", "1"]),
+    "A variable v1 stays intact for c1.",
+  );
 });

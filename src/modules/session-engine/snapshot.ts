@@ -1,4 +1,4 @@
-import { and, eq, gt, desc, asc, sql } from "drizzle-orm";
+import { and, eq, gt, desc, asc, ne, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
   answers,
@@ -60,7 +60,7 @@ export async function roomSnapshot(
         text: messages.text,
       })
       .from(messages)
-      .where(eq(messages.room, room.id))
+      .where(and(eq(messages.room, room.id), ne(messages.kind, "voice")))
       .orderBy(desc(messages.created))
       .limit(200)
   ).reverse();

@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { answers, type StudyRoom } from "@/db/schema";
 import { Problem, feedbackSchema } from "@/lib/contracts";
+import { config } from "@/lib/config/server";
 import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 import type { StudyCommand } from "@/lib/room-commands";
@@ -29,23 +30,28 @@ export async function privateWork(
     if (room.phase !== "COMPREHENSION_CHECK" || evaluation.revision)
       staleRoom();
     const key = answerKey(room);
+    const liveFeedback = feedbackSchema.extend({
+      verdict: z.enum(["Correct", "Partially correct", "Incorrect"]),
+    });
     const feedback =
       key && room.plan.concepts[room.idx].options?.includes(cmd.answer)
         ? choiceFeedback(key, cmd.answer)
-        : await structured(
-            feedbackSchema,
-            prompts.revise,
-            {
-              mode: room.plan.mode,
-              concept: room.plan.concepts[room.idx],
-              answer: cmd.answer,
-            },
-            () => ({
+        : !config.ai
+          ? {
               verdict: "Self-review" as const,
               reason: "Your revision is saved.",
               hint: "Compare the two attempts. Which step changed?",
-            }),
-          );
+            }
+          : await structured(
+              liveFeedback,
+              prompts.revise,
+              {
+                mode: room.plan.mode,
+                concept: room.plan.concepts[room.idx],
+                answer: cmd.answer,
+              },
+              null,
+            );
     updated.revision = { answer: cmd.answer, feedback };
   } else {
     const thread = evaluation.thread ?? [];

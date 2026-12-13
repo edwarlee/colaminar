@@ -68,7 +68,10 @@ test("retry malformed math JSON once and preserve LaTeX escapes", async (t) => {
   assert.deepEqual(await generate(), { math });
   assert.equal(calls.length, 2);
   assert.equal(calls[0].response_format?.type, "json_schema");
-  assert.match(calls[1].messages.at(-1)!.content, /plain text for math/);
+  assert.match(
+    calls[1].messages.at(-1)!.content,
+    /Keep math inside \$\.\.\.\$/,
+  );
 });
 
 test("models rejecting JSON mode can return validated text", async (t) => {
@@ -324,7 +327,10 @@ test("a question filled with empty formulas is retried and excluded from history
     calls[0].messages.at(-1)!.content,
     /What is the value of/,
   );
-  assert.match(calls[1].messages.at(-1)!.content, /without dollar signs/);
+  assert.match(
+    calls[1].messages.at(-1)!.content,
+    /double every LaTeX backslash/,
+  );
   assert.match(calls[1].messages.at(-1)!.content, /"path":\["question"\]/);
 });
 

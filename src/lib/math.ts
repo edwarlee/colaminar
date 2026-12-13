@@ -5,13 +5,19 @@ import type { Concept } from "./contracts";
 export function splitMath(text: string) {
   const parts: (string | { tex: string; display: boolean })[] = [];
   const formula =
-    /(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$([^$\n]*?)(?<!\\)\$(?![0-9])|(?<!\\)\\\[([\s\S]*?)(?<!\\)\\\]|(?<!\\)\\\(([\s\S]*?)(?<!\\)\\\)/g;
+    /(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$((?:[^$\n]|\n(?=(?:abla|eq|u)\b))*?)(?<!\\)\$(?![0-9])|(?<!\\)\\\[([\s\S]*?)(?<!\\)\\\]|(?<!\\)\\\(([\s\S]*?)(?<!\\)\\\)/g;
   let start = 0;
   for (const match of text.matchAll(formula)) {
     if (match.index > start) parts.push(text.slice(start, match.index));
     const [, block, inline, brackets, parentheses] = match;
+    // A single backslash in model JSON turns \frac into a form feed + "rac",
+    // \theta into a tab + "heta", etc. Repair only recognized math commands.
+    const tex = block ?? inline ?? brackets ?? parentheses;
     parts.push({
-      tex: block ?? inline ?? brackets ?? parentheses,
+      tex: tex.replace(
+        /\f(?=rac\b)|\t(?=heta\b|imes\b|ext\b|an\b|o\b)|[\b](?=eta\b|egin\b|ar\b)|\r(?=ight(?:arrow)?\b|ho\b)|\n(?=abla\b|eq\b|u\b)/g,
+        (control) => JSON.stringify(control).slice(1, -1),
+      ),
       display: block !== undefined || brackets !== undefined,
     });
     start = match.index + match[0].length;

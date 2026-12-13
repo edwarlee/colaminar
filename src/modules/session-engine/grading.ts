@@ -80,12 +80,15 @@ export async function reviewUnkeyed(
     {
       mode: room.plan.mode ?? "Learn",
       concept: concept.name,
+      intro: concept.intro,
       question: concept.question,
       answers: Object.fromEntries(
         entries.map((entry, i) => [labels[i], entry.answer]),
       ),
     },
     null,
+    "reasoning",
+    { temperature: 0.2 },
   );
   return {
     evaluations: entries.map((entry, i) =>

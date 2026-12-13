@@ -34,7 +34,8 @@ import {
 import { keysForPlan } from "./answer-keys";
 import { startReview } from "./review";
 import { synthesizeMemory } from "../memory/synthesize";
-import { discussionInsights, summarizeDiscussion } from "./discussion";
+import { prepareNext, preparedNext } from "./preparation";
+import { discussionInsights, later, summarizeDiscussion } from "./discussion";
 
 // Keep the normal concept cycle separate from model calls and database writes.
 export function nextStep(room: Pick<StudyRoom, "phase" | "idx" | "plan">) {
@@ -84,13 +85,16 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
         const item = plan.concepts[next.idx];
         const generated = hasUsableProblem(item)
           ? undefined
-          : await makeProblem(
+          : ((score !== undefined
+              ? await preparedNext(db, active, score)
+              : undefined) ??
+            (await makeProblem(
               active,
               next.idx,
               item.format ?? "Auto",
               undefined,
               score,
-            );
+            )));
         if (generated) plan.concepts[next.idx] = generated.concept;
         await db.transaction((tx) =>
           transition(tx, active, next.phase, {
@@ -107,7 +111,11 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
       },
     );
   }
-  await db.transaction((tx) => transition(tx, room, next.phase));
+  const updated = await db.transaction((tx) =>
+    transition(tx, room, next.phase),
+  );
+  if (updated.phase === "DIAGNOSTIC_SUBMIT")
+    later(() => prepareNext(db, updated), "Question preparation");
 }
 
 export async function changeAgenda(
@@ -150,7 +158,6 @@ export async function changeAgenda(
                 () => ({
                   cue: "Try drawing the simplest possible case. What changes if you reverse one assumption?",
                 }),
-                "fast",
               );
         await db.transaction(async (tx) => {
           await transition(tx, active, "PEER_EXPLAIN", {
@@ -186,7 +193,9 @@ export async function changeAgenda(
   )
     staleRoom();
   if (!replace && room.plan.concepts.length >= 24)
-    throw new Problem("This session already reached its maximum problem count.");
+    throw new Problem(
+      "This session already reached its maximum problem count.",
+    );
   let score: number | undefined;
   return withGeneration(
     db,

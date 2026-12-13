@@ -18,18 +18,3 @@ export async function voiceToken(room: string, me: Profile) {
   });
   return { token: await jwt.toJwt(), url: process.env.NEXT_PUBLIC_LIVEKIT_URL };
 }
-export async function speechToken() {
-  if (!config.stt)
-    throw new Problem("Set DEEPGRAM_API_KEY to enable transcription.");
-  const response = await fetch("https://api.eu.deepgram.com/v1/auth/grant", {
-    method: "POST",
-    headers: {
-      Authorization: "Token " + process.env.DEEPGRAM_API_KEY,
-      "Content-Type": "application/json",
-    },
-    body: "{}",
-  });
-  if (!response.ok)
-    throw new Problem("Deepgram EU could not authorize transcription.", 502);
-  return { token: (await response.json()).access_token };
-}

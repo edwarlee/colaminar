@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Send, X } from "lucide-react";
-import { Button, IconButton, Segmented } from "@/design/components";
+import { Button, IconButton } from "@/design/components";
 import type { Message, RoomView } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
 import { useApp } from "../shell";
@@ -16,7 +16,6 @@ export function Conversation({
   send: (text: string) => Promise<void>;
   close: () => void;
 }) {
-  const [tab, setTab] = useState<"Chat" | "Transcript">("Chat");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const log = useRef<HTMLDivElement>(null),
@@ -24,12 +23,13 @@ export function Conversation({
   const examLocked =
     room.plan.mode === "Exam" &&
     ["LOBBY", "CONCEPT_INTRO", "DIAGNOSTIC_SUBMIT"].includes(room.phase);
-  const feed = tab === "Chat" ? room.messages : room.transcripts;
+  // Spoken lines reach only the AI. The conversation shows typed messages.
+  const feed = room.messages;
   const { fail, config } = useApp();
   useEffect(() => {
     const el = log.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [tab, feed.length, feed.at(-1)?.text]);
+  }, [feed.length, feed.at(-1)?.text]);
   function author(message: Message) {
     return message.kind === "ai"
       ? config.ai
@@ -54,12 +54,7 @@ export function Conversation({
   return (
     <div className="chat-content">
       <div className="between">
-        <Segmented
-          label="Conversation"
-          value={tab}
-          options={[{ value: "Chat" }, { value: "Transcript" }]}
-          onChange={setTab}
-        />
+        <h3>Chat</h3>
         <IconButton label="Close conversation" onClick={close}>
           <X size={18} />
         </IconButton>
@@ -67,11 +62,9 @@ export function Conversation({
       <div role="log" ref={log} className="log">
         {!feed.length && (
           <p className="small">
-            {tab === "Chat"
-              ? examLocked
-                ? "AI hints open after everyone submits."
-                : "Share an idea with your group or ask @AI for a hint."
-              : "Speech appears here when a participant enables transcription."}
+            {examLocked
+              ? "AI hints open after everyone submits."
+              : "Share an idea with your group or ask @AI for a hint."}
           </p>
         )}
         {feed.map((message) =>
@@ -95,55 +88,53 @@ export function Conversation({
           ),
         )}
       </div>
-      {tab === "Chat" && (
-        <div className="group">
-          <textarea
-            ref={composer}
-            rows={2}
-            className="cl-input"
-            aria-label="Message"
-            value={draft}
-            maxLength={textLimits.message}
-            placeholder="Message the group"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                void post();
-              }
+      <div className="group">
+        <textarea
+          ref={composer}
+          rows={2}
+          className="cl-input"
+          aria-label="Message"
+          value={draft}
+          maxLength={textLimits.message}
+          placeholder="Message the group"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault();
+              void post();
+            }
+          }}
+        />
+        <div className="between">
+          <Button
+            variant="ghost"
+            disabled={examLocked}
+            title={
+              examLocked ? "AI hints open after everyone submits" : undefined
+            }
+            onClick={() => {
+              setDraft(draft.startsWith("@AI ") ? draft : "@AI " + draft);
+              composer.current?.focus();
             }}
-          />
-          <div className="between">
-            <Button
-              variant="ghost"
-              disabled={examLocked}
-              title={
-                examLocked ? "AI hints open after everyone submits" : undefined
-              }
-              onClick={() => {
-                setDraft(draft.startsWith("@AI ") ? draft : "@AI " + draft);
-                composer.current?.focus();
-              }}
-            >
-              {examLocked ? "Hints after submission" : "Ask AI"}
-            </Button>
-            <IconButton
-              variant="primary"
-              label="Send message"
-              disabled={
-                sending || !draft.trim() || (examLocked && /@ai\b/i.test(draft))
-              }
-              onClick={post}
-            >
-              <Send size={18} />
-            </IconButton>
-          </div>
+          >
+            {examLocked ? "Hints after submission" : "Ask AI"}
+          </Button>
+          <IconButton
+            variant="primary"
+            label="Send message"
+            disabled={
+              sending || !draft.trim() || (examLocked && /@ai\b/i.test(draft))
+            }
+            onClick={post}
+          >
+            <Send size={18} />
+          </IconButton>
         </div>
-      )}
+      </div>
     </div>
   );
 }

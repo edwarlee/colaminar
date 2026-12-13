@@ -1,4 +1,5 @@
 import { Problem, type Config } from "../contracts";
+import { defaultModelHost } from "../speech";
 const env = process.env;
 const supabaseKeys = [
   "NEXT_PUBLIC_SUPABASE_URL",
@@ -24,7 +25,11 @@ export const config = {
   cloud,
   ai: !offline && !!env.NEBIUS_API_KEY,
   voice: !offline && hasAny(liveKitKeys),
-  stt: !offline && !!env.DEEPGRAM_API_KEY,
+  // Browsers download the models once and transcribe locally. Tests use a simulated engine.
+  speech: {
+    engine: env.COLAMINAR_TEST === "1" ? "simulated" : "moonshine",
+    models: env.SPEECH_MODEL_URL?.trim() || defaultModelHost,
+  },
 } satisfies Config;
 
 export function checkConfig() {
@@ -56,12 +61,12 @@ export function checkConfig() {
   if (config.voice && !/^wss?:\/\//.test(env.NEXT_PUBLIC_LIVEKIT_URL!))
     throw new Problem("Use a WebSocket URL for LiveKit.", 503);
   if (
-    config.stt &&
-    env.NEXT_PUBLIC_DEEPGRAM_WS_URL &&
-    env.NEXT_PUBLIC_DEEPGRAM_WS_URL !== "wss://api.eu.deepgram.com/v1/listen"
+    !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/]|\/)/.test(
+      config.speech.models,
+    )
   )
     throw new Problem(
-      "Use the Deepgram EU WebSocket URL from .env.example.",
+      "Set SPEECH_MODEL_URL to an HTTPS address or a path on this site.",
       503,
     );
   if (!cloud && env.VERCEL)

@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { Settings, LibraryBig, LogIn, X } from "lucide-react";
+import { Settings, LibraryBig, LogIn, TrendingUp, X } from "lucide-react";
 import { Wallpaper } from "@/design/appearance";
 import { AppearanceControls } from "@/design/AppearanceControls";
 import {
@@ -88,6 +88,10 @@ export function Shell({ children }: { children: ReactNode }) {
               <Link href="/memory" className="navlink">
                 <LibraryBig size={19} />
                 Memory
+              </Link>
+              <Link href="/progress" className="navlink">
+                <TrendingUp size={19} />
+                Progress
               </Link>
               <Link href="/settings" aria-label="Settings" className="navlink">
                 <Settings size={19} />

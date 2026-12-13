@@ -93,6 +93,7 @@ export async function roomSnapshot(
     plan: room.plan,
     pdf: !!room.pdf,
     index: room.idx,
+    language: room.language,
     spotlight: room.spotlight,
     memoryId: memory?.id ?? null,
     members: members.map((m) => ({
@@ -102,8 +103,8 @@ export async function roomSnapshot(
       online: Date.now() - m.seen.getTime() < roomTiming.onlineWindowMs,
       voice: m.voice,
     })),
+    // Spoken lines are stored separately and only reach the AI. Older rooms kept them as messages.
     messages: feed.filter((m) => m.kind !== "voice"),
-    transcripts: feed.filter((m) => m.kind === "voice"),
     submitted: rows.filter((row) => row.hasAnswer).length,
     answered: !!ownResponse?.hasAnswer,
     personal: own?.answer

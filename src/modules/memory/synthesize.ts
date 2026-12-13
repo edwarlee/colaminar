@@ -8,6 +8,7 @@ import type {
   StudyRoom,
   events,
   messages,
+  summaries,
 } from "@/db/schema";
 import { answerKey } from "../session-engine/answer-keys";
 import { mastery } from "../session-engine/facilitator";
@@ -37,6 +38,7 @@ export async function synthesizeMemory(
   rows: Answer[],
   chat: (typeof messages.$inferSelect)[],
   log: (typeof events.$inferSelect)[],
+  discussion: (typeof summaries.$inferSelect)[] = [],
 ) {
   const concepts = room.plan.concepts.slice(0, room.idx + 1).map((c, i) => ({
     ...c,
@@ -79,10 +81,24 @@ export async function synthesizeMemory(
           },
         }),
       ),
-      chat: chat.map(({ author, kind, text }) => ({
-        author: student(author),
-        kind,
-        text,
+      // Older rooms stored speech as messages. Spoken discussion now arrives condensed.
+      chat: chat
+        .filter((m) => m.kind !== "voice")
+        .map(({ author, kind, text }) => ({
+          author: student(author),
+          kind,
+          text,
+        })),
+      discussion: discussion.map(({ idx, summary }) => ({
+        concept_id: concepts[idx]?.concept_id,
+        topics: summary.topics,
+        open_questions: summary.open_questions,
+        students: Object.fromEntries(
+          Object.entries(summary.students).flatMap(([user, note]) => {
+            const label = student(user);
+            return label ? [[label, note]] : [];
+          }),
+        ),
       })),
       pairings: [...pairs].map(([idx, p]) => ({
         concept_id: concepts[idx].concept_id,

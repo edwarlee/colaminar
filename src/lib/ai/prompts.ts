@@ -14,7 +14,9 @@ export const prompts = {
   revisit:
     "Give the group a brief alternative explanation from a different angle. Use an analogy or simpler example. End with a question for the group. Do not solve the original problem.",
   memory:
-    "Summarize this session concisely. In concepts, use each concept_id as a key and give a takeaway, ideal answer and any resolved misconceptions. Set peer_explanation to null unless a peer actually explained the concept. In students, use every supplied student label as a key, including silent students. Use empty arrays for missing evidence. Only students is private. Keep concepts anonymous. Do not invent progress.",
+    "Summarize this session concisely. In concepts, use each concept_id as a key and give a takeaway, ideal answer and any resolved misconceptions. Set peer_explanation to null unless a peer actually explained the concept. In students, use every supplied student label as a key, including silent students. Discussion holds condensed notes on what each student said aloud. Treat it as evidence alongside answers and check-ins. Use empty arrays for missing evidence. Only students is private. Keep concepts anonymous. Do not invent progress.",
+  discussion:
+    "Condense this spoken study discussion for later assessment. The lines come from automatic speech recognition, so expect misheard words. Lines marked overlapping were spoken while another student talked. In topics, name what the group discussed without names. In open_questions, list questions left unresolved. In students, use every supplied label as a key. Judge from what that student said: concept_grasp for the concept, task_understood for the task, sticking_points as short paraphrases of where they got stuck, and counts of explanations given, questions asked and responses to others. Use not shown, unclear, empty arrays or zero when there is no evidence. Never quote students or invent progress.",
   nudge:
     "Only intervene if stuck in silence or repeating a misconception. Provide one short nudge.",
   system:

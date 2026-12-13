@@ -11,6 +11,7 @@ import {
 } from "@/db/schema";
 import { Problem, type Profile, nameSchema } from "@/lib/contracts";
 import { admin } from "./identity";
+import { forgetSpeaker } from "./session-engine/discussion";
 import { cloud } from "@/lib/config/server";
 import { z } from "zod";
 import { textLimits } from "@/lib/config/limits";
@@ -103,6 +104,8 @@ export async function eraseAccount(db: DB, me: Profile) {
             .set({ personal: clean(p) })
             .where(and(eq(links.memory, memory.id), eq(links.user, p.user_id)));
       }
+      // Utterances and evaluations go with the profile. Remove the shared notes too.
+      await forgetSpeaker(tx, room.id, me.id);
       await tx
         .delete(events)
         .where(and(eq(events.room, room.id), eq(events.type, "pair")));

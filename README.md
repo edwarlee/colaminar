@@ -24,7 +24,7 @@ Open [the app](http://localhost:3000) or [the design reference](http://localhost
 
 ### What runs without credentials
 
-The server runs the Drizzle migrations automatically against embedded Postgres in the ignored `.colaminar/` directory. Accounts, sessions and study records persist across restarts. Use disposable local passwords. Local email accounts have no verification or recovery. Guest identity depends on the browser cookie. Local room updates poll the same Next server. Audio uses direct WebRTC intended for two browsers on the same machine. Allow microphone access on localhost. No transcription runs without a Deepgram key.
+The server runs the Drizzle migrations automatically against embedded Postgres in the ignored `.colaminar/` directory. Accounts, sessions and study records persist across restarts. Use disposable local passwords. Local email accounts have no verification or recovery. Guest identity depends on the browser cookie. Local room updates poll the same Next server. Audio uses direct WebRTC intended for two browsers on the same machine. Allow microphone access on localhost. Transcription runs in the browser and needs no key. The first use downloads the speech model from the Moonshine CDN.
 
 The practice facilitator generates a three-part agenda with scripted problems. It grades scripted multiple-choice questions from a private key. Short answers get self-review prompts and use confidence for speaker selection. PDF text is extracted locally and the original file is discarded in this mode. This setup is for local development only.
 
@@ -39,7 +39,7 @@ cp -n .env.example .env.local
 Run `npm run config:check` to see which files were loaded and which providers are selected without displaying keys or contacting providers. A root-level `.env` also works. Use one file to avoid conflicting values. Shell variables override both files and `.env.local` overrides `.env`. Restart Next after editing. Rebuild before using `npm start` with changed public variables. Keep private keys out of `NEXT_PUBLIC_*`.
 
 - `COLAMINAR_MODE=auto` enables configured services independently. You can try Nebius with the embedded database. Data sent to a configured provider leaves your computer.
-- `COLAMINAR_MODE=connected` requires all four Supabase values. AI, LiveKit and transcription each activate when configured.
+- `COLAMINAR_MODE=connected` requires all four Supabase values. AI and LiveKit each activate when configured.
 - `npm run dev:local` forces the app to ignore provider keys. Embedded data and Supabase data are separate. Changing modes does not migrate local accounts.
 
 ### Supabase
@@ -52,24 +52,34 @@ Use a dedicated project in Frankfurt. Fill in the project URL, publishable/anon 
 4. Disable public channel access under [Realtime settings](https://supabase.com/docs/guides/realtime/authorization). Run `npm run db:migrate` against the dedicated project. This installs the schema, private study-pdfs bucket, auth reference and private channel policies. The command targets DATABASE_URL even if the app is in local mode.
 5. Start `npm run dev`. Confirm the local data label is gone. Create a test room and verify the profile and room rows in Supabase. Check that the second browser sees updates. Private channels carry refresh signals. The API filters each student's view.
 
-**Upgrading an existing database** — Run `npm run db:migrate` before starting or deploying the updated server. [Migration 0001](drizzle/0001_private_answer_keys.sql) adds a private JSON column with an empty default. Older rooms keep their existing questions. The first review of an older multiple-choice question may need one model request to recover its key. Embedded Postgres migrates automatically.
+**Upgrading an existing database** — Run `npm run db:migrate` before starting or deploying the updated server. [Migration 0002](drizzle/0002_on_device_speech.sql) adds the speech language, speaking time, utterance, summary and evaluation tables. Older rooms default to English. [Migration 0001](drizzle/0001_private_answer_keys.sql) adds a private JSON column with an empty default. Older rooms keep their existing questions. The first review of an older multiple-choice question may need one model request to recover its key. Embedded Postgres migrates automatically.
 
 ### Nebius Token Factory
 
 Create an EU project API key and set `NEBIUS_API_KEY`. Run `npm run ai:models` to list the models accessible to that key. Set both model variables to available chat model IDs. Use a fast model for agenda planning, streamed replies and nudges. Use a reasoning model for problem generation, short-answer grading and Memory. Both must support JSON output. The server grades new multiple-choice questions and chooses peer speakers without calling Nebius. You may use the same ID twice. Restart Next and verify that the practice facilitator label disappears. Try an original topic and check the generated agenda before inviting others. Generation failures surface in the app.
 
-### LiveKit and Deepgram
+### LiveKit
 
 Set the LiveKit EU project's WebSocket URL, API key and API secret together. The server issues [room-scoped audio grants](https://docs.livekit.io/frontends/reference/tokens-grants/). Test two microphones in different browsers. Each participant joins muted.
 
-For transcription use a Deepgram EU key that can [grant temporary tokens](https://developers.deepgram.com/reference/auth/tokens/grant). Disable model improvement on the project. Keep the EU WebSocket URL in the template. Join voice, unmute, select **Transcription off**, and confirm. Check the Transcript tab in both browsers. Muting or leaving stops transcription. Colaminar stores final text with the room. It does not save raw microphone audio.
+### On-device transcription
+
+Each browser transcribes only its own microphone with [Moonshine](https://github.com/moonshine-ai/moonshine), so the speaker is always known and two people talking at once produce two separate lines. Audio never leaves the device. The models and their versions are listed in [src/lib/speech.ts](src/lib/speech.ts). The host's browser language picks the model and the host can switch at any time. English uses Medium Streaming (about 305 MB). German uses Small Streaming, but the bundled runtime (`@moonshine-ai/moonshine-wasm` 0.1.6) cannot load its split frontend files yet, so German rooms show a notice until a runtime update. Other languages use English.
+
+- `npm install` copies the runtime to the ignored `public/vendor/` folder (`scripts/vendor-speech.mjs`). `predev` and `prebuild` repeat the copy.
+- The runtime is multithreaded WebAssembly. [next.config.ts](next.config.ts) sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every route. Cross-origin requests must use CORS.
+- Browsers fetch models from `https://download.moonshine.ai` by default and cache them. Set `SPEECH_MODEL_URL` to an EU mirror that reproduces the `/model/<id>/<version>/<file>` layout and serves CORS headers. No browser then contacts Moonshine.
+- A voice activity detector runs while the microphone is on. It drives the speaking indicator and speaking time and only feeds speech to the model.
+- Join voice, unmute, select **Transcription off** and confirm. The first use shows download progress. Transcripts reach only the AI. Nobody sees them in the room. Muting or leaving stops transcription.
+- Overlapping lines from two microphones that read alike count as crosstalk. The server keeps the louder one.
+- The server condenses lines into summaries when a concept changes, after five minutes of discussion or at the end. The session's raw lines are deleted when the Memory is created. Each student's private evaluation appears in their Memory and under **Progress**.
 
 ## Tests and operational notes
 
 - `npm run check` runs the full local verification sequence, including the production build and Chrome tests.
 - `npm run test:unit` checks the phase cycle, mastery and room command validation without a server.
 - `npm run typecheck` checks TypeScript and flags unused locals and parameters.
-- `npm run verify` runs offline migration, export consent, configuration and simulated model response checks. Supabase-specific database objects are stand-ins in this test.
+- `npm run verify` runs offline migration, export consent, configuration, simulated model response and speech checks (crosstalk, summaries, private evaluations). Supabase-specific database objects are stand-ins in this test.
 - `npm test` builds the production app and runs Chrome on port 3212 against a fresh in-memory database with providers disabled and simulated microphones. Install Google Chrome first. Stop any running production server for this checkout before rebuilding.
 - `npm run --silent export:training > sessions.jsonl` is a database operator command for connected mode. It includes completed sessions only when everyone opted in at entry and remains opted in. It exports relative times, ephemeral student labels, phases, confidence, turn types, speaker choices and outcomes. It omits free text, including chat, answers, prompts and transcripts. No training job runs.
 - In this MVP, deleting the host account deletes its rooms and shared Memories. The confirmation dialog explains this before deletion.

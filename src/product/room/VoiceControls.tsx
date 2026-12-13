@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog, VoiceBar } from "@/design/components";
+import { Button, Dialog, Segmented, VoiceBar } from "@/design/components";
 import type { RoomView } from "@/lib/contracts";
+import { speechLanguages, type SpeechLanguage } from "@/lib/speech";
 import { useApp } from "../shell";
 import { roomRequest } from "./requests";
 import { AudioSession } from "./audio-session";
+
+const languages = Object.entries(speechLanguages).map(([value, entry]) => ({
+  value: value as SpeechLanguage,
+  label: entry.label,
+}));
 
 export function VoiceControls({
   view,
@@ -18,7 +24,10 @@ export function VoiceControls({
   const [stt, setTranscribing] = useState(false);
   const [dialog, setDialogOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const [loading, setLoading] = useState<number | null>(null);
   const sessionRef = useRef<AudioSession | null>(null);
+  const model = speechLanguages[view.language].model;
+  const host = view.host === user;
 
   function leave() {
     sessionRef.current?.close();
@@ -26,6 +35,7 @@ export function VoiceControls({
     setConnected(false);
     setMuted(true);
     setTranscribing(false);
+    setLoading(null);
     setDialogOpen(false);
   }
   useEffect(() => {
@@ -39,13 +49,21 @@ export function VoiceControls({
   useEffect(() => {
     if (connected) void sessionRef.current?.syncPeers(view).catch(fail);
   }, [view, connected]);
-  async function perform(fn: () => Promise<void>) {
+  // The host changed the language. Load the matching model and keep transcribing.
+  useEffect(() => {
+    const session = sessionRef.current;
+    if (!stt || !session?.engine || session.engine.language === view.language)
+      return;
+    void perform(() => loadModel(session), false);
+  }, [view.language, stt]);
+  async function perform(fn: () => Promise<void>, leaveOnError = true) {
     if (pending) return;
     setPending(true);
     try {
       await fn();
     } catch (e) {
-      leave();
+      if (leaveOnError) leave();
+      else stopTranscription();
       fail(e);
     } finally {
       setPending(false);
@@ -71,6 +89,7 @@ export function VoiceControls({
   function stopTranscription() {
     sessionRef.current?.stopTranscription();
     setTranscribing(false);
+    setLoading(null);
   }
 
   async function toggleMute() {
@@ -79,16 +98,26 @@ export function VoiceControls({
     setMuted(!muted);
   }
 
+  async function loadModel(session: AudioSession) {
+    setLoading(0);
+    try {
+      await session.transcribe(config.speech, view.language, setLoading);
+    } finally {
+      setLoading(null);
+    }
+  }
+
   async function enableTranscription() {
     setDialogOpen(false);
-    const { token } = await roomRequest(view.code, {
-      op: "stt-token",
-      consent: true,
-    });
-    await sessionRef.current?.transcribe(token, () => {
-      setTranscribing(false);
-      fail(Error("Transcription stopped. Reconnect to resume."));
-    });
+    const session = sessionRef.current;
+    if (!session) return;
+    await roomRequest(view.code, { op: "stt", consent: true });
+    try {
+      await loadModel(session);
+    } catch (error) {
+      session.stopTranscription();
+      throw error;
+    }
     setTranscribing(true);
   }
 
@@ -102,29 +131,63 @@ export function VoiceControls({
         onMute={() => perform(toggleMute)}
         onTranscript={() => (stt ? stopTranscription() : setDialogOpen(true))}
       />
-      {pending && <span className="small">Connecting…</span>}
+      {loading !== null ? (
+        <span className="small" role="status">
+          Loading {speechLanguages[view.language].label} speech model ·{" "}
+          {Math.round(loading * 100)}%
+        </span>
+      ) : (
+        pending && <span className="small">Connecting…</span>
+      )}
+      {host ? (
+        <Segmented
+          label="Speech language"
+          value={view.language}
+          options={languages}
+          onChange={(language) =>
+            void roomRequest(view.code, { op: "language", language }).catch(
+              fail,
+            )
+          }
+        />
+      ) : (
+        <span className="small">
+          Speech language · {speechLanguages[view.language].label}
+        </span>
+      )}
       {dialog && (
         <Dialog
           title="Enable transcription?"
           onDismiss={() => setDialogOpen(false)}
         >
-          {!config.stt ? (
+          {!model.browser && config.speech.engine === "moonshine" ? (
             <p>
-              Transcription is unavailable. Connect Deepgram EU in the server
-              configuration.
+              {speechLanguages[view.language].label} transcription is not
+              available in the browser yet.{" "}
+              {host
+                ? "Switch the speech language to English to transcribe now."
+                : "The host can switch the speech language to English."}
             </p>
           ) : muted ? (
             <p>Unmute your microphone first, then choose transcription.</p>
           ) : (
             <>
               <p>
-                Your microphone audio will stream to Deepgram EU. Final text is
-                shared with the group and used for AI coaching and Memory.
-                Colaminar does not save raw audio. Mute or leave to stop.
+                Your speech is transcribed on this device. The first time, your
+                browser downloads the {speechLanguages[view.language].label}{" "}
+                speech model (about {Math.round(model.bytes / 1e6)} MB) and
+                keeps it for later sessions. Audio never leaves your device.
+              </p>
+              <p>
+                Only the AI reads the text. It condenses the discussion and
+                gives you a private evaluation of your understanding and
+                participation. Other students and the host never see your
+                transcript or your evaluation. Raw text is deleted when the
+                session ends. Mute or leave to stop.
               </p>
               <Button
                 disabled={pending}
-                onClick={() => perform(enableTranscription)}
+                onClick={() => perform(enableTranscription, false)}
               >
                 Enable transcription
               </Button>

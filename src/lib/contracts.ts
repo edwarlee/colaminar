@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { textLimits } from "./config/limits";
+import type { SpeechLanguage } from "./speech";
 
 export const nameSchema = z.string().trim().min(1).max(textLimits.displayName);
 export const phases = [
@@ -132,6 +133,43 @@ export const memorySchema = z.object({
 });
 export type Memory = z.infer<typeof memorySchema>;
 
+// Spoken discussion. Model notes are keyed by student label during a call and by user ID once stored.
+export const grasps = z.enum(["not shown", "struggling", "partial", "solid"]);
+export const taskUnderstanding = z.enum(["unclear", "no", "partly", "yes"]);
+const count = z.number().int().min(0).max(500);
+export const speakerNote = z.object({
+  concept_grasp: grasps,
+  task_understood: taskUnderstanding,
+  sticking_points: z.array(line).max(6),
+  explanations: count,
+  questions: count,
+  responses: count,
+});
+export type SpeakerNote = z.infer<typeof speakerNote>;
+export type DiscussionSummary = {
+  topics: string[];
+  open_questions: string[];
+  students: Record<string, SpeakerNote>;
+};
+// Visible only to the student it describes.
+export type DiscussionInsight = {
+  concepts: {
+    name: string;
+    grasp: z.infer<typeof grasps>;
+    task: z.infer<typeof taskUnderstanding>;
+    sticking_points: string[];
+  }[];
+  participation: {
+    spoken_seconds: number;
+    share: number | null;
+    turns: number;
+    explanations: number;
+    questions: number;
+    responses: number;
+    transcribed: boolean;
+  };
+};
+
 // Public API projections. Database rows can contain private information.
 export type Profile = {
   id: string;
@@ -144,9 +182,15 @@ export type Config = {
   cloud: boolean;
   ai: boolean;
   voice: boolean;
-  stt: boolean;
+  // Transcription runs in the browser. The server only names the engine and the model host.
+  speech: { engine: "moonshine" | "simulated"; models: string };
 };
-export type RecordView = { id: string; date: string; summary: Memory };
+export type RecordView = {
+  id: string;
+  date: string;
+  summary: Memory;
+  discussion: DiscussionInsight | null;
+};
 export type Member = {
   id: string;
   name: string;
@@ -170,9 +214,9 @@ export type RoomView = {
   version: number;
   index: number;
   pdf: boolean;
+  language: SpeechLanguage;
   members: Member[];
   messages: Message[];
-  transcripts: Message[];
   submitted: number;
   answered: boolean;
   personal?: PersonalWork & { answer: string };

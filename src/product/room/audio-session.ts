@@ -1,18 +1,21 @@
 import type { Room } from "livekit-client";
-import type { RoomView } from "@/lib/contracts";
+import type { Config, RoomView } from "@/lib/contracts";
 import type { VoiceCommand } from "@/lib/room-commands";
+import type { SpeechLanguage } from "@/lib/speech";
+import { VoiceActivity } from "./speech/activity";
+import { openEngine, type SpeechEngine } from "./speech/engines";
 
 type Send = (command: VoiceCommand) => Promise<void>;
-// One instance per voice join. close() releases both transports and the microphone.
+// One instance per voice join. close() releases both transports, the microphone and the speech model.
 export class AudioSession {
   room?: Room;
   stream?: MediaStream;
   peers = new Map<string, RTCPeerConnection>();
   audio = new Map<string, HTMLAudioElement>();
-  recorder?: MediaRecorder;
-  socket?: WebSocket;
-  analyser?: AudioContext;
-  timer?: ReturnType<typeof setInterval>;
+  activity?: VoiceActivity;
+  engine?: SpeechEngine;
+  // Loudness of the speech segments since the last finished line, for crosstalk checks.
+  levels: number[] = [];
   closed = false;
   muted = true;
   speaking = false;
@@ -65,30 +68,29 @@ export class AudioSession {
     } else if (this.stream) this.stream.getAudioTracks()[0].enabled = !muted;
     this.muted = muted;
     this.speaking = false;
-    this.stopMeter();
-    if (!muted && this.stream) {
-      const ctx = (this.analyser = new AudioContext()),
-        meter = ctx.createAnalyser();
-      ctx.createMediaStreamSource(this.stream).connect(meter);
-      const data = new Uint8Array(meter.frequencyBinCount);
-      this.timer = setInterval(() => {
-        meter.getByteFrequencyData(data);
-        const active = data.some((x) => x > 95);
-        if (this.speaking !== active) {
+    this.stopActivity();
+    if (!muted && this.stream)
+      this.activity = await VoiceActivity.start(this.stream, {
+        speaking: (active) => {
+          if (this.speaking === active || this.muted) return;
           this.speaking = active;
           void this.send({
             op: "voice",
             voice: active ? "speaking" : "live",
           }).catch(this.fail);
-        }
-      }, 600);
-    }
+        },
+        segment: (level) => {
+          if (!this.engine) return;
+          this.levels.push(level);
+          this.engine.pause();
+        },
+        audio: (pcm) => this.engine?.push(pcm),
+      });
     await this.send({ op: "voice", voice: muted ? "muted" : "live" });
   }
-  private stopMeter() {
-    clearInterval(this.timer);
-    void this.analyser?.close();
-    this.analyser = undefined;
+  private stopActivity() {
+    this.activity?.close();
+    this.activity = undefined;
   }
   // Host ICE candidates suffice for the credential-free, same-machine demo.
   private async sendDescription(id: string, connection: RTCPeerConnection) {
@@ -163,57 +165,48 @@ export class AudioSession {
       }
     }
   }
-  async transcribe(token: string, stopped: () => void) {
-    if (!this.stream || this.closed || this.muted)
+  // Loads the model for the room's language on this device. Only speech segments reach it.
+  async transcribe(
+    speech: Config["speech"],
+    language: SpeechLanguage,
+    progress: (fraction: number) => void,
+  ) {
+    if (!this.stream || this.closed || this.muted || !this.activity)
       throw Error("Unmute before enabling transcription.");
-    const recorder = (this.recorder = new MediaRecorder(this.stream));
-    const base =
-      process.env.NEXT_PUBLIC_DEEPGRAM_WS_URL ||
-      "wss://api.eu.deepgram.com/v1/listen";
-    if (base !== "wss://api.eu.deepgram.com/v1/listen")
-      throw Error("Use the Deepgram EU endpoint.");
-    const ws = (this.socket = new WebSocket(
-      base +
-        "?model=nova-3&smart_format=true&interim_results=true&mip_opt_out=true",
-      ["bearer", token],
-    ));
-    ws.onmessage = (e) => {
-      const msg = JSON.parse(e.data),
-        text = msg.channel?.alternatives?.[0]?.transcript;
-      if (msg.is_final && text && this.socket === ws && !this.muted)
-        void this.send({ op: "transcripts", text }).catch(this.fail);
-    };
-    recorder.ondataavailable = (e) => {
-      if (e.data.size && ws.readyState === 1) ws.send(e.data);
-    };
-    await new Promise<void>((resolve, reject) => {
-      ws.onopen = () => {
-        if (this.socket === ws) {
-          recorder.start(250);
-          resolve();
-        }
-      };
-      ws.onclose = () => {
-        reject(Error("Transcription failed to connect."));
-        if (this.socket === ws) {
-          this.stopTranscription();
-          stopped();
-        }
-      };
+    this.stopTranscription(false);
+    const engine = await openEngine(speech, language, {
+      progress,
+      error: this.fail,
+      line: (text, duration) => {
+        if (this.engine !== engine || this.muted) return;
+        const heard = this.levels.splice(0);
+        const level = heard.length
+          ? heard.reduce((a, b) => a + b, 0) / heard.length
+          : 0;
+        void this.send({ op: "utterance", text, duration, level }).catch(
+          () => {},
+        );
+      },
     });
+    if (this.closed || this.muted || !this.activity) {
+      engine.close();
+      throw Error("Unmute before enabling transcription.");
+    }
+    this.engine = engine;
+    this.levels = [];
+    this.activity.capture(true);
   }
-  stopTranscription() {
-    if (this.recorder?.state === "recording") this.recorder.stop();
-    this.recorder = undefined;
-    const ws = this.socket;
-    this.socket = undefined;
-    ws?.close();
-    if (ws) void this.send({ op: "stop-stt" }).catch(() => {});
+  stopTranscription(notify = true) {
+    this.activity?.capture(false);
+    const engine = this.engine;
+    this.engine = undefined;
+    engine?.close();
+    if (engine && notify) void this.send({ op: "stop-stt" }).catch(() => {});
   }
   close() {
     this.closed = true;
     this.stopTranscription();
-    this.stopMeter();
+    this.stopActivity();
     for (const id of new Set([...this.audio.keys(), ...this.peers.keys()]))
       this.removePeer(id);
     this.stream?.getTracks().forEach((track) => track.stop());

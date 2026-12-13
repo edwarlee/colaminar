@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { languageFor } from "@/lib/speech";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "@/db";
@@ -66,6 +67,8 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   source += extractedText;
   const mode = modes.parse(form.get("mode") ?? "Learn");
   const format = formats.parse(form.get("format") ?? "Auto");
+  // The host's browser language picks the speech model. Unsupported languages use English.
+  const language = languageFor(String(form.get("language") ?? ""));
   const minutes = z.coerce
     .number()
     .int()
@@ -111,6 +114,7 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
           plan,
           host: me.id,
           code,
+          language,
           excluded: !me.consent,
         })
         .returning();

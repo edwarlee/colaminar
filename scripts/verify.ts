@@ -3,7 +3,17 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { readFile } from "node:fs/promises";
-import { profiles, rooms, participants, events } from "../src/db/schema";
+import {
+  profiles,
+  rooms,
+  participants,
+  events,
+  utterances,
+  summaries,
+  memories,
+  links,
+  insights,
+} from "../src/db/schema";
 import { trainingRows } from "../src/modules/memory/export-training";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -177,9 +187,162 @@ async function verify() {
   assert.equal(view.personal?.feedback?.verdict, "Correct");
   assert.equal(view.version, active.version + 1);
   assert.equal(calls, 2);
+
+  // On-device speech: crosstalk, condensed notes, private evaluations.
+  const {
+    saveUtterance,
+    summarizeDiscussion,
+    discussionInsights,
+    forgetSpeaker,
+  } = await import("../src/modules/session-engine/discussion");
+  const { archive } = await import("../src/modules/memory/archive");
+  await db
+    .update(participants)
+    .set({ stt: true, voice: "live" })
+    .where(eq(participants.room, r.id));
+  const members = await db
+    .select()
+    .from(participants)
+    .where(eq(participants.room, r.id));
+  const [a, b] = ids.map((id) => members.find((m) => m.user === id)!);
+  const say = (who: typeof a, text: string, level: number) =>
+    saveUtterance(db, reviewed, who, { text, duration: 2500, level });
+  await say(a, "The eigenvector keeps its line but flips direction", 0.2);
+  // b's microphone heard a, more quietly: dropped.
+  await say(b, "the eigenvector keeps its line but flips", 0.05);
+  // b talks at the same time about something else: kept.
+  await say(b, "Why does a negative eigenvalue flip it?", 0.3);
+  await say(b, "Because the factor reverses every component", 0.04);
+  // a's microphone caught that line louder: a's copy wins and b's is marked.
+  await say(a, "Because the factor reverses every component", 0.35);
+  const lines = await db
+    .select()
+    .from(utterances)
+    .where(eq(utterances.room, r.id));
+  assert.equal(lines.filter((l) => !l.echo).length, 3);
+  assert.equal(lines.filter((l) => l.echo).length, 1);
+  assert.equal(lines.filter((l) => l.user === ids[1] && !l.echo).length, 1);
+  assert.doesNotMatch(
+    JSON.stringify(await roomSnapshot(db, reviewed, host, 0)),
+    /eigenvector|eigenvalue/,
+  );
+  let prompt = "";
+  global.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.model, "fast");
+    prompt = JSON.stringify(body.messages);
+    return Response.json({
+      id: "test",
+      created: 1,
+      model: "fast",
+      object: "chat.completion",
+      choices: [
+        {
+          index: 0,
+          finish_reason: "stop",
+          message: {
+            role: "assistant",
+            content: JSON.stringify({
+              topics: ["Negative eigenvalues"],
+              open_questions: [],
+              students: {
+                s1: {
+                  concept_grasp: "solid",
+                  task_understood: "yes",
+                  sticking_points: [],
+                  explanations: 2,
+                  questions: 0,
+                  responses: 1,
+                },
+                s2: {
+                  concept_grasp: "partial",
+                  task_understood: "yes",
+                  sticking_points: ["Why a negative factor flips direction"],
+                  explanations: 0,
+                  questions: 1,
+                  responses: 0,
+                },
+              },
+            }),
+          },
+        },
+      ],
+      usage: { prompt_tokens: 2, completion_tokens: 2, total_tokens: 4 },
+    });
+  };
+  // Not due yet: too few words and the concept is still open.
+  assert.equal(await summarizeDiscussion(db, r.id), 0);
+  assert.equal(await summarizeDiscussion(db, r.id, true), 1);
+  assert.equal(await summarizeDiscussion(db, r.id, true), 0);
+  assert.match(prompt, /flips direction/);
+  assert.ok(!ids.some((id) => prompt.includes(id)) && !/Example/.test(prompt));
+  const [stored] = await db
+    .select()
+    .from(summaries)
+    .where(eq(summaries.room, r.id));
+  assert.equal(stored.summary.students[ids[0]].concept_grasp, "solid");
+  assert.equal(stored.summary.students[ids[1]].concept_grasp, "partial");
+  await db
+    .update(participants)
+    .set({ spokenMs: 60_000, turns: 5 })
+    .where(eq(participants.user, ids[0]));
+  await db
+    .update(participants)
+    .set({ spokenMs: 20_000, turns: 3 })
+    .where(eq(participants.user, ids[1]));
+  const evaluations = await discussionInsights(db, reviewed);
+  await db.insert(insights).values(evaluations);
+  const mine = evaluations.find((e) => e.user === ids[1])!.insight;
+  assert.equal(mine.participation.share, 0.25);
+  assert.equal(mine.concepts[0].grasp, "partial");
+  // Each student's Memory carries only their own evaluation.
+  const profile = {
+    strengths: [],
+    weaknesses: [],
+    recommended_next_topics: [],
+  };
+  const [memory] = await db
+    .insert(memories)
+    .values({
+      room: r.id,
+      summary: {
+        schema_version: "v1",
+        subject: "test",
+        subject_tags: [],
+        session_title: "private topic",
+        concepts_covered: [],
+        qa_pairs: [],
+        peer_explanations: [],
+        participant_profiles: ids.map((user_id) => ({ user_id, ...profile })),
+      },
+    })
+    .returning();
+  await db.insert(links).values(
+    ids.map((user) => ({
+      user,
+      memory: memory.id,
+      personal: { user_id: user, ...profile },
+    })),
+  );
+  const [student] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.id, ids[1]));
+  const [archived] = await archive(db, { ...student, guest: false }, [
+    memory.id,
+  ]);
+  assert.equal(archived.discussion?.concepts[0].grasp, "partial");
+  assert.doesNotMatch(JSON.stringify(archived), /solid/);
+  await forgetSpeaker(db, r.id, ids[1]);
+  const [scrubbed] = await db
+    .select()
+    .from(summaries)
+    .where(eq(summaries.room, r.id));
+  assert.equal(scrubbed.summary.students[ids[1]], undefined);
+  assert.ok(scrubbed.summary.students[ids[0]]);
   await client.close();
   console.log(
-    "Passed migration, consent, configuration, simulated Nebius repair and provider-free multiple-choice grading checks.",
+    "Passed migration, consent, configuration, simulated Nebius repair, provider-free multiple-choice grading and on-device speech checks.",
   );
 }
 verify().catch((e) => {

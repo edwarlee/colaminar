@@ -33,11 +33,11 @@ Optimized for a **2-person team doing ~95% AI-assisted coding**, starting at **\
 | **AI Inference (LLMs)** | **Nebius Token Factory** | **EU (Netherlands HQ / EU DCs)** | Pay-per-token / credits | OpenAI-compatible API (`https://api.tokenfactory.nebius.com/v1`) for open-weight LLMs + future fine-tuning & embeddings. |
 | **AI SDK** | **Vercel AI SDK (`ai` + `@ai-sdk/openai-compatible`)** | In-app | Open-source (\$0) | Clean streaming + Zod-validated structured JSON (`generateObject` / `streamText`) pointed at Nebius. |
 | **Live Voice (WebRTC)** | **LiveKit Cloud** | **EU Frankfurt Project Region** | 5,000 WebRTC mins/mo, no CC (\$0) | Hard EU data-residency toggle, GDPR DPA, and open-source server (`livekit-server`) so you can self-host on an EU VPS later instead of paying \$50/mo. |
-| **Speech-to-Text (STT)** | **Deepgram EU** | **`api.eu.deepgram.com`** | \$200 free starter credit (~450+ hrs) | Guaranteed EU audio processing, GDPR DPA, model-training opt-out, works in Chrome/Firefox/Safari, strong STEM accuracy. *(Note: Nebius Token Factory does not natively host Whisper STT.)* |
+| **Speech-to-Text (STT)** | **Moonshine on device (`@moonshine-ai/moonshine-wasm`)** | **The student's browser** | Open-source runtime (\$0) | Audio never leaves the device. Models download once from the Moonshine CDN or an EU mirror (`SPEECH_MODEL_URL`). English: Medium Streaming (MIT). German: Small Streaming (Moonshine Community License, non-commercial: **clear the license before a commercial launch**). |
 
 > **Free-Tier Operational Notes:**
 > - Supabase Free projects pause after **7 consecutive days of zero database traffic** (manually unpausable in 1 click; avoid during active use or upgrade to Pro when live with real users).
-> - Pin **every** project/endpoint to EU during initial account setup (Vercel `fra1`, Supabase `eu-central-1`, LiveKit EU Frankfurt, Deepgram `api.eu.deepgram.com`, Resend `eu-west-1`).
+> - Pin **every** project/endpoint to EU during initial account setup (Vercel `fra1`, Supabase `eu-central-1`, LiveKit EU Frankfurt, Resend `eu-west-1`). Mirror the speech models in the EU to avoid browser requests to the Moonshine CDN.
 
 ---
 
@@ -48,7 +48,7 @@ flowchart TB
     subgraph Client["Student Browser (Next.js Client)"]
         UI["Interactive Room Stage + Chat + Memory Views"]
         LKClient["LiveKit JS SDK (WebRTC Voice)"]
-        DGClient["Mic Stream -> Deepgram EU WebSocket (Opt-in STT)"]
+        STTClient["Mic -> Voice Activity -> Moonshine WASM Worker (Opt-in, on device)"]
         SBClient["Supabase Realtime Client (Presence + Broadcast + DB Changes)"]
     end
 
@@ -56,7 +56,7 @@ flowchart TB
         AuthAPI["Auth & Guest Upgrade Handlers"]
         RoomAPI["Room Lifecycle & PDF Text Extraction (pdf-parse/unpdf)"]
         StageAPI["Phase State Machine & Optimistic-Lock Orchestrator"]
-        TokenAPI["Short-Lived Token Minters (LiveKit JWT + Deepgram EU Key)"]
+        TokenAPI["Short-Lived Token Minter (LiveKit JWT)"]
         MemoryAPI["Session Memory Synthesizer & JSONL Exporter"]
     end
 
@@ -64,19 +64,17 @@ flowchart TB
         Supabase[("Supabase EU (Frankfurt)\nPostgres + Drizzle + Auth + Realtime + Storage")]
         Nebius["Nebius Token Factory (EU)\nOpen-Weight LLMs (Fast + Reasoning)"]
         LiveKit["LiveKit Cloud (EU Frankfurt)\nWebRTC Voice SFU"]
-        Deepgram["Deepgram EU (api.eu.deepgram.com)\nStreaming STT (No Training)"]
         Resend["Resend EU (Ireland)\nAuth Emails"]
     end
 
     UI --> RoomAPI & StageAPI & MemoryAPI & AuthAPI
     LKClient <--> LiveKit
-    DGClient --> Deepgram
-    DGClient -- "Final transcript chunks (userId + text)" --> SBClient & StageAPI
+    STTClient -- "Finished lines (text, duration, loudness)" --> StageAPI
     SBClient <--> Supabase
 
     RoomAPI & StageAPI & MemoryAPI --> Supabase
     StageAPI & MemoryAPI --> Nebius
-    TokenAPI --> LiveKit & Deepgram
+    TokenAPI --> LiveKit
     AuthAPI --> Supabase --> Resend
 ```
 
@@ -127,12 +125,13 @@ stateDiagram-v2
    - Solo students go directly to check-in. For groups the server chooses a correct respondent, using confidence to break ties. If nobody answered correctly, the group gets a guiding question without an assigned speaker.
    - Students discuss over live voice or chat before checking in.
 5. **`COMPREHENSION_CHECK`:** Quick 1-click confidence check (`Got it` / `Still fuzzy` / `Need another example`) + optional short restatement. Each student can submit one optional revision with feedback. Everyone must check in before the next concept. If anyone is unsure, offer a simpler problem, a different explanation or another peer discussion. The host can explicitly confirm continuing anyway. Practice and verification problems are optional. A deliberate early end remains available.
-6. **`SYNTHESIZING_MEMORY` → `COMPLETED`:** When the host ends the session (or finishes the agenda), the backend sends the full structured room record (concepts, submissions, chat, buffered voice transcripts, comprehension checks) to Nebius (Reasoning tier) to produce the validated **Session Memory JSON** and persist it to `session_memories`.
+6. **`SYNTHESIZING_MEMORY` → `COMPLETED`:** When the host ends the session (or finishes the agenda), the backend condenses any remaining speech, then sends the structured room record (concepts, submissions, chat, discussion summaries, comprehension checks) to Nebius (Reasoning tier) to produce the validated **Session Memory JSON** and persist it to `session_memories`.
 
 ### 4.3 Multi-User AI Triggers & Anti-Spam Rules
 How the AI stays aware of both **chat** and **spoken voice** without interrupting every sentence:
 - **Explicit `@AI` / "Ask AI" Button:** When hints are available, streams a response using the current problem, recent chat and voice, compact prior problem history and up to three relevant excerpts from the source material.
-- **Voice Transcript Buffering:** Final Deepgram utterances are appended to `voice_transcript_chunks` (and broadcast via Supabase Realtime). They do **not** trigger the AI on every utterance.
+- **Voice Transcript Buffering:** Finished lines go to `voice_utterances`. They never trigger the AI on their own and never appear in the room. Chat replies and nudges see only the last two minutes of raw speech plus the latest topic summary for the current concept.
+- **Discussion Summaries (token budget):** The Fast model condenses lines into `voice_summaries` when the room moves past a concept, after five minutes and 40+ words of discussion, at 1,500 words, or at the end. Students appear under per-call labels. Each note records concept grasp, task understanding, sticking points and counts of explanations, questions and replies. Memory synthesis reads these notes instead of transcripts.
 - **Smart Silence / Confusion Nudges:** During `PEER_EXPLAIN`, a client-driven heartbeat (debounced via server lock, e.g., every 20–30s when new transcript chunks arrived or after ~30s of silence/confusion signals) calls `POST /api/rooms/[id]/nudge`. The Fast model returns `{ shouldIntervene: boolean, message?: string, hintType?: ... }`. It only posts to chat when genuinely helpful (e.g., a misconception is repeated unchecked, or the group is stuck in silence).
 
 ---
@@ -144,16 +143,21 @@ How the AI stays aware of both **chat** and **spoken voice** without interruptin
 2. Next.js verifies the user is a member of `roomId` and mints a short-lived LiveKit JWT (`livekit-server-sdk`) scoped strictly to `roomId` with `identity = user.id` and `name = display_name`.
 3. Client connects directly to LiveKit Cloud (**EU Frankfurt**) via `livekit-client` (audio-only tracks).
 
-### 5.2 Live Transcription Feeding the AI (Deepgram EU)
-Why **client → Deepgram EU** (with server-minted short-lived keys) instead of proxying audio through Vercel:
-- Vercel serverless functions are not designed for long-lived audio WebSockets.
-- Each browser transcribing **its own local microphone stream** gives **100% accurate speaker attribution (`user_id`)** automatically—no diarization guesswork!
+### 5.2 On-Device Transcription Feeding the AI (Moonshine)
+- Each browser transcribes **its own microphone** before audio goes to LiveKit, so attribution (`user_id`) is exact. Two people talking at once produce two independent lines with overlapping times.
+- **Crosstalk:** A microphone can pick up a neighbour or a loudspeaker. When lines from different users overlap within 1.5 s and share at least 60% of the shorter line's words, the server keeps the louder capture and marks the other as an echo.
+- **Model registry:** [src/lib/speech.ts](src/lib/speech.ts) maps each language to a Moonshine model, version and file list. The room stores `speech_language`, defaulting to the host's browser language (English otherwise). The host can switch at any time and transcribing browsers reload the model. Swapping a model or adding a language is one registry entry. Engines live in `src/product/room/speech/engines.ts`.
+- **Voice activity:** An AudioWorklet with an adaptive noise floor runs while unmuted. It sends speaking/live states (speaking indicator and speaking time for everyone in voice, without audio or text) and forwards only speech, with 300 ms of lead-in, to the model worker. A second of silence after each segment lets the model close the line.
 - **Flow:**
-  1. Student opts into AI voice awareness (explicit consent banner/toggle).
-  2. Client requests a short-lived scoped Deepgram token from `POST /api/rooms/[id]/stt-token`.
-  3. Client opens a WebSocket directly to `wss://api.eu.deepgram.com/v1/listen?model=nova-2&smart_format=true&interim_results=true` (configured with Deepgram Model Improvement Program **opted out**).
-  4. Only **finalized** utterances (`is_final: true`) are posted to `POST /api/rooms/[id]/transcripts` (saved as `session_events` + broadcast over Supabase Realtime).
-  5. Raw audio is **never stored** in Supabase or anywhere else—only transient text transcripts (and only for rooms/users who enabled voice transcription).
+  1. Student joins voice, unmutes and confirms transcription (`POST /api/rooms/[code]/stt`, `consent: true`).
+  2. The browser loads the model into a Web Worker (cached in Cache Storage after the first download).
+  3. Each finished line is posted to `POST /api/rooms/[code]/utterance` with its duration and loudness.
+  4. Raw lines are deleted when the Memory is created. Summaries remain. Audio is never stored or sent.
+- **Known limit:** `@moonshine-ai/moonshine-wasm` 0.1.6 loads only a single `frontend.ort`. The German Small Streaming model ships only with a split frontend, so German transcription is disabled (`browser: false`) until a runtime release supports it.
+
+### 5.3 Private Discussion Evaluation
+- At the end, the server combines each student's notes and speaking counters into one `discussion_insights` row per member without another model call: grasp and task understanding per concept, sticking points, speaking time, share of the group's speaking time, turns, explanations, questions and replies.
+- Only that student can read it: in their Memory and on `/progress`, which aggregates concepts that sit, concepts that stick and participation per session. Hosts get no individual values.
 
 ---
 
@@ -276,9 +280,10 @@ Keep model IDs centralized in one config file (verify exact active slugs on your
 4. **Logged-In Capabilities:** Persistent cross-session **Memory Archive**, **"Continue from Past Memory"** when starting new rooms, JSON/Markdown export of their own Memories, and account settings (including `training_consent` & Delete Account).
 
 ### 8.2 EU (GDPR) Compliance Architecture Checklist
-- [x] **EU Infrastructure Pinning:** Vercel (`fra1`), Supabase (`eu-central-1`), Nebius (EU), LiveKit Cloud (EU Frankfurt), Deepgram (`api.eu.deepgram.com`), Resend (`eu-west-1`).
-- [x] **DPAs Signed / Accepted:** Enable standard GDPR Data Processing Addendums in Supabase, Vercel, LiveKit, Deepgram, Nebius, and Resend dashboards; disable Deepgram's Model Improvement Program.
-- [x] **Voice & STT Transparency:** Explicit UI notice + opt-in toggle before starting live transcription; raw audio is never recorded or stored.
+- [x] **EU Infrastructure Pinning:** Vercel (`fra1`), Supabase (`eu-central-1`), Nebius (EU), LiveKit Cloud (EU Frankfurt), Resend (`eu-west-1`). Speech recognition runs on the device.
+- [x] **DPAs Signed / Accepted:** Enable standard GDPR Data Processing Addendums in Supabase, Vercel, LiveKit, Nebius, and Resend dashboards.
+- [x] **Voice & STT Transparency:** Explicit UI notice + opt-in toggle before transcription; audio never leaves the device; transcripts reach only the AI and are deleted at session end. Speaking time is counted from voice activity for everyone in voice and shown only to that student.
+- [ ] **Speech model hosting & license:** Mirror the models in the EU (`SPEECH_MODEL_URL`) before launch. Clear the Moonshine Community License for non-English models before commercial use.
 - [x] **AI Training Consent Separation:** `profiles.training_consent` defaults to `false` (explicit opt-in required); core Memory features work identically whether opted in or out.
 - [x] **Irreversible Anonymization + PII Scrubbing:** Training JSONL export strips all direct/indirect identifiers and redacts PII in free text with no reversible lookup table.
 - [x] **Right to Erasure ("Delete My Data"):** `DELETE /api/account` cascades deletion of `profiles`, `user_memory_links`, and anonymizes/removes user references in `room_messages` and `session_events`, then deletes the `auth.users` record.
@@ -300,6 +305,7 @@ Keep model IDs centralized in one config file (verify exact active slugs on your
 | `/rooms/[code]` | Guest or Logged-in | **Live Study Room** (main interactive workspace). If visitor has no session yet, prompt for Display Name → silent guest login → enter room. |
 | `/memory` | Logged-in (Guests see upgrade prompt) | **Memory Archive & Knowledge Wiki:** searchable/filterable list of past sessions by subject/tag, plus aggregate view of the user's recurring strengths & weaknesses. |
 | `/memory/[id]` | Participant of that room (Guest for current session; Logged-in permanently) | **Session Memory Detail:** structured display of `concepts_covered`, `qa_pairs`, `misconceptions_resolved`, `peer_explanations`, personal `strengths`/`weaknesses`/`recommended_next_topics`, plus actions: **"Start New Session From This Memory"**, **Export JSON**, and *(for guests)* **"Claim Account to Keep Permanently"**. |
+| `/progress` | Logged-in (Guests see upgrade prompt) | **Learning profile:** the student's own discussion evaluations across sessions: concepts that sit, where it sticks, and participation per session. |
 | `/settings` | Logged-in | Display name, optional university field (future-ready), `training_consent` opt-in toggle (with clear anonymization explanation), and **"Delete Account & All Data"** action. |
 
 ### Live Study Room (`/rooms/[code]`) — Functional Regions & States
@@ -309,7 +315,8 @@ The room view must expose these functional capabilities (visual arrangement is u
    - Host-only controls: **Start Session**, **Advance Phase / Next Concept**, **End Session & Generate Memory**.
 2. **Voice & Transcription Controls:**
    - **Join / Leave Voice**, **Mute / Unmute Mic**, active audio level / speaking indicator per participant.
-   - **AI Voice Awareness (Live Transcription) Opt-In Toggle** with clear status indicator showing when speech is being transcribed to text for the AI (and a toggleable live transcript feed so students can see what the AI heard).
+   - **AI Voice Awareness (Live Transcription) Opt-In Toggle** with clear status indicator and model download progress. Transcripts are not shown in the room.
+   - Host-only **Speech language** selector. Everyone else sees the current language.
 3. **Interactive Study Stage (driven by `room.phase`):**
    - `LOBBY`: Displays generated study agenda concepts + waiting roster + optional PDF indicator.
    - `CONCEPT_INTRO`: Active concept title, brief AI framing, and current practice/diagnostic question.
@@ -342,7 +349,7 @@ colaminar/
 │   │   ├── settings/page.tsx
 │   │   └── api/
 │   │       ├── rooms/              # create, join, advance-phase, submit, nudge, transcripts, end
-│   │       ├── tokens/             # livekit, deepgram-eu
+│   │       ├── tokens/             # livekit
 │   │       ├── memory/             # list, detail, export-training (admin/cron)
 │   │       └── account/            # claim-guest, preferences, delete
 │   ├── db/
@@ -358,7 +365,7 @@ colaminar/
 │   │   ├── schemas/                # Shared Zod contracts (room, stage, memory-v1, events)
 │   │   ├── pdf/extract.ts          # Server-side PDF -> clean text extraction
 │   │   ├── supabase/               # server.ts, client.ts, middleware.ts
-│   │   └── voice/                  # livekit.ts, deepgram.ts
+│   │   └── voice/                  # livekit.ts (speech runs in the browser)
 │   └── modules/                    # Pure domain services (easy to extend later!)
 │       ├── session-engine/         # State machine transitions + optimistic locking
 │       ├── peer-matcher/           # In-room peer-explainer pairing (v1) + future cross-uni matcher
@@ -382,9 +389,8 @@ NEXT_PUBLIC_LIVEKIT_URL=
 LIVEKIT_API_KEY=
 LIVEKIT_API_SECRET=
 
-# Deepgram (EU Endpoint)
-DEEPGRAM_API_KEY=
-NEXT_PUBLIC_DEEPGRAM_WS_URL=wss://api.eu.deepgram.com/v1/listen
+# On-device speech models (optional EU mirror; defaults to https://download.moonshine.ai)
+SPEECH_MODEL_URL=
 
 # App
 NEXT_PUBLIC_APP_URL=http://localhost:3000
@@ -402,7 +408,7 @@ Clean parallel split so both developers (and your vibe-coding tools) rarely coll
   - Configure `src/lib/ai/nebius.ts` and verify active model IDs on your Nebius API key.
 - **Phase 2 — Parallel Core Build (Day 1 Afternoon – Day 2):**
   - **Dev A (Backend / AI Engine):** PDF text extraction, Study Plan generation, Phase State Machine (`LOBBY → DIAGNOSTIC_SUBMIT → PEER_EXPLAIN → COMPREHENSION_CHECK`), `@AI` streaming + nudge endpoint, End-of-Session Memory JSON synthesis + "Continue from Past Memory".
-  - **Dev B (Realtime / Voice / Auth):** Guest anonymous auth + 1-click account upgrade, Supabase Realtime sync (Presence + Broadcast + DB changes), LiveKit EU voice token & audio room hook, Deepgram EU opt-in STT streaming → transcript ingestion, Memory Archive & Settings/Delete Account routes.
+  - **Dev B (Realtime / Voice / Auth):** Guest anonymous auth + 1-click account upgrade, Supabase Realtime sync (Presence + Broadcast + DB changes), LiveKit EU voice token & audio room hook, on-device opt-in STT → utterance ingestion, Memory Archive & Settings/Delete Account routes.
 - **Phase 3 — UI Integration & Polish (Day 3):**
   - Plug in the UI AI's designed components against the Functional UI Contract ([Section 9](#9-functional-ui-contract-for-ui-design-ai)).
   - End-to-end 2-browser demo test: Guest + Logged-in student join via room code → upload sample PDF → talk on voice → submit conflicting answers → AI spotlights peer explainer → wrap up → inspect generated Memory JSON → start a 2nd room continuing from that Memory!
@@ -425,7 +431,7 @@ Clean parallel split so both developers (and your vibe-coding tools) rarely coll
 2. **Public Study Lobbies & Scheduled Sessions:**
    - Flip `rooms.visibility` to support `'public'` rooms indexed by `subject_tags` and university/course filters—already present in the `rooms` table.
 3. **Production Guardrails & Cost Control (Post-Hackathon Hardening):**
-   - Per-IP and per-user rate limiting (Upstash Redis EU or Postgres token bucket) on room creation, `@AI` triggers, and Deepgram/LiveKit token minting.
+   - Per-IP and per-user rate limiting (Upstash Redis EU or Postgres token bucket) on room creation, `@AI` triggers, utterances and LiveKit token minting.
    - Automated scheduled cleanup (Supabase `pg_cron`) purging unclaimed anonymous guest rooms/data older than 72 hours.
    - Self-hosted open-source LiveKit server on an EU VPS (e.g., Hetzner/Nebius) if voice minutes outgrow LiveKit Cloud's free tier.
 4. **Nebius Open-Weight Fine-Tuning Pipeline:**

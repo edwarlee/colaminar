@@ -11,7 +11,8 @@ import { requireMembership } from "./rooms";
 import { roomSnapshot } from "./snapshot";
 import { staleRoom } from "./store";
 import { saveSubmission } from "./submissions";
-import { enableTranscription, updateVoice } from "./voice";
+import { changeLanguage, enableTranscription, updateVoice } from "./voice";
+import { later, summarizeDiscussion } from "./discussion";
 
 async function applyStudyCommand(
   db: DB,
@@ -66,7 +67,7 @@ export async function runRoomCommand(
   if (!result.success) {
     if (result.error.issues[0]?.path[0] === "op")
       throw new Problem("Unknown room action.", 404);
-    if (operation === "stt-token")
+    if (operation === "stt")
       throw new Problem("Join voice and confirm transcription first.");
     throw result.error;
   }
@@ -85,6 +86,9 @@ export async function runRoomCommand(
     case "answer":
     case "check":
       await applyStudyCommand(db, room, me.id, command, body.version);
+      // A new concept closes the previous discussion. Summarize it without delaying the room.
+      if (command.op === "advance" || command.op === "problem")
+        later(() => summarizeDiscussion(db, room.id));
       break;
     case "chat":
       await sendChat(db, room, me.id, command.text);
@@ -94,12 +98,15 @@ export async function runRoomCommand(
       break;
     case "voice-token":
       return voiceToken(room.id, me);
-    case "stt-token":
+    case "stt":
       return enableTranscription(db, participant);
+    case "language":
+      await changeLanguage(db, room, me.id, command.language);
+      break;
     case "voice":
     case "signal":
     case "stop-stt":
-    case "transcripts":
+    case "utterance":
       await updateVoice(db, room, participant, command);
       break;
     default:

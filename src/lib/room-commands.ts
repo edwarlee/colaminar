@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { choices, agendaItem, formats } from "./contracts";
-import { textLimits } from "./config/limits";
+import { speechTiming, textLimits } from "./config/limits";
+import { speechLanguage } from "./speech";
 
 // The operation comes from the URL. Callers supply only the fields for that operation.
 // The room hook adds the observed version to study actions before sending them.
@@ -55,9 +56,16 @@ export const roomCommand = z.discriminatedUnion("op", [
       sdp: z.string().max(30_000),
     }),
   }),
-  z.object({ op: z.literal("stt-token"), consent: z.literal(true) }),
+  z.object({ op: z.literal("stt"), consent: z.literal(true) }),
   z.object({ op: z.literal("stop-stt") }),
-  z.object({ op: z.literal("transcripts"), text: messageText }),
+  // One finished line from the speaker's own browser. Audio never leaves the device.
+  z.object({
+    op: z.literal("utterance"),
+    text: z.string().trim().min(1).max(textLimits.utterance),
+    duration: z.number().int().min(0).max(speechTiming.maxUtteranceMs),
+    level: z.number().min(0).max(1),
+  }),
+  z.object({ op: z.literal("language"), language: speechLanguage }),
 ]);
 
 export type RoomCommand = z.infer<typeof roomCommand>;
@@ -79,5 +87,5 @@ export type StudyCommand = Extract<
 >;
 export type VoiceCommand = Extract<
   RoomCommand,
-  { op: "voice" | "signal" | "stop-stt" | "transcripts" }
+  { op: "voice" | "signal" | "stop-stt" | "utterance" }
 >;

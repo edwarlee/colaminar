@@ -68,7 +68,25 @@ test("PDF, two private students, voice, peer teaching, claim and continue", asyn
       )
       .toBe(true);
   }
+  // Transcription runs on the device. The test server uses the simulated engine.
+  await button(host, "Transcription off").click();
+  await button(host, "Enable transcription").click();
+  await expect(button(host, "Transcription on")).toBeVisible();
+  expect(await host.evaluate(() => crossOriginIsolated)).toBe(true);
+  await host
+    .getByRole("group", { name: "Speech language" })
+    .getByRole("button", { name: "Deutsch" })
+    .click();
+  await expect(student.getByText("Speech language · Deutsch")).toBeVisible();
+  await expect(button(host, "Transcription on")).toBeVisible();
+  expect(
+    (await call(student, room + "language", { language: "en" })).status(),
+  ).toBe(403);
+  expect(await (await call(student, room + "view")).text()).not.toContain(
+    "Simulated speech",
+  );
   await button(host, "Mute microphone").click();
+  await expect(button(host, "Transcription off")).toBeVisible();
   await button(student, "Leave voice").click();
   await button(host, "Leave voice").click();
   await button(student, "Conversation").click();
@@ -104,6 +122,8 @@ test("PDF, two private students, voice, peer teaching, claim and continue", asyn
   await button(host, "End and generate Memory").click();
   await expect(student.getByText("Your progress")).toBeVisible();
   await expect(host.getByText("Your progress")).toBeVisible();
+  for (const page of [host, student])
+    await expect(page.getByText("Your discussion")).toBeVisible();
   const id = host.url().split("/").at(-1)!;
   const [record] = await (await call(host, "memory/" + id)).json();
   expect(record.summary.participant_profiles).toHaveLength(1);

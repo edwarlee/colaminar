@@ -104,6 +104,7 @@ export function NewRoom() {
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
+          data.set("language", navigator.language);
           const file = data.get("pdf");
           if (file instanceof File && file.size > MAX_PDF_BYTES)
             return setError(`Choose a PDF up to ${MAX_PDF_MB} MB.`);

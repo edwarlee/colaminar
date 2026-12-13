@@ -16,12 +16,15 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 | Practice, verification and check-in gates | [NextProblem](../src/product/room/NextProblem.tsx) | [Readiness and generation lock](../src/modules/session-engine/progression.ts) |
 | Earlier questions and study material | [Context selection](../src/modules/session-engine/context.ts) | [Group chat](../src/modules/session-engine/conversation.ts) and [progress indicator](../src/product/Progress.tsx) |
 | Phase order, host or explainer permissions | [nextStep and transitions](../src/modules/session-engine/phases.ts) | [Command dispatch and permissions](../src/modules/session-engine/actions.ts) |
-| Chat, transcripts or AI nudges | [Conversation](../src/product/room/Conversation.tsx) | [Discussion context and streaming](../src/modules/session-engine/conversation.ts) |
+| Chat or AI nudges | [Conversation](../src/product/room/Conversation.tsx) | [Discussion context and streaming](../src/modules/session-engine/conversation.ts) |
 | AI wording or model choice | [Prompts](../src/lib/ai/prompts.ts) | [Model selection and validation](../src/lib/ai/models.ts) |
 | Planning and mastery | [Facilitator](../src/modules/session-engine/facilitator.ts) | [Structured output schemas](../src/lib/contracts.ts) |
 | Multiple-choice keys and grading | [Answer keys](../src/modules/session-engine/answer-keys.ts) | [Generation](../src/modules/session-engine/problems.ts) and [grading](../src/modules/session-engine/grading.ts) |
 | Answer review and peer selection | [Review transactions](../src/modules/session-engine/review.ts) | [Grading and speaker selection](../src/modules/session-engine/grading.ts) and [phase writes](../src/modules/session-engine/store.ts) |
-| Mic, WebRTC or speech | [Voice controls](../src/product/room/VoiceControls.tsx) and [audio session](../src/product/room/audio-session.ts) | [Voice commands](../src/modules/session-engine/voice.ts) and [provider tokens](../src/modules/voice-tokens.ts) |
+| Mic, WebRTC or speech language | [Voice controls](../src/product/room/VoiceControls.tsx) and [audio session](../src/product/room/audio-session.ts) | [Voice commands](../src/modules/session-engine/voice.ts) and [LiveKit tokens](../src/modules/voice-tokens.ts) |
+| Speech models, languages or engines | [Model registry](../src/lib/speech.ts) | [Voice activity](../src/product/room/speech/activity.ts), [engines](../src/product/room/speech/engines.ts) and [runtime copy](../scripts/vendor-speech.mjs) |
+| Transcripts, crosstalk, summaries or discussion evaluation | [Discussion](../src/modules/session-engine/discussion.ts) | [Summary prompt](../src/lib/ai/prompts.ts), [session end](../src/modules/session-engine/phases.ts) and [timing](../src/lib/config/limits.ts) |
+| Learning profile or personal discussion view | [Progress](../src/product/account/Progress.tsx) | [Discussion view](../src/product/memory/Discussion.tsx) and [personalized reads](../src/modules/memory/archive.ts) |
 | Sign-in, guest claim or profile | [Auth](../src/product/account/Auth.tsx) and [Settings](../src/product/account/Settings.tsx) | [Identity](../src/modules/identity.ts) and [account updates and erasure](../src/modules/account.ts) |
 | Memory content or access | [Synthesis](../src/modules/memory/synthesize.ts) | [Personalized reads](../src/modules/memory/archive.ts) and [Memory screens and download](../src/product/memory/) |
 | Training consent and export | [Operator export](../src/modules/memory/export-training.ts) | [Consent changes](../src/modules/account.ts) and [entry rules](../src/modules/session-engine/rooms.ts) |
@@ -36,6 +39,14 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 5. For a short answer, `startReview` uses `withGeneration` to check the roster under lock, call the reasoning model outside the transaction and publish only if the room version still matches. Student labels exist for a single call. An older multiple-choice problem without a key uses this path to recover a key from the question and options alone. The host can retry a failed review.
 6. `publishReview` uses `selectSpotlight` to choose a correct speaker for a group or to open discussion without assigning anyone. Solo students go straight to check-in. `REVIEW` in `nextStep` is an internal action. The database stays in `DIAGNOSTIC_SUBMIT` until the review commits.
 7. [Event writes](../src/modules/session-engine/store.ts) trigger Supabase refresh notifications. Clients fetch their own `roomSnapshot` and also poll. Only the viewer's own feedback, revision and private follow-ups appear after review. Keep follow-up threads out of shared chat, Memory synthesis and training exports.
+
+## Trace a spoken line
+
+1. While unmuted, [VoiceActivity](../src/product/room/speech/activity.ts) runs on the audio thread. It reports speaking and live states, which the server turns into speaking time in `speakingChange`. With transcription on, it forwards only speech, resampled to 16 kHz, to the engine.
+2. [openEngine](../src/product/room/speech/engines.ts) loads the room language's model from the [registry](../src/lib/speech.ts) into the Moonshine worker served from `public/vendor`. Browser tests use the simulated engine (`COLAMINAR_TEST=1`).
+3. Each finished line goes to `POST /api/rooms/{code}/utterance`. `saveUtterance` locks the room, drops crosstalk and stores the line in `voice_utterances`. Lines never appear in `roomSnapshot`.
+4. `summarizeDiscussion` runs after the response (`later`) or on advance. It condenses due lines into `voice_summaries` under per-call labels. `finishSession` forces the rest, passes summaries to Memory synthesis, stores `discussion_insights` and deletes the raw lines.
+5. `archive` joins only the viewer's own insight. The Memory detail and `/progress` render it.
 
 ## Adaptive questions
 

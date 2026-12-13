@@ -13,7 +13,10 @@ async function main() {
       : "Embedded PostgreSQL",
     "Study facilitator": config.ai ? "Nebius" : "Scripted practice",
     Voice: config.voice ? "LiveKit" : "Local WebRTC",
-    Transcription: config.stt ? "Deepgram EU (opt-in)" : "Unavailable",
+    Transcription:
+      config.speech.engine === "simulated"
+        ? "Simulated (tests)"
+        : "On-device Moonshine (opt-in) · models from " + config.speech.models,
   });
   console.log("Configuration only. No provider requests made.");
 }

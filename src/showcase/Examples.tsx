@@ -232,8 +232,9 @@ function Voice() {
       {consent && (
         <Dialog title="Enable transcription?" onDismiss={() => ask(false)}>
           <p>
-            In a live room, your speech would be turned into text for the AI and
-            shared in the room transcript. You can turn it off at any time.
+            In a live room, your speech would be transcribed on your device.
+            Audio never leaves it. Only the AI reads the text and gives you a
+            private evaluation. You can turn it off at any time.
           </p>
           <div className="cl-row">
             <Button
@@ -306,13 +307,28 @@ function Study() {
             : "Select how well you understand the explanation."}
         </p>
       </Panel>
+      <Panel title="Private discussion insight">
+        <p>Sample data. Only the student sees this.</p>
+        <p>
+          4 min 12 s spoken · 31% of the group&apos;s speaking time · 9 turns ·
+          3 explained · 2 asked · 4 replied
+        </p>
+        <span className="ds-meter" aria-hidden>
+          <span style={{ width: "31%" }} />
+        </span>
+        <h3>Eigenvalues</h3>
+        <p>Partly understood · Task understood</p>
+        <ul>
+          <li>Mixed up the sign of the eigenvalue with the length of v</li>
+        </ul>
+      </Panel>
     </>
   );
 }
 export function Examples({ page, notify }: { page: Page; notify: Notify }) {
   const [code, type] = useState(""),
     [show, toggle] = useState(false),
-    [tab, select] = useState<"Chat" | "Transcript">("Chat"),
+    [language, select] = useState<"en" | "de">("en"),
     [open, setOpen] = useState(false);
   if (page === "Buttons") return <Buttons notify={notify} detail />;
   if (page === "Participants")
@@ -376,19 +392,22 @@ export function Examples({ page, notify }: { page: Page; notify: Notify }) {
         />
       </Panel>
       <Panel title="Selection">
-        <Toggle checked={show} onChange={toggle} label="Show transcript" />
+        <Toggle checked={show} onChange={toggle} label="Transcription" />
         <Segmented
-          label="Discussion"
-          options={[{ value: "Chat" }, { value: "Transcript" }]}
-          value={tab}
+          label="Speech language"
+          options={[
+            { value: "en", label: "English" },
+            { value: "de", label: "Deutsch" },
+          ]}
+          value={language}
           onChange={select}
         />
         <p>
-          {tab === "Chat"
-            ? "Messages appear in the group chat."
-            : show
-              ? "Maya said “The sign changes the direction.”"
-              : "Turn on Show transcript to preview speech."}
+          {show
+            ? "Speech would be transcribed with the " +
+              (language === "en" ? "English" : "German") +
+              " model on this device."
+            : "Transcription is off."}
         </p>
       </Panel>
     </div>

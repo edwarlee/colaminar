@@ -162,6 +162,27 @@
 .study .room-head > div:first-child {
   flex: 1;
 }
+/* Speaking share. Fill passes contrast on the light and dark panel. The text carries the value. */
+.study .share-meter {
+  display: block;
+  height: 8px;
+  max-width: 320px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.study .share-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: light-dark(#1445cc, #5a8bff);
+}
+.study .session-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
 
 /* Study room, participants and stage */
 .study .workspace {

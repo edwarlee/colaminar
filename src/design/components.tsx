@@ -113,7 +113,7 @@ export function Segmented<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { value: T; icon?: ReactNode }[];
+  options: readonly { value: T; label?: string; icon?: ReactNode }[];
   onChange: (val: T) => void;
 }) {
   return (
@@ -122,12 +122,12 @@ export function Segmented<T extends string>({
         <button
           type="button"
           key={option.value}
-          title={option.value}
-          aria-label={option.value}
+          title={option.label ?? option.value}
+          aria-label={option.label ?? option.value}
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
         >
-          {option.icon ?? option.value}
+          {option.icon ?? option.label ?? option.value}
         </button>
       ))}
     </div>

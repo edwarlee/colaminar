@@ -10,6 +10,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/design/components";
 import { MathText } from "../math";
 import { downloadMemory } from "./download";
+import { DiscussionInsightView } from "./Discussion";
 
 export function Detail() {
   const { me, fail, config } = useApp(),
@@ -52,7 +53,7 @@ export function Detail() {
             <Button
               variant="secondary"
               key={format}
-              onClick={() => downloadMemory(memory, format)}
+              onClick={() => downloadMemory(memory, format, record.discussion)}
             >
               <Download size={18} />
               {format === "markdown" ? "Markdown" : "Export JSON"}
@@ -71,6 +72,9 @@ export function Detail() {
           items={profile.recommended_next_topics}
         />
       </section>
+      {record.discussion && (
+        <DiscussionInsightView insight={record.discussion} />
+      )}
       <section className="stack ruled">
         <h2>Concepts covered</h2>
         {memory.concepts_covered.map((c) => (

@@ -543,3 +543,18 @@
 .ds-demo {
   animation: cl-arrive var(--reveal) var(--ease);
 }
+/* Speaking share, as in the learning profile. The text carries the value. */
+.ds-meter {
+  display: block;
+  height: 8px;
+  max-width: 320px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ds-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: light-dark(#1445cc, #5a8bff);
+}

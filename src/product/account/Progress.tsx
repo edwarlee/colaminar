@@ -1,0 +1,109 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { RecordView } from "@/lib/contracts";
+import { api } from "../client";
+import { Claim, Page, useApp } from "../shell";
+import { ObservationList } from "../memory/ObservationList";
+import {
+  graspLabels,
+  participationSummary,
+  ShareMeter,
+  speakingTime,
+} from "../memory/Discussion";
+
+// The student's own spoken-discussion record across sessions. Built from private evaluations only.
+export function Progress() {
+  const { me, fail } = useApp();
+  const [records, setRecords] = useState<RecordView[]>();
+  useEffect(() => {
+    if (me && !me.guest)
+      api<RecordView[]>("memory").then(setRecords).catch(fail);
+  }, [me]);
+  if (!me || me.guest)
+    return (
+      <Page title="Learning profile">
+        <p>Follow your understanding and participation across sessions.</p>
+        {me ? (
+          <Claim />
+        ) : (
+          <Link className="cl-button cl-primary" href="/auth">
+            Sign in
+          </Link>
+        )}
+      </Page>
+    );
+  if (!records)
+    return (
+      <Page title="Learning profile">
+        <p>Loading your sessions…</p>
+      </Page>
+    );
+  const sessions = records.filter((r) => r.discussion);
+  // Newest first, so the first evidence seen for a concept is the latest.
+  const latest = new Map<
+    string,
+    { grasp: string; points: string[]; title: string }
+  >();
+  for (const { discussion, summary } of sessions)
+    for (const concept of discussion!.concepts)
+      if (concept.grasp !== "not shown" && !latest.has(concept.name))
+        latest.set(concept.name, {
+          grasp: concept.grasp,
+          points: concept.sticking_points,
+          title: summary.session_title,
+        });
+  const solid = [...latest].filter(([, c]) => c.grasp === "solid");
+  const open = [...latest].filter(([, c]) => c.grasp !== "solid");
+  return (
+    <Page title="Learning profile" wide>
+      <p>
+        What your spoken discussions show about your understanding and how you
+        take part. Only you can see this page.
+      </p>
+      {!sessions.length ? (
+        <p>
+          Join voice in your next session. Turn on transcription for notes on
+          your understanding.
+        </p>
+      ) : (
+        <>
+          <div className="split ruled">
+            <ObservationList
+              title="Concepts that sit"
+              items={solid.map(([name, c]) => name + " · " + c.title)}
+            />
+            <ObservationList
+              title="Where it sticks"
+              items={open.map(
+                ([name, c]) =>
+                  name +
+                  " · " +
+                  graspLabels[c.grasp as keyof typeof graspLabels] +
+                  (c.points.length ? ": " + c.points.join("; ") : ""),
+              )}
+            />
+          </div>
+          <section className="stack ruled">
+            <h2>Participation by session</h2>
+            <div>
+              {sessions
+                .slice(0, 12)
+                .map(({ id, date, summary, discussion }) => (
+                  <Link key={id} href={"/memory/" + id} className="session-row">
+                    <strong>{summary.session_title}</strong>
+                    <span className="small">
+                      {new Date(date).toLocaleDateString()} ·{" "}
+                      {speakingTime(discussion!.participation.spoken_seconds)}{" "}
+                      spoken · {participationSummary(discussion!.participation)}
+                    </span>
+                    <ShareMeter share={discussion!.participation.share} />
+                  </Link>
+                ))}
+            </div>
+          </section>
+        </>
+      )}
+    </Page>
+  );
+}

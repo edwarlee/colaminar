@@ -15,6 +15,9 @@ import {
   events,
   links,
   signals,
+  summaries,
+  insights,
+  utterances,
   type StudyRoom,
 } from "@/db/schema";
 import { Problem } from "@/lib/contracts";
@@ -24,6 +27,7 @@ import { sameVersion, staleRoom, transition, currentConcept } from "./store";
 import { keysForPlan } from "./answer-keys";
 import { startReview } from "./review";
 import { synthesizeMemory } from "../memory/synthesize";
+import { discussionInsights, summarizeDiscussion } from "./discussion";
 
 // Keep the normal concept cycle separate from model calls and database writes.
 export function nextStep(room: Pick<StudyRoom, "phase" | "idx" | "plan">) {
@@ -248,13 +252,22 @@ export async function finishSession(
       .from(events)
       .where(eq(events.room, generating.id))
       .orderBy(events.id);
+    // Condense the remaining speech so Memory reads notes instead of transcripts.
+    await summarizeDiscussion(db, generating.id, true);
+    const discussion = await db
+      .select()
+      .from(summaries)
+      .where(eq(summaries.room, generating.id))
+      .orderBy(summaries.id);
     const summary = await synthesizeMemory(
       generating,
       members,
       rows,
       chat,
       log,
+      discussion,
     );
+    const evaluations = await discussionInsights(db, generating);
     await db.transaction(async (tx) => {
       await transition(tx, generating, "COMPLETED", { ended: new Date() });
       const [saved] = await tx
@@ -268,10 +281,13 @@ export async function finishSession(
           personal,
         })),
       );
+      if (evaluations.length) await tx.insert(insights).values(evaluations);
+      // Only the summaries outlive the session. Raw lines are deleted with it.
+      await tx.delete(utterances).where(eq(utterances.room, generating.id));
       await tx.delete(signals).where(eq(signals.room, generating.id));
       await tx
         .update(participants)
-        .set({ voice: "off", stt: false })
+        .set({ voice: "off", stt: false, speakingSince: null })
         .where(eq(participants.room, generating.id));
     });
   } catch (error) {

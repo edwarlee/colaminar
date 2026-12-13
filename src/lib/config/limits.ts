@@ -14,6 +14,24 @@ export const textLimits = {
   answer: 6_000,
   takeaway: 600,
   message: 4_000,
+  utterance: 1_200,
+} as const;
+
+// On-device transcription, overlap handling and discussion summaries.
+export const speechTiming = {
+  // A finished line can span at most this long. Longer reports are rejected.
+  maxUtteranceMs: 60_000,
+  // Bounds one speaking interval when a client never reports the end of speech.
+  maxSpeakingMs: 120_000,
+  // Lines from different microphones that overlap this closely and read alike are crosstalk.
+  echoWindowMs: 15_000,
+  echoToleranceMs: 1_500,
+  echoSimilarity: 0.6,
+  // Summaries run when a concept changes, the session ends or enough discussion collects.
+  summaryEveryMs: 300_000,
+  summaryCooldownMs: 60_000,
+  summaryMinWords: 40,
+  summaryMaxWords: 1_500,
 } as const;
 
 // Realtime notifications supplement polling. Keep the online window longer than both.

@@ -10,7 +10,6 @@ export function joinRoom(code: string) {
 type RoomResponses = {
   view: RoomView;
   "voice-token": { url: string; token: string };
-  "stt-token": { token: string };
 };
 type ResponseFor<Op> = Op extends keyof RoomResponses
   ? RoomResponses[Op]

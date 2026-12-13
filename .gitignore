@@ -178,3 +178,6 @@ CLAUDE.local.md
 .colaminar*/
 # Local operator exports
 *.jsonl
+
+# On-device speech runtime, copied from node_modules by scripts/vendor-speech.mjs
+public/vendor/

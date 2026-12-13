@@ -2,25 +2,41 @@ import { and, eq, lt } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
   participants,
+  rooms,
   signals,
   type StudyRoom,
   type Participant,
 } from "@/db/schema";
 import { config } from "@/lib/config/server";
 import { Problem } from "@/lib/contracts";
+import type { SpeechLanguage } from "@/lib/speech";
 import type { VoiceCommand } from "@/lib/room-commands";
-import { membership, postMessage } from "./store";
-import { speechToken } from "../voice-tokens";
+import { membership, recordEvent } from "./store";
+import { saveUtterance, speakingChange } from "./discussion";
 
+// Consent only. The browser downloads its model and transcribes locally.
 export async function enableTranscription(db: DB, participant: Participant) {
   if (participant.voice === "off")
     throw new Problem("Join voice and confirm transcription first.");
-  const grant = await speechToken();
   await db
     .update(participants)
     .set({ stt: true })
     .where(membership(participant.room, participant.user));
-  return grant;
+  return {};
+}
+
+// The host may switch at any time. Transcribing browsers load the matching model.
+export async function changeLanguage(
+  db: DB,
+  room: StudyRoom,
+  userId: string,
+  language: SpeechLanguage,
+) {
+  if (room.host !== userId)
+    throw new Problem("Only the host can change the speech language.", 403);
+  if (room.language === language) return;
+  await db.update(rooms).set({ language }).where(eq(rooms.id, room.id));
+  await recordEvent(db, room, "language", userId, { language });
 }
 
 export async function updateVoice(
@@ -36,7 +52,11 @@ export async function updateVoice(
       const { voice } = command;
       await db
         .update(participants)
-        .set({ voice, ...(voice === "off" ? { stt: false } : {}) })
+        .set({
+          voice,
+          ...(voice === "off" ? { stt: false } : {}),
+          ...speakingChange(participant, voice),
+        })
         .where(member);
       if (voice === "off")
         await db
@@ -63,10 +83,10 @@ export async function updateVoice(
     case "stop-stt":
       await db.update(participants).set({ stt: false }).where(member);
       break;
-    case "transcripts":
+    case "utterance":
       if (!participant.stt || !["live", "speaking"].includes(participant.voice))
         throw new Problem("Transcription is off.");
-      await postMessage(db, room, "voice", command.text, userId);
+      await saveUtterance(db, room, participant, command);
       break;
   }
 }

@@ -9,6 +9,7 @@ import {
   timestamp,
   serial,
   index,
+  real,
 } from "drizzle-orm/pg-core";
 import type {
   PersonalWork,
@@ -17,7 +18,10 @@ import type {
   Pairing,
   Plan,
   Phase,
+  DiscussionSummary,
+  DiscussionInsight,
 } from "@/lib/contracts";
+import type { SpeechLanguage } from "@/lib/speech";
 
 const id = () => uuid("id").defaultRandom().primaryKey(),
   time = (name = "created_at") =>
@@ -71,6 +75,11 @@ export const rooms = pgTable("rooms", {
   nudged: time("nudged_at"),
   ended: timestamp("ended_at", { withTimezone: true }),
   excluded: boolean("training_excluded").default(false).notNull(),
+  language: text("speech_language")
+    .$type<SpeechLanguage>()
+    .notNull()
+    .default("en"),
+  summarized: timestamp("summarized_at", { withTimezone: true }),
 }).enableRLS();
 const room = () =>
   uuid("room_id")
@@ -87,6 +96,10 @@ export const participants = pgTable(
     seen: time("last_seen"),
     voice: text("voice").notNull().default("off"),
     stt: boolean("voice_transcription_consent").notNull().default(false),
+    // Voice activity counts for everyone in voice. It never stores audio or text.
+    spokenMs: integer("spoken_ms").notNull().default(0),
+    turns: integer("speaking_turns").notNull().default(0),
+    speakingSince: timestamp("speaking_since", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.room, t.user] })],
 ).enableRLS();
@@ -173,6 +186,49 @@ export const signals = pgTable("local_signals", {
   created: time(),
 }).enableRLS();
 
+// Raw lines from consenting speakers. Deleted when the session completes.
+export const utterances = pgTable(
+  "voice_utterances",
+  {
+    id: id(),
+    room: room(),
+    user: user(),
+    idx: integer("concept_id").notNull(),
+    text: text("content").notNull(),
+    started: timestamp("started_at", { withTimezone: true }).notNull(),
+    ended: timestamp("ended_at", { withTimezone: true }).notNull(),
+    level: real("level").notNull(),
+    echo: boolean("is_echo").notNull().default(false),
+    summarized: boolean("is_summarized").notNull().default(false),
+  },
+  (t) => [index().on(t.room, t.ended)],
+).enableRLS();
+
+// Server-only model notes. Never returned by the API.
+export const summaries = pgTable(
+  "voice_summaries",
+  {
+    id: serial("id").primaryKey(),
+    room: room(),
+    idx: integer("concept_id").notNull(),
+    summary: jsonb("summary_json").$type<DiscussionSummary>().notNull(),
+    created: time(),
+  },
+  (t) => [index().on(t.room, t.id)],
+).enableRLS();
+
+export const insights = pgTable(
+  "discussion_insights",
+  {
+    room: room(),
+    user: user(),
+    insight: jsonb("insight_json").$type<DiscussionInsight>().notNull(),
+    created: time(),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.user] })],
+).enableRLS();
+
 export type Participant = typeof participants.$inferSelect;
+export type Utterance = typeof utterances.$inferSelect;
 export type Answer = typeof answers.$inferSelect;
 export type StudyRoom = typeof rooms.$inferSelect;

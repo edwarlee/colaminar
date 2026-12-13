@@ -82,12 +82,9 @@ test("voice and transcription require distinct commands and explicit consent", (
     { op: "voice", voice: "live" },
   );
   for (const consent of [undefined, false, "true"])
-    assert.equal(
-      roomCommand.safeParse({ op: "stt-token", consent }).success,
-      false,
-    );
+    assert.equal(roomCommand.safeParse({ op: "stt", consent }).success, false);
   assert.equal(
-    roomCommand.safeParse({ op: "stt-token", consent: true }).success,
+    roomCommand.safeParse({ op: "stt", consent: true }).success,
     true,
   );
 });

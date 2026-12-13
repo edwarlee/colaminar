@@ -1,9 +1,10 @@
-import { and, eq, desc, lt } from "drizzle-orm";
+import { and, eq, desc, lt, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "@/db";
 import { rooms, messages, type StudyRoom } from "@/db/schema";
 import { Problem } from "@/lib/contracts";
 import { roomTiming } from "@/lib/config/limits";
+import { lastSpoken, spokenContext } from "./discussion";
 import { sharedContext } from "./context";
 import { reply, structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
@@ -13,23 +14,24 @@ async function discussionContext(db: DB, room: StudyRoom) {
   const recent = await db
     .select()
     .from(messages)
-    .where(eq(messages.room, room.id))
+    .where(and(eq(messages.room, room.id), ne(messages.kind, "voice")))
     .orderBy(desc(messages.created))
     .limit(40);
+  // Raw speech only for the last minutes. Earlier discussion arrives as a summary.
+  const spoken = await spokenContext(db, room);
+  const timeline = [
+    ...recent.map((m) => ({ at: m.created, kind: m.kind, text: m.text })),
+    ...spoken.recent.map((u) => ({ at: u.ended, kind: "voice", text: u.text })),
+  ]
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .slice(-20);
   return {
-    ...sharedContext(room, recent[0]?.text ?? ""),
-    discussion: recent
-      .reverse()
-      .filter(
-        (m) =>
-          m.kind !== "voice" ||
-          Date.now() - m.created.getTime() < roomTiming.voiceContextMs,
-      )
-      .slice(-20)
-      .map(({ kind, text }, i, rows) => ({
-        kind,
-        text: text.slice(0, i === rows.length - 1 ? 4000 : 500),
-      })),
+    ...sharedContext(room, timeline.at(-1)?.text ?? ""),
+    spoken_summary: spoken.summary,
+    discussion: timeline.map(({ kind, text }, i, rows) => ({
+      kind,
+      text: text.slice(0, i === rows.length - 1 ? 4000 : 500),
+    })),
   };
 }
 async function streamReply(db: DB, room: StudyRoom) {
@@ -97,8 +99,12 @@ export async function maybeNudge(db: DB, room: StudyRoom) {
     .orderBy(desc(messages.created))
     .limit(1);
   if (last?.kind === "ai") return;
-  const silent =
-    Date.now() - last.created.getTime() > roomTiming.nudgeCooldownMs;
+  // Speech counts as activity even though it never appears in chat.
+  const activity = Math.max(
+    last?.created.getTime() ?? 0,
+    (await lastSpoken(db, room.id))?.getTime() ?? 0,
+  );
+  const silent = Date.now() - activity > roomTiming.nudgeCooldownMs;
   const nudge = await structured(
     z.object({
       shouldIntervene: z.boolean(),

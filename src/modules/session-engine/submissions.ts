@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
 import type { DB } from "@/db";
-import { answers, participants, rooms, type StudyRoom } from "@/db/schema";
+import { answers, participants, type StudyRoom } from "@/db/schema";
 import { Problem } from "@/lib/contracts";
 import type { StudyCommand } from "@/lib/room-commands";
-import { currentConcept, recordEvent, sameVersion, staleRoom } from "./store";
-import { advancePhase } from "./phases";
+import { currentConcept, recordEvent, lockRoom, staleRoom } from "./store";
+import { gradeChoice } from "./grading";
+import { answerKey } from "./answer-keys";
+import { startReview, finishChoiceReview } from "./review";
 
 type Submission = Extract<StudyCommand, { op: "answer" | "check" }>;
 
@@ -28,16 +30,23 @@ export async function saveSubmission(
     throw new Problem("Choose one of the listed answers.");
 
   // Serialize with joins and phase changes so only the last answer triggers discussion.
-  const everyoneAnswered = await db.transaction(async (tx) => {
-    const [current] = await tx
-      .select()
-      .from(rooms)
-      .where(sameVersion(room))
-      .for("update");
-    if (!current) staleRoom();
-    const insert = tx
-      .insert(answers)
-      .values({ user: userId, room: room.id, idx: room.idx, ...value });
+  const needsReview = await db.transaction(async (tx) => {
+    const current = await lockRoom(tx, room);
+    const key = answerKey(current);
+    const evaluation =
+      key && command.op === "answer"
+        ? gradeChoice(
+            { user: userId, answer: command.answer, level: command.level },
+            key,
+          )
+        : undefined;
+    const insert = tx.insert(answers).values({
+      user: userId,
+      room: room.id,
+      idx: room.idx,
+      evaluation,
+      ...value,
+    });
     if (op === "answer") {
       const saved = await insert.onConflictDoNothing().returning();
       if (!saved.length) throw new Problem("Your answer is already saved.");
@@ -55,7 +64,10 @@ export async function saveSubmission(
       participants,
       eq(participants.room, room.id),
     );
-    return submitted === rosterSize;
+    if (submitted !== rosterSize) return false;
+    if (!key) return true;
+    await finishChoiceReview(tx, current, key);
+    return false;
   });
-  if (everyoneAnswered) await advancePhase(db, room);
+  if (needsReview) await startReview(db, room);
 }

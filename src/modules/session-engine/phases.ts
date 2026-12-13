@@ -1,15 +1,10 @@
 import { makeProblem, editAgenda } from "./problems";
-import {
-  requireAnswers,
-  readiness,
-  withGeneration,
-  recap,
-} from "./progression";
+import { readiness, withGeneration, recap } from "./progression";
 import { prompts } from "@/lib/ai/prompts";
 import { structured } from "@/lib/ai/models";
 import { z } from "zod";
 import type { StudyCommand } from "@/lib/room-commands";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
   rooms,
@@ -22,46 +17,13 @@ import {
   signals,
   type StudyRoom,
 } from "@/db/schema";
-import { phaseLabels, Problem, type Phase } from "@/lib/contracts";
+import { Problem } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import { roomTiming } from "@/lib/config/limits";
-import {
-  sameVersion,
-  staleRoom,
-  postMessage,
-  recordEvent,
-  currentConcept,
-} from "./store";
-import { chooseExplainer } from "./facilitator";
+import { sameVersion, staleRoom, transition, currentConcept } from "./store";
+import { keysForPlan } from "./answer-keys";
+import { startReview } from "./review";
 import { synthesizeMemory } from "../memory/synthesize";
-
-async function transition(
-  db: DB,
-  room: StudyRoom,
-  phase: Phase,
-  extra: Partial<Pick<StudyRoom, "idx" | "spotlight" | "ended" | "plan">> = {},
-) {
-  const [next] = await db
-    .update(rooms)
-    .set({
-      phase,
-      plan: room.plan,
-      changed: new Date(),
-      nudged: new Date(),
-      version: room.version + 1,
-      ...extra,
-    })
-    .where(sameVersion(room))
-    .returning();
-  if (!next) staleRoom();
-  await postMessage(
-    db,
-    next,
-    "system",
-    phaseLabels[phase] + " · " + next.plan.concepts[next.idx].name,
-  );
-  return next;
-}
 
 // Keep the normal concept cycle separate from model calls and database writes.
 export function nextStep(room: Pick<StudyRoom, "phase" | "idx" | "plan">) {
@@ -72,7 +34,8 @@ export function nextStep(room: Pick<StudyRoom, "phase" | "idx" | "plan">) {
     case "CONCEPT_INTRO":
       return { phase: "DIAGNOSTIC_SUBMIT", idx } as const;
     case "DIAGNOSTIC_SUBMIT":
-      return { phase: "PEER_EXPLAIN", idx } as const;
+      // Review decides between peer discussion and a solo check-in under lock.
+      return { phase: "REVIEW", idx } as const;
     case "PEER_EXPLAIN":
       return { phase: "COMPREHENSION_CHECK", idx } as const;
     case "COMPREHENSION_CHECK":
@@ -96,14 +59,7 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
     );
   if (next.phase === "SYNTHESIZING_MEMORY")
     return finishSession(db, room, true, override);
-  if (next.phase === "PEER_EXPLAIN")
-    return withGeneration(
-      db,
-      room,
-      "Reviewing everyone’s answers",
-      (active) => startDiscussion(db, active),
-      (tx) => requireAnswers(tx, room),
-    );
+  if (next.phase === "REVIEW") return startReview(db, room);
   if (next.phase === "CONCEPT_INTRO") {
     let score: number | undefined;
     return withGeneration(
@@ -115,16 +71,19 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
         if (room.phase === "COMPREHENSION_CHECK")
           plan.concepts[room.idx].recap = await recap(db, room);
         const item = plan.concepts[next.idx];
-        if (!hasUsableProblem(item))
-          plan.concepts[next.idx] = await makeProblem(
-            active,
-            next.idx,
-            item.format ?? "Auto",
-            undefined,
-            score,
-          );
+        const generated = hasUsableProblem(item)
+          ? undefined
+          : await makeProblem(
+              active,
+              next.idx,
+              item.format ?? "Auto",
+              undefined,
+              score,
+            );
+        if (generated) plan.concepts[next.idx] = generated.concept;
         await db.transaction((tx) =>
           transition(tx, active, next.phase, {
+            answerKeys: keysForPlan(plan, active.answerKeys, generated),
             idx: next.idx,
             plan,
             spotlight: null,
@@ -148,7 +107,12 @@ export async function changeAgenda(
   if (cmd.op === "agenda") {
     if (room.phase !== "LOBBY") staleRoom();
     const plan = editAgenda(room.plan, cmd.items, cmd.minutes);
-    return db.transaction((tx) => transition(tx, room, "LOBBY", { plan }));
+    return db.transaction((tx) =>
+      transition(tx, room, "LOBBY", {
+        plan,
+        answerKeys: keysForPlan(plan, room.answerKeys),
+      }),
+    );
   }
   if (cmd.op === "revisit") {
     if (room.phase !== "COMPREHENSION_CHECK") staleRoom();
@@ -219,22 +183,23 @@ export async function changeAgenda(
       const plan = active.plan;
       const target = plan.concepts[cmd.index];
       const kind = cmd.kind === "Replace" ? target.practice : cmd.kind;
-      const item = await makeProblem(
+      const generated = await makeProblem(
         active,
         cmd.index,
         cmd.format,
         kind,
         score,
       );
-      if (replace) plan.concepts[cmd.index] = item;
+      if (replace) plan.concepts[cmd.index] = generated.concept;
       else {
         target.recap = await recap(db, room);
         // Insert only ahead of the current cursor. Past answers retain stable indices.
-        plan.concepts.splice(room.idx + 1, 0, item);
+        plan.concepts.splice(room.idx + 1, 0, generated.concept);
       }
       await db.transaction((tx) =>
         transition(tx, active, replace ? room.phase : "CONCEPT_INTRO", {
           plan,
+          answerKeys: keysForPlan(plan, active.answerKeys, generated),
           idx: replace ? room.idx : room.idx + 1,
           spotlight: null,
         }),
@@ -244,24 +209,6 @@ export async function changeAgenda(
       if (!replace) score = await readiness(tx, room, true);
     },
   );
-}
-
-async function startDiscussion(db: DB, room: StudyRoom) {
-  const entries = await db.select().from(answers).where(currentConcept(room));
-  const { evaluations, ...spotlight } = await chooseExplainer(room, entries);
-  return db.transaction(async (tx) => {
-    const updated = await transition(tx, room, "PEER_EXPLAIN", { spotlight });
-    for (const evaluation of evaluations) {
-      if (entries.some((a) => a.user === evaluation.user_id))
-        await tx
-          .update(answers)
-          .set({ evaluation })
-          .where(
-            and(currentConcept(room), eq(answers.user, evaluation.user_id)),
-          );
-    }
-    await recordEvent(tx, updated, "pair", null, spotlight);
-  });
 }
 
 // Commit the busy phase first. Generate outside the transaction, then publish

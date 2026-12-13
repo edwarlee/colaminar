@@ -71,7 +71,7 @@ async function verify() {
   );
   await db.update(rooms).set({ excluded: true });
   assert.equal((await trainingRows(db).next()).value, undefined);
-  await client.close();
+
   process.env.COLAMINAR_MODE = "connected";
   for (const k of [
     "NEXT_PUBLIC_SUPABASE_URL",
@@ -120,8 +120,66 @@ async function verify() {
     42,
   );
   assert.equal(calls, 2);
+
+  // The provider is enabled. A keyed review must never contact it, even on the last answer.
+  const { saveSubmission } =
+    await import("../src/modules/session-engine/submissions");
+  const { keysForPlan } =
+    await import("../src/modules/session-engine/answer-keys");
+  const { roomSnapshot } =
+    await import("../src/modules/session-engine/snapshot");
+  const concept = {
+    name: "Arithmetic",
+    difficulty: "easy",
+    intro: "Consider addition.",
+    question: "What is 2 + 2?",
+    options: ["3", "4", "5", "6"],
+  };
+  const key = {
+    answer: "4",
+    explanation: "private explanation",
+    hint: "private hint",
+  };
+  const plan = { ...r.plan, concepts: [concept], mode: "Exam" as const };
+  const [active] = await db
+    .update(rooms)
+    .set({
+      plan,
+      answerKeys: keysForPlan(plan, {}, { concept, key }),
+      phase: "DIAGNOSTIC_SUBMIT",
+    })
+    .where(eq(rooms.id, r.id))
+    .returning();
+  const [host] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.id, ids[0]));
+  await saveSubmission(db, active, ids[0], {
+    op: "answer",
+    answer: "4",
+    level: 1,
+  });
+  const waiting = await roomSnapshot(db, active, host, 0);
+  assert.equal(waiting.personal, undefined);
+  assert.doesNotMatch(
+    JSON.stringify(waiting),
+    /answerKeys|private explanation|private hint/,
+  );
+  await saveSubmission(db, active, ids[1], {
+    op: "answer",
+    answer: "5",
+    level: 5,
+  });
+  const [reviewed] = await db.select().from(rooms).where(eq(rooms.id, r.id));
+  const view = await roomSnapshot(db, reviewed, host, 0);
+  assert.equal(view.phase, "PEER_EXPLAIN");
+  assert.equal(view.spotlight?.explainer, ids[0]);
+  assert.equal(view.personal?.feedback?.verdict, "Correct");
+  assert.equal(view.version, active.version + 1);
+  assert.equal(calls, 2);
+  await client.close();
   console.log(
-    "Passed migration, consent, configuration and simulated Nebius repair checks.",
+    "Passed migration, consent, configuration, simulated Nebius repair and provider-free multiple-choice grading checks.",
   );
 }
 verify().catch((e) => {

@@ -220,6 +220,7 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
 function PeerExplanation({ room, userId, act }: StageProps) {
   const { busy, config } = useApp();
   const isHost = room.host === userId;
+  const solo = room.members.length === 1;
   const speaker = room.members.find(
     (member) => member.id === room.spotlight?.explainer,
   );
@@ -230,11 +231,13 @@ function PeerExplanation({ room, userId, act }: StageProps) {
         {speaker && <ParticipantAvatar member={speaker} />}
         <div>
           <h2>
-            {speaker
-              ? speaker.id === userId
-                ? "Your turn to explain"
-                : speaker.name + "’s turn"
-              : "Work it out together"}
+            {solo
+              ? "Another explanation"
+              : speaker
+                ? speaker.id === userId
+                  ? "Your turn to explain"
+                  : speaker.name + "’s turn"
+                : "Work it out together"}
           </h2>
           <p className="small">
             {room.spotlight.partners

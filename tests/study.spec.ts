@@ -180,16 +180,17 @@ test("eight seats, concurrent host actions and a full solo agenda", async ({
       answer: "I don't know",
       level: 1,
     });
-    const peer = await view();
-    expect(peer.spotlight.explainer).toBeNull();
-    await call(page, path + "advance", { version: peer.version });
+    const solo = await view();
+    expect(solo.phase).toBe("COMPREHENSION_CHECK");
+    expect(solo.spotlight).toBeNull();
+    expect(solo.personal.feedback.verdict).toBe("Self-review");
     await call(page, path + "check", {
-      version: peer.version + 1,
+      version: solo.version,
       check: "Still fuzzy",
       takeaway: "",
     });
     await call(page, path + "advance", {
-      version: peer.version + 1,
+      version: solo.version,
       override: true,
     });
   }
@@ -284,6 +285,12 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   await expect(host.getByText("1/2 submitted")).toBeVisible();
   const before = await view();
   expect(before.personal).toBeUndefined();
+  for (const snapshot of [before, await view(peer)]) {
+    expect(JSON.stringify(snapshot)).not.toMatch(
+      /answerKeys|answer_keys|known result|simplest possible case|"correct"|"explanation"|"hint"/i,
+    );
+    expect(snapshot.spotlight).toBeNull();
+  }
   expect(
     (await call(host, path + "advance", { version: before.version })).ok(),
   ).toBeFalsy();
@@ -296,6 +303,11 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
     answer: "Repeat the definition",
   });
   await expect(host.getByText("Your feedback")).toBeVisible();
+  const reviewed = await view();
+  expect(reviewed.version).toBe(before.version + 1);
+  expect(reviewed.personal.feedback.verdict).toBe("Correct");
+  expect(reviewed.spotlight.explainer).toBe(reviewed.host);
+  expect((await view(peer)).personal.feedback.verdict).toBe("Incorrect");
   await host.getByText("Ask a private follow-up").click();
   await host.getByLabel("Private question").fill("private message here");
   await button(host, "Ask privately").click();
@@ -379,4 +391,65 @@ test("host can replace an incomplete saved question before opening answers", asy
   await expect(page.locator(".stage ol li")).toHaveCount(4);
   await button(page, "Open private answers").click();
   await expect(page.getByText("Choose one answer")).toBeVisible();
+});
+
+test("solo multiple choice goes straight to feedback and check-in, even after an agenda reorder", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await call(page, "auth", { action: "guest", name: "Solo" });
+  const result = await page.request.post("/api/rooms", {
+    headers,
+    multipart: { topic: "Limits", format: "Multiple choice" },
+  });
+  const path = "rooms/" + (await result.json()).code;
+  const view = async () => (await call(page, path + "/view")).json();
+  await call(page, path + "/problem", {
+    version: 0,
+    kind: "Replace",
+    index: 1,
+    format: "Multiple choice",
+  });
+  const lobby = await view();
+  expect(lobby.plan.concepts[1].options).toHaveLength(4);
+  expect(JSON.stringify(lobby)).not.toMatch(
+    /answerKeys|known result|simplest possible case/,
+  );
+  const [first, prepared] = lobby.plan.concepts;
+  await call(page, path + "/agenda", {
+    version: lobby.version,
+    minutes: 15,
+    items: [prepared, first],
+  });
+  await call(page, path + "/advance", { version: (await view()).version });
+  await call(page, path + "/advance", { version: (await view()).version });
+  const question = await view();
+  expect(question.plan.concepts[0].name).toBe(prepared.name);
+  await page.goto("/" + path);
+  await page.getByLabel("Repeat the definition").check();
+  await page.getByRole("radio", { name: "5", exact: true }).check();
+  await button(page, "Submit privately").click();
+  await expect(page.getByText("Incorrect", { exact: true })).toBeVisible();
+  await expect(button(page, "Got it")).toBeVisible();
+  const graded = await view();
+  expect(graded.phase).toBe("COMPREHENSION_CHECK");
+  expect(graded.version).toBe(question.version + 1);
+  expect(graded.spotlight).toBeNull();
+  expect(graded.personal.feedback.reason).toContain("known result");
+  await page.getByText("Revise your answer").click();
+  await page.getByLabel("Revised answer").fill("Check a limiting case");
+  await button(page, "Submit revision").click();
+  await expect(page.getByText("Correct", { exact: true })).toBeVisible();
+  await button(page, "Still fuzzy").click();
+  await expect(button(page, "Try a simpler problem")).toBeVisible();
+  await expect(button(page, "Ask a partner")).toHaveCount(0);
+  await call(page, path + "/end", { version: graded.version });
+  const completed = await view();
+  const [record] = await (
+    await call(page, "memory/" + completed.memoryId)
+  ).json();
+  expect(record.summary.qa_pairs[0].ideal_answer).toContain(
+    "Check a limiting case",
+  );
+  expect(record.summary.peer_explanations).toHaveLength(0);
 });

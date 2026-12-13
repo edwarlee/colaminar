@@ -96,7 +96,7 @@ A user (guest or logged-in) creates a room by providing:
 2. **Optional Material:** Pasted notes/syllabus **and/or** 1 PDF upload (max **5 MB**, parsed server-side to clean text—no vector DB needed in v1; clean text fits comfortably inside modern 128k–262k+ context open-weight models on Nebius).
 3. **Optional "Continue from Past Memory"** *(logged-in users)*: Pick 1+ previous `session_memories` records so the AI reads prior `weaknesses` and `misconceptions` and prioritizes them in the new agenda.
 
-The backend calls Nebius (Reasoning tier) once to generate a **Study Plan JSON**:
+The backend uses the fast model to generate a **Study Plan JSON**.
 - `subject` & `subject_tags[]` (standardized tags, laying groundwork for future matching)
 - Ordered list of `concepts[]` with 3–6 suggested concepts and difficulty. In the lobby the host can add, remove, reorder and edit concepts, change session length and prepare or regenerate individual problems.
 - Learn and Exam share the group loop. Exam withholds AI hints until everyone submits and requests stricter feedback. Problems are generated on demand in Auto, Multiple choice or Short answer format. The requested duration guides planning.
@@ -109,7 +109,8 @@ stateDiagram-v2
     [*] --> LOBBY
     LOBBY --> CONCEPT_INTRO: Host starts session
     CONCEPT_INTRO --> DIAGNOSTIC_SUBMIT: AI posts concept + question
-    DIAGNOSTIC_SUBMIT --> PEER_EXPLAIN: All submitted and reviewed
+    DIAGNOSTIC_SUBMIT --> PEER_EXPLAIN: Group submitted and reviewed
+    DIAGNOSTIC_SUBMIT --> COMPREHENSION_CHECK: Solo answer reviewed
     PEER_EXPLAIN --> COMPREHENSION_CHECK: Explainer finishes / host advances
     COMPREHENSION_CHECK --> PEER_EXPLAIN: Revisit with a partner or AI
     COMPREHENSION_CHECK --> CONCEPT_INTRO: Practice, verify or advance
@@ -121,11 +122,10 @@ stateDiagram-v2
 2. **`CONCEPT_INTRO`:** AI briefly frames the active concept (based on the topic, uploaded PDF, or past Memory weak spots) and transitions to a practice/diagnostic prompt.
 3. **`DIAGNOSTIC_SUBMIT` (Private Submissions):** Every student submits their own answer/reasoning privately (`submissions` table; visible only to the author).
 4. **`PEER_EXPLAIN` (Core Differentiator):**
-   - Backend sends all private submissions to Nebius (Reasoning tier).
-   - AI analyzes each student's answer, identifies **who grasped the concept** and **specific misconceptions**, and selects a **Peer Explainer** + optional **Peer Partner(s)**.
+   - The reasoning model generates a private key alongside each multiple-choice problem. The server grades selections locally. Short answers go to the reasoning model under temporary student labels.
    - After everyone submits, each student sees their own verdict, reasoning and hint and can ask private follow-up questions. The shared chat never receives private feedback.
-   - Stage spotlights the chosen student with a clear coaching cue (e.g., *"Maya nailed the base case—Maya, walk Alex through why `dp[0]` starts at 1, and Alex try restating it in your own words!"*).
-   - Students discuss over **live voice** (and/or chat). If everyone struggled, the AI gives a Socratic hint first instead of forcing a blind explanation.
+   - Solo students go directly to check-in. For groups the server chooses a correct respondent, using confidence to break ties. If nobody answered correctly, the group gets a guiding question without an assigned speaker.
+   - Students discuss over live voice or chat before checking in.
 5. **`COMPREHENSION_CHECK`:** Quick 1-click confidence check (`Got it` / `Still fuzzy` / `Need another example`) + optional short restatement. Each student can submit one optional revision with feedback. Everyone must check in before the next concept. If anyone is unsure, offer a simpler problem, a different explanation or another peer discussion. The host can explicitly confirm continuing anyway. Practice and verification problems are optional. A deliberate early end remains available.
 6. **`SYNTHESIZING_MEMORY` → `COMPLETED`:** When the host ends the session (or finishes the agenda), the backend sends the full structured room record (concepts, submissions, chat, buffered voice transcripts, comprehension checks) to Nebius (Reasoning tier) to produce the validated **Session Memory JSON** and persist it to `session_memories`.
 
@@ -166,7 +166,7 @@ All tables live in Supabase PostgreSQL (`eu-central-1`), defined in `src/db/sche
 | Table | Purpose | Key Columns (Future-Proofed) |
 | :--- | :--- | :--- |
 | **`profiles`** | Extends `auth.users` for both guests & logged-in users | `id (uuid PK -> auth.users)`, `display_name`, `is_anonymous (bool)`, `university_name (nullable, future)`, `university_domain (nullable, future)`, `study_subjects (text[], future)`, `training_consent (bool, default false)`, `created_at`, `updated_at` |
-| **`rooms`** | Live or completed study room | `id (uuid PK)`, `code (char(6) unique)`, `host_id (uuid)`, `title`, `topic_prompt`, `subject`, `subject_tags (text[])`, `visibility ('private' \| 'public', default 'private' — v1 private only, ready for future lobby)`, `phase (enum)`, `current_concept_index (int)`, `state_version (int, optimistic lock)`, `study_plan_json (jsonb)`, `source_material_text (text, nullable)`, `source_pdf_path (text, nullable)`, `parent_memory_ids (uuid[], nullable)`, `max_participants (int, default 8)`, `started_at`, `ended_at` |
+| **`rooms`** | Live or completed study room | `id (uuid PK)`, `code (char(6) unique)`, `host_id (uuid)`, `title`, `topic_prompt`, `subject`, `subject_tags (text[])`, `visibility ('private' \| 'public', default 'private' — v1 private only, ready for future lobby)`, `phase (enum)`, `current_concept_index (int)`, `state_version (int, optimistic lock)`, `study_plan_json (jsonb)`, `answer_keys (jsonb, server only)`, `source_material_text (text, nullable)`, `source_pdf_path (text, nullable)`, `parent_memory_ids (uuid[], nullable)`, `max_participants (int, default 8)`, `started_at`, `ended_at` |
 | **`room_participants`** | Membership & live role in a room | `id`, `room_id`, `user_id`, `display_name_snapshot`, `role ('host' \| 'member')`, `voice_transcription_consent (bool)`, `joined_at`, `left_at` |
 | **`room_messages`** | Human chat + AI facilitator messages | `id`, `room_id`, `sender_type ('user' \| 'ai' \| 'system')`, `user_id (nullable)`, `content (text)`, `metadata (jsonb: phase, concept_id, spotlight_user_id)`, `created_at` |
 | **`diagnostic_submissions`** | Private student answers per concept | `id`, `room_id`, `concept_id`, `user_id`, `answer_text`, `confidence_before (1-5)`, `confidence_after (1-5, nullable)`, `ai_evaluation (jsonb: understood_points, misconceptions, mastery_estimate)`, `created_at` |
@@ -253,13 +253,14 @@ export const nebius = createOpenAICompatible({
 
 ### Dual-Model Tiering (`src/lib/ai/models.ts`)
 Keep model IDs centralized in one config file (verify exact active slugs on your API key via `GET https://api.tokenfactory.nebius.com/v1/models`):
-- **`FAST_MODEL`** (e.g., `Qwen/Qwen3-30B-A3B-Instruct-2507` or `meta-llama/Llama-3.3-70B-Instruct` / `deepseek-ai/DeepSeek-V4.1-Flash-1017`):
+- **`NEBIUS_FAST_MODEL`** (e.g., `Qwen/Qwen3-30B-A3B-Instruct-2507` or `meta-llama/Llama-3.3-70B-Instruct` / `deepseek-ai/DeepSeek-V4.1-Flash-1017`):
+  - Initial topic and material breakdown into an agenda
   - Live `@AI` chat streaming
   - Silence/confusion nudge checks
   - Quick hint generation
-- **`REASONING_MODEL`** (e.g., `deepseek-ai/DeepSeek-V4-Pro` or `deepseek-ai/DeepSeek-R1-0528` / `Qwen/Qwen3-235B-A22B-Thinking-2507`):
-  - Initial topic/PDF → Study Plan decomposition
-  - Comparing private diagnostic answers & choosing the best Peer Explainer + coaching prompt
+- **`NEBIUS_REASONING_MODEL`** (e.g., `deepseek-ai/DeepSeek-V4-Pro` or `deepseek-ai/DeepSeek-R1-0528` / `Qwen/Qwen3-235B-A22B-Thinking-2507`):
+  - On-demand questions with private multiple-choice keys
+  - Short-answer grading and free-text revisions
   - End-of-session **Session Memory JSON** synthesis (always wrapped with Zod validation + 1 automatic repair retry if JSON drifts)
 - **`EMBEDDING_MODEL` *(Post-Hackathon / Future Matching)***:
   - `Qwen/Qwen3-Embedding-8B` on Nebius → writes vectors into `user_memory_links.weakness_embedding` (`pgvector`) for semantic cross-university peer matching!

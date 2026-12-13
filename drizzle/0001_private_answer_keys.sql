@@ -1,0 +1,1 @@
+ALTER TABLE "rooms" ADD COLUMN "answer_keys" jsonb DEFAULT '{}'::jsonb NOT NULL;

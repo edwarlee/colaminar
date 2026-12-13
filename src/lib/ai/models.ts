@@ -24,10 +24,14 @@ export async function structured<T>(
   schema: z.ZodType<T>,
   task: string,
   data: unknown,
-  fallback: () => T,
+  fallback: (() => T) | null,
   tier: ModelTier = "reasoning",
 ): Promise<T> {
-  if (!config.ai) return schema.parse(fallback());
+  if (!config.ai) {
+    if (!fallback)
+      throw new Problem("This review needs a configured AI model.", 503);
+    return schema.parse(fallback());
+  }
   const format = responseFormat(schema);
   const prompt =
     task +

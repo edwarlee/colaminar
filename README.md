@@ -18,7 +18,7 @@ Open [the app](http://localhost:3000) or [the design reference](http://localhost
 1. Choose **Create a room**. Enter a name, a study goal and optionally notes or a PDF with selectable text, up to 5 MB.
    Choose Learn or Exam and a preferred problem format. The host can edit the agenda or prepare a problem before starting. The duration guides planning.
 2. Open an incognito window or a separate browser profile. Paste the invite link or enter the six-character code. Two tabs in one profile share an identity.
-3. Start the session and open private answers. Submit different responses and confidence levels. The last response triggers private feedback and discussion. Exam hints unlock here. After discussion, try revising your answer before checking in.
+3. Start the session and open private answers. Submit different responses and confidence levels. The last response unlocks private feedback and group discussion. Solo students go straight to feedback and check-in. Exam hints unlock here. After discussion, try revising your answer before checking in.
 4. Send a message with `@AI`, try voice with headphones, then choose **Ready for check**. Each student can add a takeaway before tapping a check-in.
 5. Once everyone checks in, try verification or additional practice. If someone is unsure, revisit the concept or confirm continuing anyway. The host can also end the session early. Claim the guest account to keep your history, export JSON or Markdown, or continue from one or more Memories.
 
@@ -26,7 +26,7 @@ Open [the app](http://localhost:3000) or [the design reference](http://localhost
 
 The server runs the Drizzle migrations automatically against embedded Postgres in the ignored `.colaminar/` directory. Accounts, sessions and study records persist across restarts. Use disposable local passwords. Local email accounts have no verification or recovery. Guest identity depends on the browser cookie. Local room updates poll the same Next server. Audio uses direct WebRTC intended for two browsers on the same machine. Allow microphone access on localhost. No transcription runs without a Deepgram key.
 
-The practice facilitator generates a three-part agenda, uses self-reported confidence to select a speaker, and derives review areas from check-ins. Its prompts are scripted. It cannot judge correctness. PDF text is extracted locally and the original file is discarded in this mode. This setup is for local development only.
+The practice facilitator generates a three-part agenda with scripted problems. It grades scripted multiple-choice questions from a private key. Short answers get self-review prompts and use confidence for speaker selection. PDF text is extracted locally and the original file is discarded in this mode. This setup is for local development only.
 
 ## Connect real services on localhost
 
@@ -52,9 +52,11 @@ Use a dedicated project in Frankfurt. Fill in the project URL, publishable/anon 
 4. Disable public channel access under [Realtime settings](https://supabase.com/docs/guides/realtime/authorization). Run `npm run db:migrate` against the dedicated project. This installs the schema, private study-pdfs bucket, auth reference and private channel policies. The command targets DATABASE_URL even if the app is in local mode.
 5. Start `npm run dev`. Confirm the local data label is gone. Create a test room and verify the profile and room rows in Supabase. Check that the second browser sees updates. Private channels carry refresh signals. The API filters each student's view.
 
+**Upgrading an existing database** — Run `npm run db:migrate` before starting or deploying the updated server. [Migration 0001](drizzle/0001_private_answer_keys.sql) adds a private JSON column with an empty default. Older rooms keep their existing questions. The first review of an older multiple-choice question may need one model request to recover its key. Embedded Postgres migrates automatically.
+
 ### Nebius Token Factory
 
-Create an EU project API key and set `NEBIUS_API_KEY`. Run `npm run ai:models` to list the models accessible to that key. Set both model variables to available chat model IDs. Use a fast model for streamed replies and nudges, and a reasoning model capable of producing JSON for planning, peer selection and Memory. You may use the same ID twice. Restart Next and verify that the practice facilitator label disappears. Try an original topic and check the generated agenda before inviting others. Generation failures surface in the app.
+Create an EU project API key and set `NEBIUS_API_KEY`. Run `npm run ai:models` to list the models accessible to that key. Set both model variables to available chat model IDs. Use a fast model for agenda planning, streamed replies and nudges. Use a reasoning model for problem generation, short-answer grading and Memory. Both must support JSON output. The server grades new multiple-choice questions and chooses peer speakers without calling Nebius. You may use the same ID twice. Restart Next and verify that the practice facilitator label disappears. Try an original topic and check the generated agenda before inviting others. Generation failures surface in the app.
 
 ### LiveKit and Deepgram
 

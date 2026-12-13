@@ -59,14 +59,14 @@ export function useRoom(code: string, userId: string) {
   }, [code, room?.id, userId, config.cloud]);
   useEffect(() => {
     pause(room?.phase === "DIAGNOSTIC_SUBMIT");
-    if (room?.phase === "PEER_EXPLAIN") {
+    if (room?.phase === "PEER_EXPLAIN" && room.members.length > 1) {
       const timer = setInterval(
         () => void roomRequest(code, { op: "nudge" }).catch(() => {}),
         roomTiming.nudgeIntervalMs,
       );
       return () => clearInterval(timer);
     }
-  }, [room?.phase, code, pause]);
+  }, [room?.phase, room?.members.length, code, pause]);
 
   async function send(
     command: StudyCommand | Extract<RoomCommand, { op: "chat" }>,
@@ -95,7 +95,7 @@ export function useRoom(code: string, userId: string) {
         const review =
           command.op === "advance" && room.phase === "DIAGNOSTIC_SUBMIT";
         if (ending) setProgress("Creating your session Memory");
-        else if (review) setProgress("Reviewing everyone’s answers");
+        else if (review) setProgress("Reviewing answers");
         else if (
           command.op === "problem" ||
           (command.op === "advance" &&

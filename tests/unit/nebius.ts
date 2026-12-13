@@ -6,9 +6,11 @@ import { z } from "zod";
 process.env.COLAMINAR_MODE = "auto";
 process.env.NEBIUS_API_KEY = "test";
 process.env.NEBIUS_REASONING_MODEL = "reasoning";
+process.env.NEBIUS_FAST_MODEL = "fast";
 
 function mockProvider(t: TestContext, responses: (number | string)[]) {
   const calls: {
+    model: string;
     response_format?: {
       type: string;
       json_schema?: { strict: boolean; schema: z.core.JSONSchema.JSONSchema };
@@ -93,6 +95,7 @@ test("Memory repairs a missing student and maps profiles by label even when reor
   };
   const room = {
     title: "Kinematics",
+    answerKeys: {},
     idx: 0,
     plan: { subject: "Physics", subject_tags: [], concepts: [concept] },
   };
@@ -135,9 +138,8 @@ test("Memory repairs a missing student and maps profiles by label even when reor
   assert.equal(result.concepts_covered[0].group_mastery_score, 0);
 });
 
-test("Exam generation defers problems, enforces format and requests strict feedback", async (t) => {
-  const { buildPlan, chooseExplainer } =
-    await import("@/modules/session-engine/facilitator");
+test("fast planning defers problems, then one reasoning call provides the private key", async (t) => {
+  const { buildPlan } = await import("@/modules/session-engine/facilitator");
   const { makeProblem } = await import("@/modules/session-engine/problems");
   const outline = {
     subject: "Mechanics",
@@ -152,44 +154,83 @@ test("Exam generation defers problems, enforces format and requests strict feedb
     intro: "Select one.",
     options: ["J", "N", "m", "s"],
   };
-  const assessment = {
-    explainer: "a",
-    partners: ["b"],
-    cue: "Compare dimensions.",
-    misconceptions: [],
-    evaluations: ["a", "b"].map((user_id, i) => ({
-      user_id,
-      understood_points: [],
-      misconceptions: [],
-      mastery_estimate: 1 - i,
-      feedback: {
-        verdict: i ? "Incorrect" : "Correct",
-        reason: "Check the units.",
-        hint: "Consider force times distance.",
-      },
-    })),
+  const key = {
+    correct: "A",
+    explanation: "Energy is measured in joules.",
+    hint: "Think about work.",
   };
   const calls = mockProvider(
     t,
-    [outline, { ...item, options: [] }, item, assessment].map((value) =>
+    [outline, { ...item, key: null }, { ...item, key }].map((value) =>
       JSON.stringify(value),
     ),
   );
   const plan = await buildPlan("Energy", "", [], "Exam", 25);
   assert.ok(plan.concepts.every((c) => !c.question));
-  assert.equal(calls.length, 1);
+  assert.deepEqual(
+    calls.map((c) => c.model),
+    ["fast"],
+  );
   const room = { idx: 0, plan, source: "", title: "Energy", spotlight: null };
   const generated = await makeProblem(room, 0, "Multiple choice");
-  assert.deepEqual(generated.options, item.options);
-  const result = await chooseExplainer(
-    { ...room, plan: { ...plan, concepts: [generated] } },
-    [
-      { user: "a", answer: "J", level: 5 },
-      { user: "b", answer: "m", level: 2 },
-    ],
+  assert.deepEqual(generated.concept.options, item.options);
+  assert.ok(generated.key);
+  assert.equal(generated.key.answer, "J");
+  assert.doesNotMatch(
+    JSON.stringify(generated.concept),
+    /joules|correct|hint|explanation|key/,
   );
-  assert.equal(result.evaluations[1].feedback.verdict, "Incorrect");
-  assert.match(calls[3].messages.at(-1)!.content, /"mode":"Exam"/);
+  const { gradeChoice, selectSpotlight } =
+    await import("@/modules/session-engine/grading");
+  const entries = [
+    { user: "a", answer: "J", level: 2 },
+    { user: "b", answer: "m", level: 5 },
+  ];
+  const grades = entries.map((e) => gradeChoice(e, generated.key!));
+  assert.equal(grades[0].feedback.verdict, "Correct");
+  assert.equal(grades[1].feedback.verdict, "Incorrect");
+  assert.equal(selectSpotlight(entries, grades)?.explainer, "a");
+  assert.equal(selectSpotlight([entries[0]], [grades[0]]), null);
+  assert.deepEqual(
+    calls.map((c) => c.model),
+    ["fast", "reasoning", "reasoning"],
+  );
+  assert.match(calls[2].messages.at(-1)!.content, /"mode":"Exam"/);
+});
+
+test("short answers use compact private grades by alias, never IDs or model-assigned speakers", async (t) => {
+  const { reviewUnkeyed, selectSpotlight } =
+    await import("@/modules/session-engine/grading");
+  const concept = {
+    ...calculus.plan.concepts[0],
+    options: [],
+    question: "What is a limit?",
+  };
+  const entries = [
+    { user: crypto.randomUUID(), answer: "no idea", level: 5 },
+    { user: crypto.randomUUID(), answer: "a value approached", level: 2 },
+  ];
+  const feedback = { reason: "Private reason", hint: "Private hint" };
+  const calls = mockProvider(t, [
+    JSON.stringify({
+      grades: {
+        s2: { ...feedback, verdict: "Correct" },
+        s1: { ...feedback, verdict: "Incorrect" },
+      },
+    }),
+  ]);
+  const { evaluations } = await reviewUnkeyed(
+    { idx: 0, plan: { ...calculus.plan, mode: "Exam", concepts: [concept] } },
+    entries,
+  );
+  assert.equal(calls[0].model, "reasoning");
+  assert.match(calls[0].messages.at(-1)!.content, /"mode":"Exam"/);
+  for (const entry of entries)
+    assert.ok(!JSON.stringify(calls).includes(entry.user));
+  assert.equal(evaluations[0].feedback.verdict, "Incorrect");
+  const spotlight = selectSpotlight(entries, evaluations);
+  assert.equal(spotlight?.explainer, entries[1].user);
+  assert.doesNotMatch(JSON.stringify(spotlight), /Private/);
 });
 
 test("Qwen schema echo during room creation retries with field guidance and no literal schema", async (t) => {
@@ -227,6 +268,11 @@ test("Qwen schema echo during room creation retries with field guidance and no l
   );
 });
 
+const limitKey = {
+  correct: "B",
+  explanation: "The limit is one.",
+  hint: "Use the derivative of sine.",
+};
 const brokenQuestion = "What is the value of" + " $".repeat(1190);
 const calculus = {
   title: "L'Hopital's Rule",
@@ -254,11 +300,11 @@ test("a question filled with empty formulas is retried and excluded from history
   const { intro, question, options } = calculus.plan.concepts[0];
   const complete = "What is the value of lim(x → 0) sin(x)/x?";
   const calls = mockProvider(t, [
-    JSON.stringify({ intro, question, options }),
-    JSON.stringify({ intro, question: complete, options }),
+    JSON.stringify({ intro, question, options, key: limitKey }),
+    JSON.stringify({ intro, question: complete, options, key: limitKey }),
   ]);
   const result = await makeProblem(calculus, 0, "Multiple choice");
-  assert.equal(result.question, complete);
+  assert.equal(result.concept.question, complete);
   assert.equal(calls.length, 2);
   assert.doesNotMatch(
     calls[0].messages.at(-1)!.content,
@@ -273,12 +319,72 @@ test("reject a second incomplete response instead of publishing empty choices", 
   const question = "Evaluate $\\lim_{x \\to 0} \\frac{\\sin x}{x}$.";
   const { intro, options } = calculus.plan.concepts[0];
   const calls = mockProvider(t, [
-    JSON.stringify({ intro: "Consider $$  $$.", question, options }),
-    JSON.stringify({ intro, question, options: ["0", "1", "2", "$ $"] }),
+    JSON.stringify({
+      intro: "Consider $$  $$.",
+      key: limitKey,
+      question,
+      options,
+    }),
+    JSON.stringify({
+      intro,
+      question,
+      key: limitKey,
+      options: ["0", "1", "2", "$ $"],
+    }),
   ]);
   await assert.rejects(
     makeProblem(calculus, 0, "Multiple choice"),
     /invalid response/,
   );
   assert.equal(calls.length, 2);
+});
+
+test("legacy choice review recovers only the key and keeps it aligned after reordering", async (t) => {
+  const { reviewUnkeyed } = await import("@/modules/session-engine/grading");
+  const { answerKey, keysForPlan } =
+    await import("@/modules/session-engine/answer-keys");
+  const concept = {
+    ...calculus.plan.concepts[0],
+    question: "Evaluate the limit.",
+  };
+  const plan = { ...calculus.plan, concepts: [concept] };
+  const calls = mockProvider(t, [JSON.stringify(limitKey)]);
+  const { key, evaluations } = await reviewUnkeyed({ idx: 0, plan }, [
+    { user: "student-identity", answer: "$1$", level: 4 },
+  ]);
+  assert.equal(evaluations[0].feedback.verdict, "Correct");
+  assert.doesNotMatch(
+    calls[0].messages.at(-1)!.content,
+    /student-identity|confidence|"answer":/,
+  );
+  const answerKeys = keysForPlan(plan, {}, { concept, key });
+  const other = { ...concept, options: [...concept.options].reverse() };
+  const reordered = { ...plan, concepts: [other, concept] };
+  assert.equal(answerKey({ plan: reordered, idx: 0, answerKeys }), undefined);
+  assert.equal(
+    answerKey({ plan: reordered, idx: 1, answerKeys })?.answer,
+    "$1$",
+  );
+  assert.deepEqual(keysForPlan({ ...plan, concepts: [other] }, answerKeys), {});
+});
+
+test("Auto requires a key for choices and accepts unkeyed short answers", async (t) => {
+  const { makeProblem } = await import("@/modules/session-engine/problems");
+  const short = {
+    intro: "Consider the limit.",
+    question: "Explain why the rule applies.",
+    options: [],
+    key: null,
+  };
+  const calls = mockProvider(t, [
+    JSON.stringify({ ...short, options: ["1", "2", "3", "4"] }),
+    JSON.stringify(short),
+    JSON.stringify({ ...short, options: ["0", "1", "2", "3"], key: limitKey }),
+  ]);
+  const free = await makeProblem(calculus, 0, "Auto");
+  assert.equal(free.key, undefined);
+  assert.deepEqual(free.concept.options, []);
+  const choice = await makeProblem(calculus, 0, "Auto");
+  assert.equal(choice.key?.answer, "1");
+  assert.equal(calls.length, 3);
 });

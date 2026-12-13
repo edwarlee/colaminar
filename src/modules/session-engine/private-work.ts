@@ -1,11 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { DB } from "@/db";
-import { answers, rooms, type StudyRoom } from "@/db/schema";
+import { answers, type StudyRoom } from "@/db/schema";
 import { Problem, feedbackSchema } from "@/lib/contracts";
 import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 import type { StudyCommand } from "@/lib/room-commands";
-import { currentConcept, sameVersion, staleRoom } from "./store";
+import { currentConcept, lockRoom, staleRoom } from "./store";
+import { answerKey } from "./answer-keys";
+import { choiceFeedback } from "./grading";
 import { sharedContext } from "./context";
 import { z } from "zod";
 
@@ -26,20 +28,24 @@ export async function privateWork(
   if (cmd.op === "revise") {
     if (room.phase !== "COMPREHENSION_CHECK" || evaluation.revision)
       staleRoom();
-    const feedback = await structured(
-      feedbackSchema,
-      prompts.revise,
-      {
-        mode: room.plan.mode,
-        concept: room.plan.concepts[room.idx],
-        answer: cmd.answer,
-      },
-      () => ({
-        verdict: "Self-review" as const,
-        reason: "Your revision is saved.",
-        hint: "Compare the two attempts. Which step changed?",
-      }),
-    );
+    const key = answerKey(room);
+    const feedback =
+      key && room.plan.concepts[room.idx].options?.includes(cmd.answer)
+        ? choiceFeedback(key, cmd.answer)
+        : await structured(
+            feedbackSchema,
+            prompts.revise,
+            {
+              mode: room.plan.mode,
+              concept: room.plan.concepts[room.idx],
+              answer: cmd.answer,
+            },
+            () => ({
+              verdict: "Self-review" as const,
+              reason: "Your revision is saved.",
+              hint: "Compare the two attempts. Which step changed?",
+            }),
+          );
     updated.revision = { answer: cmd.answer, feedback };
   } else {
     const thread = evaluation.thread ?? [];
@@ -63,12 +69,7 @@ export async function privateWork(
     updated.thread = [...thread, { question: cmd.question, reply }].slice(-12);
   }
   await db.transaction(async (tx) => {
-    const [current] = await tx
-      .select()
-      .from(rooms)
-      .where(sameVersion(room))
-      .for("update");
-    if (!current) staleRoom();
+    await lockRoom(tx, room);
     const [saved] = await tx
       .update(answers)
       .set({ evaluation: updated })

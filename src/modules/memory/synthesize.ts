@@ -9,6 +9,7 @@ import type {
   events,
   messages,
 } from "@/db/schema";
+import { answerKey } from "../session-engine/answer-keys";
 import { mastery } from "../session-engine/facilitator";
 
 // Ask only for prose. The server already knows the IDs, questions, pairings and scores.
@@ -31,7 +32,7 @@ const profile = fields.participant_profiles.element.omit({ user_id: true });
 const pairing = pairingSchema.omit({ evaluations: true });
 
 export async function synthesizeMemory(
-  room: Pick<StudyRoom, "plan" | "idx" | "title">,
+  room: Pick<StudyRoom, "plan" | "idx" | "title" | "answerKeys">,
   members: Pick<Participant, "user">[],
   rows: Answer[],
   chat: (typeof messages.$inferSelect)[],
@@ -146,11 +147,23 @@ export async function synthesizeMemory(
       ...c,
       key_takeaway: generated.concepts[c.concept_id].key_takeaway,
     })),
-    qa_pairs: concepts.map(({ concept_id, question }) => ({
-      concept_id,
-      question,
-      ...generated.concepts[concept_id],
-    })),
+    qa_pairs: concepts.map(({ concept_id, question }, idx) => {
+      // The completed Memory should agree with the grade students received.
+      const key = answerKey({
+        plan: room.plan,
+        answerKeys: room.answerKeys,
+        idx,
+      });
+      const review = generated.concepts[concept_id];
+      return {
+        concept_id,
+        question,
+        misconceptions_resolved: review.misconceptions_resolved,
+        ideal_answer: key
+          ? [key.answer, key.explanation].join("\n").slice(0, 2400)
+          : review.ideal_answer,
+      };
+    }),
     peer_explanations: concepts.flatMap(({ concept_id }, idx) => {
       const pair = pairs.get(idx);
       const note = generated.concepts[concept_id].peer_explanation;

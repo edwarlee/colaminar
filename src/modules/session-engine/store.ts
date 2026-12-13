@@ -8,7 +8,7 @@ import {
   rooms,
   type StudyRoom,
 } from "@/db/schema";
-import { Problem } from "@/lib/contracts";
+import { phaseLabels, Problem, type Phase } from "@/lib/contracts";
 
 // Every phase write compares the version observed before any slow model calls.
 export const sameVersion = (room: StudyRoom) =>
@@ -55,4 +55,44 @@ export async function postMessage(
     .returning();
   await recordEvent(db, room, kind, author, { text });
   return row.id;
+}
+
+export async function lockRoom(tx: DB, room: StudyRoom) {
+  const [current] = await tx
+    .select()
+    .from(rooms)
+    .where(sameVersion(room))
+    .for("update");
+  if (!current) staleRoom();
+  return current;
+}
+
+export async function transition(
+  db: DB,
+  room: StudyRoom,
+  phase: Phase,
+  extra: Partial<
+    Pick<StudyRoom, "idx" | "spotlight" | "ended" | "plan" | "answerKeys">
+  > = {},
+) {
+  const [next] = await db
+    .update(rooms)
+    .set({
+      phase,
+      plan: room.plan,
+      changed: new Date(),
+      nudged: new Date(),
+      version: room.version + 1,
+      ...extra,
+    })
+    .where(sameVersion(room))
+    .returning();
+  if (!next) staleRoom();
+  await postMessage(
+    db,
+    next,
+    "system",
+    phaseLabels[phase] + " · " + next.plan.concepts[next.idx].name,
+  );
+  return next;
 }

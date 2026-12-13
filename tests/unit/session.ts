@@ -30,7 +30,10 @@ test("a concept keeps its index through the check, then advances or finishes", (
       nextStep({ plan, phase, idx: 0 }),
       idx === steps.length - 1
         ? { phase: "CONCEPT_INTRO", idx: 1 }
-        : { phase: steps[idx + 1], idx: 0 },
+        : {
+            phase: phase === "DIAGNOSTIC_SUBMIT" ? "REVIEW" : steps[idx + 1],
+            idx: 0,
+          },
     );
   }
   assert.deepEqual(nextStep({ plan, phase: "COMPREHENSION_CHECK", idx: 2 }), {

@@ -44,6 +44,9 @@ export const sessions = pgTable("local_sessions", {
   created: time(),
 }).enableRLS();
 
+// Separate from the study plan, which is returned verbatim to every room member.
+export type AnswerKey = { answer: string; explanation: string; hint: string };
+
 export const rooms = pgTable("rooms", {
   id: id(),
   code: text("code").unique().notNull(),
@@ -52,6 +55,10 @@ export const rooms = pgTable("rooms", {
     .references(() => profiles.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   plan: jsonb("study_plan_json").$type<Plan>().notNull(),
+  answerKeys: jsonb("answer_keys")
+    .$type<Record<string, AnswerKey>>()
+    .notNull()
+    .default({}),
   source: text("source_material_text").notNull(),
   pdf: text("source_pdf_path"),
   parents: uuid("parent_memory_ids").array().notNull(),

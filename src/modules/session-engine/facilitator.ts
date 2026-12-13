@@ -1,13 +1,8 @@
-import {
-  planSchema,
-  pairingSchema,
-  type Memory,
-  type Mode,
-} from "@/lib/contracts";
+import { planSchema, type Memory, type Mode } from "@/lib/contracts";
 import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 import { textLimits } from "@/lib/config/limits";
-import type { Answer, StudyRoom } from "@/db/schema";
+import type { Answer } from "@/db/schema";
 
 export function buildPlan(
   topic: string,
@@ -54,6 +49,7 @@ export function buildPlan(
         { name: "Limits and assumptions", difficulty: "advanced" },
       ],
     }),
+    "fast",
   ).then((plan) => ({
     ...plan,
     mode,
@@ -65,60 +61,7 @@ export function buildPlan(
     })),
   }));
 }
-export function chooseExplainer(
-  room: Pick<StudyRoom, "plan" | "idx">,
-  submissions: Pick<Answer, "answer" | "user" | "level">[],
-) {
-  const valid = submissions.filter((a) => a.answer);
-  const ids = valid.map((a) => a.user);
-  const schema = pairingSchema.refine(
-    (p) =>
-      (p.explainer === null || ids.includes(p.explainer)) &&
-      p.partners.every((id) => ids.includes(id)) &&
-      p.evaluations.length === ids.length &&
-      ids.every((id) => p.evaluations.some((e) => e.user_id === id)),
-  );
-  return structured(
-    schema,
-    prompts.pair,
-    {
-      concept: room.plan.concepts[room.idx],
-      mode: room.plan.mode ?? "Learn",
-      answers: valid.map((a) => ({
-        user_id: a.user,
-        answer: a.answer,
-        confidence: a.level,
-      })),
-    },
-    () => {
-      const best = valid
-        .filter(
-          (a) => !/^\s*(i don.t know|no idea|unsure|idk)/i.test(a.answer!),
-        )
-        .sort((a, b) => b.level! - a.level!)[0];
-      const explainer = best && best.level! >= 3 ? best.user : null;
-      return {
-        explainer,
-        partners: ids.filter((id) => id !== explainer),
-        cue: explainer
-          ? "Walk the group through your first step. Ask a partner to restate it in their own words."
-          : "What is one thing you know for certain? Try a smaller example together.",
-        misconceptions: [],
-        evaluations: valid.map((a) => ({
-          user_id: a.user,
-          feedback: {
-            verdict: "Self-review" as const,
-            reason: "Practice mode cannot grade your reasoning.",
-            hint: "Which assumption supports your first step?",
-          },
-          understood_points: [],
-          misconceptions: [],
-          mastery_estimate: a.level! / 5,
-        })),
-      };
-    },
-  );
-}
+
 export function mastery(rows: Pick<Answer, "check">[]) {
   const checks = rows.filter((a) => a.check);
   return checks.length

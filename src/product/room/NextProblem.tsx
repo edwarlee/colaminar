@@ -9,6 +9,7 @@ export function NextProblem({ room, userId, act }: StageProps) {
   const { busy } = useApp();
   const [confirm, setConfirm] = useState(false);
   const [format, setFormat] = useState<Format>("Auto");
+  const solo = room.members.length === 1;
   const done = room.checks === room.members.length;
   const uncertain = room.mastery < 1;
   const last = room.index === room.plan.concepts.length - 1;
@@ -28,8 +29,9 @@ export function NextProblem({ room, userId, act }: StageProps) {
         <div className="group">
           <h3>Let’s revisit this concept</h3>
           <p>
-            The group still has questions. Try a different approach before
-            moving on.
+            {solo
+              ? "Try a different explanation or another example before moving on."
+              : "The group still has questions. Try a different approach before moving on."}
           </p>
           <div className="cl-row">
             <Button disabled={busy} onClick={() => request("Simpler")}>
@@ -42,13 +44,15 @@ export function NextProblem({ room, userId, act }: StageProps) {
             >
               Explain differently
             </Button>
-            <Button
-              disabled={busy}
-              variant="secondary"
-              onClick={() => act({ op: "revisit", method: "Peer" })}
-            >
-              Ask a partner
-            </Button>
+            {!solo && (
+              <Button
+                disabled={busy}
+                variant="secondary"
+                onClick={() => act({ op: "revisit", method: "Peer" })}
+              >
+                Ask a partner
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -92,8 +96,9 @@ export function NextProblem({ room, userId, act }: StageProps) {
           onDismiss={() => setConfirm(false)}
         >
           <p>
-            Someone still needs help. You can stay on this concept and practice
-            together.
+            {solo
+              ? "You can stay on this concept and practice before moving on."
+              : "Someone still needs help. You can stay on this concept and practice together."}
           </p>
           <Button onClick={() => setConfirm(false)}>Keep practicing</Button>
           <Button

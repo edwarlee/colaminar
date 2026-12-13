@@ -124,7 +124,12 @@ const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 function imageType(bytes: Uint8Array) {
   const ascii = (from: number, to: number) =>
     String.fromCharCode(...bytes.subarray(from, to));
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  )
     return "image/jpeg";
   if (
     bytes.length >= pngSignature.length &&
@@ -142,6 +147,11 @@ export async function readPages(form: FormData) {
   const files = form.getAll("page");
   if (!files.length || files.length > materialLimits.ocrPages)
     throw new Problem(`Send 1 to ${materialLimits.ocrPages} page images.`);
+  if (
+    files.reduce((sum, f) => sum + (f instanceof File ? f.size : 0), 0) >
+    materialLimits.ocrRequestBytes
+  )
+    throw new Problem("Send fewer page images per request.");
   const images = await Promise.all(
     files.map(async (file) => {
       if (!(file instanceof File) || file.size > materialLimits.ocrImageBytes)

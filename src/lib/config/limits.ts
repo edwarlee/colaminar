@@ -16,6 +16,8 @@ export const materialLimits = {
   // Pages sent to the OCR model per room. Images are re-encoded to stay below the size cap.
   ocrPages: 8,
   ocrImageBytes: 2 * 1024 * 1024,
+  // Vercel rejects request bodies over 4.5 MB, so the browser sends images in batches.
+  ocrRequestBytes: 3.5 * 1024 * 1024,
   ocrPixels: 1_800,
   // Pages with less text than this, or with glyphs that have no text, need visual reading.
   textlessChars: 40,

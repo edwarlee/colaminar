@@ -81,17 +81,23 @@ export async function prepareMaterial(
       progress(
         `Reading ${targets.length} ${targets.length === 1 ? "page" : "pages"} from images`,
       );
-      const form = new FormData();
-      const sent: string[] = [];
+      const batches: { id: string; image: Blob }[][] = [[]];
       for (const target of targets) {
         const image = await target.image().catch(() => null);
         if (!image) continue;
-        form.append("page", image, "page.jpg");
-        sent.push(target.id);
+        const batch = batches.at(-1)!;
+        const size = batch.reduce((sum, page) => sum + page.image.size, 0);
+        if (batch.length && size + image.size > materialLimits.ocrRequestBytes)
+          batches.push([{ id: target.id, image }]);
+        else batch.push({ id: target.id, image });
       }
-      if (sent.length) {
+      for (const batch of batches.filter((b) => b.length)) {
+        const form = new FormData();
+        for (const page of batch) form.append("page", page.image, "page.jpg");
         const { texts } = await api<{ texts: string[] }>("material/ocr", form);
-        sent.forEach((id, i) => texts[i]?.trim() && read.set(id, texts[i]));
+        batch.forEach(
+          ({ id }, i) => texts[i]?.trim() && read.set(id, texts[i]),
+        );
       }
       // Scans, images and figures beside relevant pages are judged again by their text.
       if ([...read.keys()].some((id) => !selection.relevant.includes(id))) {

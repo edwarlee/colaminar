@@ -45,6 +45,9 @@ export const speechTiming = {
   echoWindowMs: 15_000,
   echoToleranceMs: 1_500,
   echoSimilarity: 0.6,
+  // Both captures of one sentence reach the server within moments of each other. A copy
+  // sent later is someone repeating what they heard, so it can never replace the original.
+  echoReplaceMs: 5_000,
   // Summaries run when a concept changes, the session ends or enough discussion collects.
   summaryEveryMs: 300_000,
   summaryCooldownMs: 60_000,
@@ -63,3 +66,19 @@ export const roomTiming = {
   voiceContextMs: 120_000,
   memoryRetryMs: 120_000,
 } as const;
+
+// Request budgets kept in the database so every server instance shares them.
+// [limit, window in ms]. AI budgets count every request that calls a model.
+const minute = 60_000,
+  day = 24 * 60 * minute;
+export const requestLimits = {
+  aiPerMinute: [20, minute],
+  aiPerDay: [400, day],
+  aiPerIpDay: [1_500, day],
+  ocrPagesPerDay: [200, day],
+  roomsPerDay: [40, day],
+  joinPerMinute: [20, minute],
+  joinPerIpMinute: [60, minute],
+  // Wrong room codes from one address before joining pauses for the window.
+  joinMissesPerIp: [20, 10 * minute],
+} as const satisfies Record<string, readonly [number, number]>;

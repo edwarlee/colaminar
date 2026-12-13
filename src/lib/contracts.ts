@@ -231,6 +231,7 @@ export type RoomView = {
   memoryId: string | null;
   signals: { id: number; from: string; data: RTCSessionDescriptionInit }[];
   retry: boolean;
+  locked: boolean;
 };
 
 export class Problem extends Error {

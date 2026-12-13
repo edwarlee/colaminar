@@ -7,7 +7,7 @@ import { sendChat, maybeNudge } from "./conversation";
 import { privateWork } from "./private-work";
 import { working } from "./progression";
 import { changeAgenda, advancePhase, finishSession } from "./phases";
-import { requireMembership } from "./rooms";
+import { moderate, requireMembership } from "./rooms";
 import { roomSnapshot } from "./snapshot";
 import { staleRoom } from "./store";
 import { saveSubmission } from "./submissions";
@@ -102,6 +102,10 @@ export async function runRoomCommand(
       return voiceToken(room.id, me);
     case "stt":
       return enableTranscription(db, participant);
+    case "remove":
+    case "lock":
+      await moderate(db, room, me.id, command);
+      break;
     case "language":
       await changeLanguage(db, room, me.id, command.language);
       break;

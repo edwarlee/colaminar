@@ -1,7 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { RoomView } from "@/lib/contracts";
-import type { StudyCommand, RoomCommand } from "@/lib/room-commands";
+import type {
+  HostCommand,
+  StudyCommand,
+  RoomCommand,
+} from "@/lib/room-commands";
 import { roomTiming } from "@/lib/config/limits";
 import { supabase } from "../client";
 import { useApp } from "../shell";
@@ -103,7 +107,7 @@ export function useRoom(code: string, userId: string) {
   }, [room?.phase, room?.members.length, code, pause]);
 
   async function send(
-    command: StudyCommand | Extract<RoomCommand, { op: "chat" }>,
+    command: StudyCommand | HostCommand | Extract<RoomCommand, { op: "chat" }>,
   ) {
     if (!room) return;
     let actionError: unknown;
@@ -153,5 +157,6 @@ export function useRoom(code: string, userId: string) {
         }
       }),
     sendChat: (text: string) => send({ op: "chat", text }),
+    manage: (command: HostCommand) => run(() => send(command)),
   };
 }

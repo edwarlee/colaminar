@@ -78,7 +78,10 @@ export function StudyRoom() {
 
 function Workspace({ code, me }: { code: string; me: Profile }) {
   const { run, notify, busy } = useApp();
-  const { room, disconnected, act, sendChat, progress } = useRoom(code, me.id);
+  const { room, disconnected, act, sendChat, manage, progress } = useRoom(
+    code,
+    me.id,
+  );
   const [ending, setEnding] = useState(false);
   const [chat, setChatOpen] = useState(false);
   useEffect(() => {
@@ -159,7 +162,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       </section>
       {disconnected && <p role="alert">Reconnecting to your room…</p>}
       <div className="work-grid">
-        <Participants room={room} userId={me.id} />
+        <Participants room={room} userId={me.id} manage={manage} />
         <div className="center stack">
           <section className={glass("reading") + " stage stack"}>
             {/* Reset drafts only when the phase or concept changes. */}

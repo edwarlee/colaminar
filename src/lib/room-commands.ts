@@ -66,6 +66,9 @@ export const roomCommand = z.discriminatedUnion("op", [
     level: z.number().min(0).max(1),
   }),
   z.object({ op: z.literal("language"), language: speechLanguage }),
+  // Host moderation. Removed students cannot join again with the same account.
+  z.object({ op: z.literal("remove"), user: z.uuid() }),
+  z.object({ op: z.literal("lock"), locked: z.boolean() }),
 ]);
 
 export type RoomCommand = z.infer<typeof roomCommand>;
@@ -85,6 +88,7 @@ export type StudyCommand = Extract<
       | "check";
   }
 >;
+export type HostCommand = Extract<RoomCommand, { op: "remove" | "lock" }>;
 export type VoiceCommand = Extract<
   RoomCommand,
   { op: "voice" | "signal" | "stop-stt" | "utterance" }

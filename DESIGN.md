@@ -74,7 +74,7 @@ Use sentence case. Avoid decorative middle-dot chains in headers and phase bars 
 
 Use the 4 px spacing scale (`--space-1` through `--space-12`). Corners step from 10 to 14 to 20 to 26 px as surfaces grow; reserve capsules (`--round`) for floating chrome pills, switches, segmented controls, avatars and the floating Voice dock. Use Lucide line icons at 15–19 px with a 1.75 stroke and an accessible name for every icon action.
 
-On wide screens, keep the roster, Study Stage and conversation visible together beneath the floating room strip, with the unified Voice & Language dock anchored below the stage. On narrow screens, preserve the current question, show the roster cleanly above the stage and open conversation as a frosted Liquid Glass bottom sheet.
+On wide screens, keep the roster, Study Stage and conversation visible together beneath the floating room strip, with the unified Voice & Language dock anchored below the stage. On narrow screens, show the roster in the lobby and collapse it under Room during study. Keep voice and chat in a bottom dock with its own space below the scroll area. Open conversation as a modal frosted sheet. Use plain text for topic and problem metadata, and reserve filled answer rows for interactive choices.
 
 ## Interaction rules
 

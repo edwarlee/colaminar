@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { AnswerChoices } from "./AnswerChoices";
 import { Agenda, FormatPicker } from "./Agenda";
@@ -6,7 +6,13 @@ import { NextProblem } from "./NextProblem";
 import { PersonalFeedback } from "./PersonalFeedback";
 import { Progress } from "../Progress";
 import { roomTiming, textLimits } from "@/lib/config/limits";
-import type { Format, Phase, RoomView } from "@/lib/contracts";
+import {
+  phaseLabels,
+  type CheckIn,
+  type Format,
+  type Phase,
+  type RoomView,
+} from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import {
   Button,
@@ -26,19 +32,25 @@ export type StageProps = {
   act: (command: StudyCommand) => Promise<boolean>;
 };
 
-const studyBeats: readonly { phase: Phase; label: string }[] = [
-  { phase: "CONCEPT_INTRO", label: "Concept" },
-  { phase: "DIAGNOSTIC_SUBMIT", label: "Private" },
-  { phase: "PEER_EXPLAIN", label: "Explain" },
-  { phase: "COMPREHENSION_CHECK", label: "Check-in" },
+const studyBeats: Phase[] = [
+  "CONCEPT_INTRO",
+  "DIAGNOSTIC_SUBMIT",
+  "PEER_EXPLAIN",
+  "COMPREHENSION_CHECK",
 ];
 
-function PhaseRail({ current }: { current: Phase }) {
-  const activeIndex = studyBeats.findIndex((b) => b.phase === current);
+function PhaseRail({ room }: { room: RoomView }) {
+  const steps = studyBeats.filter(
+    (phase) =>
+      phase !== "PEER_EXPLAIN" ||
+      room.members.length > 1 ||
+      room.phase === phase,
+  );
+  const activeIndex = steps.indexOf(room.phase);
   if (activeIndex < 0) return null;
   return (
     <ul className="phase-rail" aria-label="Study loop progress">
-      {studyBeats.map((beat, index) => {
+      {steps.map((beat, index) => {
         const state =
           index < activeIndex
             ? "done"
@@ -47,7 +59,7 @@ function PhaseRail({ current }: { current: Phase }) {
               : "upcoming";
         return (
           <li
-            key={beat.phase}
+            key={beat}
             className="phase-step"
             data-state={state}
             aria-current={state === "active" ? "step" : undefined}
@@ -55,7 +67,7 @@ function PhaseRail({ current }: { current: Phase }) {
             <span className="phase-step-num" aria-hidden>
               {state === "done" ? <Check size={11} /> : index + 1}
             </span>
-            <span>{beat.label}</span>
+            <span>{phaseLabels[beat]}</span>
           </li>
         );
       })}
@@ -63,7 +75,8 @@ function PhaseRail({ current }: { current: Phase }) {
   );
 }
 
-export function StudyStage(props: StageProps) {
+type CheckProps = StageProps & { onPendingEdit: (pending: boolean) => void };
+export function StudyStage(props: CheckProps) {
   const { room, userId } = props;
   const isHost = room.host === userId;
   const concept = room.plan.concepts[room.index];
@@ -118,7 +131,7 @@ export function StudyStage(props: StageProps) {
       )}
       <div className="stage-top phase-heading">
         <div className="stage-bar">
-          <PhaseRail current={room.phase} />
+          <PhaseRail room={room} />
           <div className="stage-badges">
             <span className="meta-pill">{room.plan.mode ?? "Learn"}</span>
             <span className="meta-pill">
@@ -153,10 +166,6 @@ export function StudyStage(props: StageProps) {
       <p className="question">
         <MathText text={concept.question} />
       </p>
-      {!!concept.options?.length &&
-        (room.phase !== "DIAGNOSTIC_SUBMIT" || room.answered) && (
-          <AnswerChoices options={concept.options} />
-        )}
       {room.phase === "CONCEPT_INTRO" && (
         <div className="stack">
           {isHost && (
@@ -181,6 +190,17 @@ export function StudyStage(props: StageProps) {
           </div>
         </div>
       )}
+      {!!concept.options?.length &&
+        (room.phase !== "DIAGNOSTIC_SUBMIT" || room.answered) && (
+          <div className="group">
+            {room.phase === "CONCEPT_INTRO" && (
+              <p className="small">
+                Preview only. Choose your answer during the private step.
+              </p>
+            )}
+            <AnswerChoices options={concept.options} />
+          </div>
+        )}
       {room.phase === "DIAGNOSTIC_SUBMIT" && <PrivateSubmission {...props} />}
       {room.personal && <PersonalFeedback {...props} />}
       {room.phase === "PEER_EXPLAIN" && <PeerExplanation {...props} />}
@@ -209,12 +229,45 @@ function HostAction({
   );
 }
 
+function readDraft(key: string): { answer: string; level: number | null } {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (
+      typeof draft?.answer === "string" &&
+      draft.answer.length <= textLimits.answer &&
+      [null, 1, 2, 3, 4, 5].includes(draft.level)
+    )
+      return draft;
+  } catch {
+    /* Ignore unavailable or malformed tab storage. */
+  }
+  return { answer: "", level: null };
+}
+
 function PrivateSubmission({ room, userId, act }: StageProps) {
   const { busy } = useApp();
   const isHost = room.host === userId;
   const options = room.plan.concepts[room.index].options;
-  const [answer, setAnswer] = useState("");
-  const [level, setLevel] = useState<number | null>(null);
+  const key = `colaminar:answer:${userId}:${room.id}:${room.index}:${room.version}`;
+  const [{ answer, level }, setDraft] = useState(() => readDraft(key));
+  useEffect(() => {
+    try {
+      if (room.answered || (!answer && !level)) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, JSON.stringify({ answer, level }));
+    } catch {
+      /* Storage may be disabled in private browsing. */
+    }
+  }, [key, answer, level, room.answered]);
+  useEffect(
+    () => () => {
+      try {
+        sessionStorage.removeItem(key);
+      } catch {
+        /* Storage unavailable. */
+      }
+    },
+    [key],
+  );
   return (
     <>
       {!room.answered ? (
@@ -223,16 +276,24 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
             <AnswerChoices
               options={options}
               value={answer}
-              onSelect={setAnswer}
+              onSelect={(answer) => setDraft({ answer, level })}
             />
           ) : (
             <PrivateAnswer
               value={answer}
               maxLength={textLimits.answer}
-              onChange={(e) => setAnswer(e.target.value)}
+              onChange={(e) => setDraft({ answer: e.target.value, level })}
             />
           )}
-          <Confidence value={level} onChange={setLevel} />
+          <Confidence
+            value={level}
+            onChange={(level) => setDraft({ answer, level })}
+          />
+          {answer.trim() && !level && (
+            <p role="status" className="small">
+              Choose your confidence to submit.
+            </p>
+          )}
           <div>
             <Button
               disabled={busy || !level || !answer.trim()}
@@ -289,7 +350,10 @@ function PeerExplanation({ room, userId, act }: StageProps) {
     .filter(Boolean);
 
   return (
-    <section className="spotlight-panel" aria-label="Peer explanation spotlight">
+    <section
+      className="spotlight-panel"
+      aria-label="Peer explanation spotlight"
+    >
       <div className="spotlight-head speaker-cue">
         {speaker && <ParticipantAvatar member={speaker} />}
         <div className="group">
@@ -334,9 +398,35 @@ function PeerExplanation({ room, userId, act }: StageProps) {
   );
 }
 
-function UnderstandingCheck({ room, userId, act }: StageProps) {
+function UnderstandingCheck({ room, userId, act, onPendingEdit }: CheckProps) {
   const { busy } = useApp();
-  const [takeaway, setTakeaway] = useState("");
+  const [edit, setEdit] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState<CheckIn | null>(null);
+  const takeaway = edit ?? room.takeaway;
+  const dirty = takeaway.trim() !== room.takeaway;
+
+  const pending = saving || !!failed || (!!room.check && dirty);
+  useEffect(() => {
+    onPendingEdit(pending);
+    return () => onPendingEdit(false);
+  }, [pending, onPendingEdit]);
+
+  async function save(check: CheckIn) {
+    setFailed(null);
+    setSaving(true);
+    const ok = await act({ op: "check", check, takeaway });
+    if (ok) setEdit((current) => (current === takeaway ? null : current));
+    else setFailed(check);
+    setSaving(false);
+  }
+  // Serialize writes. Edits made during a request stay queued for the next save.
+  useEffect(() => {
+    const check = room.check;
+    if (!check || !dirty || saving || failed || busy) return;
+    const timer = window.setTimeout(() => void save(check), 350);
+    return () => clearTimeout(timer);
+  }, [room.check, takeaway, dirty, saving, failed, busy, room.version]);
 
   return (
     <>
@@ -345,22 +435,34 @@ function UnderstandingCheck({ room, userId, act }: StageProps) {
         <input
           className="cl-input"
           value={takeaway}
-          onChange={(e) => setTakeaway(e.target.value)}
+          onChange={(e) => {
+            setEdit(e.target.value);
+            setFailed(null);
+          }}
           maxLength={textLimits.takeaway}
           placeholder="One thing you learned"
         />
       </label>
-      <Comprehension
-        value={room.check}
-        disabled={busy}
-        onChange={(check) => act({ op: "check", check, takeaway })}
-      />
+      <Comprehension value={room.check} disabled={busy} onChange={save} />
       <p className="small" role="status">
-        {room.check ? "Check-in saved · " : ""}
+        {saving
+          ? "Saving check-in… · "
+          : failed
+            ? "Check-in not saved · "
+            : room.check
+              ? dirty
+                ? "Unsaved changes · "
+                : "Check-in saved · "
+              : ""}
         {room.checks}/{room.members.length} checked in
         {room.checks > 0 && " · " + Math.round(room.mastery * 100) + "% got it"}
       </p>
-      <NextProblem room={room} userId={userId} act={act} />
+      {failed && (
+        <Button onClick={() => save(failed)} disabled={busy}>
+          Retry saving
+        </Button>
+      )}
+      {!pending && <NextProblem room={room} userId={userId} act={act} />}
     </>
   );
 }

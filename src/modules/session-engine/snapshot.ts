@@ -44,10 +44,14 @@ export async function roomSnapshot(
     .where(currentConcept(room));
   const ownResponse = rows.find((a) => a.user === me.id);
   const [own] =
-    ownResponse?.hasAnswer &&
+    ownResponse &&
     (room.phase === "PEER_EXPLAIN" || room.phase === "COMPREHENSION_CHECK")
       ? await db
-          .select({ answer: answers.answer, evaluation: answers.evaluation })
+          .select({
+            answer: answers.answer,
+            evaluation: answers.evaluation,
+            takeaway: answers.takeaway,
+          })
           .from(answers)
           .where(and(currentConcept(room), eq(answers.user, me.id)))
       : [];
@@ -117,6 +121,7 @@ export async function roomSnapshot(
         }
       : undefined,
     check: ownResponse?.check ?? null,
+    takeaway: own?.takeaway ?? "",
     checks: rows.filter((a) => a.check).length,
     mastery: mastery(rows),
     signals: incoming,

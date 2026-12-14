@@ -22,10 +22,10 @@ export const choices = z.enum([
 export type CheckIn = z.infer<typeof choices>;
 export const phaseLabels: Record<Phase, string> = {
   LOBBY: "Lobby",
-  CONCEPT_INTRO: "Introduction",
-  DIAGNOSTIC_SUBMIT: "Private answers",
-  PEER_EXPLAIN: "Peer explanation",
-  COMPREHENSION_CHECK: "Understanding",
+  CONCEPT_INTRO: "Concept",
+  DIAGNOSTIC_SUBMIT: "Private",
+  PEER_EXPLAIN: "Explain",
+  COMPREHENSION_CHECK: "Check-in",
   SYNTHESIZING_MEMORY: "Preparing Memory",
   COMPLETED: "Completed",
 };
@@ -226,6 +226,7 @@ export type RoomView = {
   personal?: PersonalWork & { answer: string };
   spotlight: Omit<Pairing, "evaluations"> | null;
   check: CheckIn | null;
+  takeaway: string;
   checks: number;
   mastery: number;
   memoryId: string | null;

@@ -66,6 +66,9 @@
   padding: 6px 4px;
   border-radius: var(--radius-md);
 }
+.study .mast-toggle {
+  display: none;
+}
 .study .mast-controls {
   display: flex;
   align-items: center;
@@ -371,6 +374,20 @@
 .study .form-footer {
   padding-top: 20px;
 }
+.study .materials-picker {
+  padding-top: 6px;
+}
+.study .materials-picker[open] summary {
+  margin-bottom: 12px;
+}
+.study .upload-files .meta-pill {
+  max-width: 100%;
+  white-space: normal;
+  padding-right: 2px;
+}
+.study .upload-files .cl-icon {
+  flex-shrink: 0;
+}
 .study .upload-well {
   display: flex;
   flex-direction: column;
@@ -568,6 +585,19 @@
   align-items: center;
   gap: 6px;
 }
+.study .room-head-meta .meta-pill:not(.elapsed),
+.study .stage-badges .meta-pill {
+  border: none;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  color: var(--muted);
+}
+.study .stage-badges .meta-pill + .meta-pill::before,
+.study .room-head-meta .meta-pill:not(.meta-pill-accent, .elapsed)::before {
+  content: "·";
+  margin-right: 2px;
+}
 .study .room-head-actions {
   gap: 8px;
 }
@@ -757,12 +787,22 @@
   align-items: center;
   gap: 14px;
   min-width: 0;
-  padding: 8px 12px;
+}
+.study .stage ol.answers li {
+  align-items: baseline;
+  gap: 10px;
+}
+.study .stage ol.answers .choice-letter {
+  display: inline;
+  flex-basis: 1.3em;
+  height: auto;
+  color: var(--muted);
+  background: none;
+}
+.study .stage .answers label {
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--line);
-}
-.study .stage .answers label {
   position: relative;
   padding: 12px 14px;
   cursor: pointer;
@@ -954,6 +994,7 @@
   border: 1px solid var(--line);
   padding: 0 14px;
 }
+.study .materials-picker summary,
 .study .stage summary {
   cursor: pointer;
   color: var(--active);
@@ -1021,9 +1062,30 @@
 }
 
 /* Unified floating Liquid Glass Voice & Language dock */
+.study:has(.workspace) {
+  --dock-inset: max(10px, env(safe-area-inset-bottom));
+  --dock-space: calc(var(--dock-height, 56px) + var(--dock-inset) + 10px);
+  height: calc(100dvh - var(--dock-space));
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding-block: 16px;
+}
+.study:has(.workspace) > * {
+  flex-shrink: 0;
+}
+.study:has(.workspace dialog[open]) {
+  overflow-y: hidden;
+}
 .study .toolbar {
+  position: fixed;
+  inset: auto 10px var(--dock-inset);
+  width: fit-content;
+  margin-inline: auto;
+  z-index: 3;
   display: flex;
-  flex-direction: column;
+  justify-content: center;
+  align-self: center;
+  max-width: calc(100% - 20px);
   align-items: center;
   gap: 8px;
   padding-top: 2px;
@@ -1055,7 +1117,7 @@
   padding: 20px;
   position: sticky;
   top: 18px;
-  height: clamp(460px, calc(100dvh - 156px), 780px);
+  height: clamp(360px, calc(100dvh - 180px - var(--dock-space)), 780px);
 }
 .study .chat-content {
   display: flex;
@@ -1063,8 +1125,7 @@
   height: 100%;
   gap: 14px;
 }
-.study .chat-content > div:first-child .cl-icon,
-.study .mobile-chat {
+.study .chat-content > div:first-child .cl-icon {
   display: none;
 }
 .study .log {
@@ -1437,6 +1498,20 @@
    ============================================================================ */
 
 /* Collapse roster above stage on medium screens */
+@media (min-width: 681px) and (max-height: 820px) {
+  .study .stage[data-phase="DIAGNOSTIC_SUBMIT"] {
+    padding-block: 20px;
+    gap: 12px;
+  }
+  .study .stage[data-phase="DIAGNOSTIC_SUBMIT"] .stage-top {
+    gap: 9px;
+    padding-bottom: 10px;
+  }
+  .study .stage[data-phase="DIAGNOSTIC_SUBMIT"] textarea {
+    min-height: 88px;
+  }
+}
+
 @media (max-width: 1150px) {
   .study .work-grid {
     grid-template-columns: minmax(0, 1fr) 304px;
@@ -1488,41 +1563,93 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .study .chat {
-    visibility: hidden;
-    opacity: 0;
-    transform: translateY(32px) scale(0.97);
-    transform-origin: bottom;
-    transition:
-      transform var(--reveal) var(--ease),
-      opacity var(--press),
-      visibility 0s var(--reveal);
+  body:has(.chat[open]) {
+    overflow: hidden;
+  }
+  .study dialog.chat {
     position: fixed;
-    inset: auto 12px 12px;
-    z-index: 15;
+    inset: auto 0 max(12px, env(safe-area-inset-bottom));
+    margin: 0 auto;
+    width: calc(100% - 24px);
+    max-width: 560px;
     height: min(78dvh, 660px);
-    --fill: var(--fill-frosted);
-    --glass-bg: var(--glass-gradient-frosted);
-    --blur: var(--blur-frosted);
-    --sat: 170%;
-    --bright: var(--bright-frosted);
-    --glass-shadow: var(--glass-shadow-frosted);
+    border: 0;
+    color: var(--ink);
   }
-  .study .chat.opened {
-    visibility: visible;
-    opacity: 1;
-    transform: none;
-    transition:
-      transform var(--settle) var(--spring),
-      opacity var(--press);
+  .study dialog.chat[open] {
+    animation: cl-arrive var(--settle) var(--ease);
   }
-  .study .chat-content > div:first-child .cl-icon,
-  .study .mobile-chat {
+  .study dialog.chat::backdrop {
+    background: rgb(10 20 44 / 30%);
+  }
+  .study .chat-content > div:first-child .cl-icon {
     display: flex;
   }
   .study .toolbar {
-    position: static;
-    order: -1;
+    align-items: flex-end;
+  }
+  .study .workspace .voice-dock {
+    flex-shrink: 1;
+  }
+  .study .workspace .cl-voice:has(.cl-voice-actions button:disabled) {
+    border-radius: var(--round);
+  }
+  .study .cl-voice:has(.cl-voice-actions button:disabled) :is(.cl-voice-trailing, .cl-voice-divider),
+  .study .cl-voice-actions button:disabled {
+    display: none;
+  }
+  .study .mobile-chat {
+    position: relative;
+    margin-bottom: 4px;
+  }
+  .study .mobile-chat .cl-icon {
+    width: 46px;
+    height: 46px;
+    background: var(--surface);
+    border-radius: var(--round);
+    box-shadow: var(--glass-shadow-frosted);
+  }
+  .study .unread-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--active);
+    border: 2px solid var(--surface);
+  }
+  .study .room-head .roster-toggle {
+    padding: 6px 8px;
+    min-height: 36px;
+    font-size: var(--label);
+  }
+  .study .room-head .roster-toggle[aria-expanded="true"] svg:last-child {
+    transform: rotate(180deg);
+  }
+  .study .workspace .room-head-info {
+    align-items: center;
+    justify-content: space-between;
+  }
+  .study .workspace .room-head h1 {
+    font-size: 20px;
+  }
+  .study .workspace .room-head {
+    padding-block: 10px;
+  }
+  .study .cl-voice-actions {
+    flex-wrap: nowrap;
+  }
+  .study .cl-voice-actions [aria-pressed]:not(.cl-icon) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .study .cl-voice {
+    border-radius: 24px;
+    justify-content: center;
   }
   .study .people .rail-title {
     display: none;
@@ -1534,6 +1661,28 @@
   .study {
     padding: 14px 14px 24px;
     gap: 18px;
+  }
+  .study:has(.workspace, .materials-picker) .mast-toggle {
+    display: inline-flex;
+  }
+  .study:has(.workspace, .materials-picker) .mast-toggle[aria-expanded="false"] + .mast-controls {
+    display: none;
+  }
+  .study .stage-bar {
+    gap: 6px;
+  }
+  .study .phase-rail {
+    width: 100%;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .study .phase-step {
+    padding: 4px;
+    gap: 3px;
+  }
+  .study .stage-top {
+    gap: 10px;
+    padding-bottom: 12px;
   }
   .study .mast {
     position: static;
@@ -1572,11 +1721,22 @@
   .study .memory-panel {
     padding: 18px;
   }
+  .study form:has(.materials-picker) .split {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: end;
+  }
   .study .split {
     grid-template-columns: minmax(0, 1fr);
   }
   .study .stack {
     gap: 18px;
+  }
+  .study .stage[data-phase="DIAGNOSTIC_SUBMIT"] {
+    gap: 12px;
+  }
+  .study .stage[data-phase="DIAGNOSTIC_SUBMIT"] textarea {
+    min-height: 88px;
   }
   .study .room-head-actions .cl-button,
   .study .cl-voice .cl-button:not(.cl-icon) {
@@ -1601,6 +1761,9 @@
 }
 
 @media (max-width: 400px) {
+  .study .phase-step:not([data-state="active"]) .phase-step-num {
+    display: none;
+  }
   .study .navlink span {
     font-size: 13px;
   }

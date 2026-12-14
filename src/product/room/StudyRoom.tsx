@@ -1,8 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Timer, Copy, Link2, MessagesSquare } from "lucide-react";
+import {
+  Timer,
+  Copy,
+  Link2,
+  MessagesSquare,
+  Users,
+  ChevronDown,
+} from "lucide-react";
 import { Button, Dialog, Field, IconButton, glass } from "@/design/components";
 import { specularProps } from "@/design/appearance";
 import { phaseLabels, type Profile } from "@/lib/contracts";
@@ -110,25 +117,56 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
     code,
     me.id,
   );
+  const [pendingEdit, setPendingEdit] = useState(false);
   const [ending, setEnding] = useState(false);
   const [chat, setChatOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const dock = useRef<HTMLDivElement>(null);
+  const [unread, setUnread] = useState(false);
+  // Reserve the actual dock height as speech controls wrap and model status changes.
   useEffect(() => {
-    if (!chat) return;
-    const origin = document.activeElement;
-    document
-      .querySelector<HTMLButtonElement>(
-        '.chat [aria-label="Close conversation"]',
-      )
-      ?.focus();
-    const listener = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setChatOpen(false);
-    };
-    window.addEventListener("keydown", listener);
+    const toolbar = dock.current;
+    const scroller = toolbar?.closest<HTMLElement>(".study");
+    if (!toolbar || !scroller) return;
+    const observer = new ResizeObserver(() => {
+      scroller.style.setProperty("--dock-height", toolbar.offsetHeight + "px");
+    });
+    observer.observe(toolbar);
     return () => {
-      window.removeEventListener("keydown", listener);
-      if (origin instanceof HTMLElement) origin.focus();
+      observer.disconnect();
+      scroller.style.removeProperty("--dock-height");
     };
-  }, [chat]);
+  }, [room?.id]);
+  const lastMessage = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 860px)");
+    const sync = () => {
+      setCompact(media.matches);
+      if (!media.matches) setChatOpen(false);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    if (!room) return;
+    const incoming = room.messages.filter(
+      (message) =>
+        message.kind !== "system" &&
+        message.author !== me.id &&
+        message.text !== "…",
+    );
+    const id = incoming.at(-1)?.id ?? null;
+    if (!compact || chat) setUnread(false);
+    else if (
+      id &&
+      lastMessage.current !== undefined &&
+      lastMessage.current !== id
+    )
+      setUnread(true);
+    lastMessage.current = id;
+  }, [room, compact, chat, me.id]);
   if (!room)
     return (
       <Page title="Joining room…">
@@ -144,12 +182,17 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       await navigator.clipboard.writeText(s);
       notify("Copied to clipboard");
     });
-  const tags = room.plan.subject_tags.length
-    ? room.plan.subject_tags.slice(0, 3)
-    : room.plan.subject
-      ? [room.plan.subject]
-      : [];
-
+  const tags = (
+    room.plan.subject_tags.length ? room.plan.subject_tags : [room.plan.subject]
+  )
+    .filter(
+      (tag) =>
+        tag && tag.trim().toLowerCase() !== room.title.trim().toLowerCase(),
+    )
+    .slice(0, 3);
+  const collapsible = compact && room.phase !== "LOBBY";
+  const showControls = !collapsible || expanded;
+  const speaker = room.members.find((member) => member.voice === "speaking");
   return (
     <main className="workspace stack">
       <section
@@ -160,54 +203,62 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
           <h1>{room.title}</h1>
           <div className="room-head-meta">
             {room.plan.startedAt && <Elapsed started={room.plan.startedAt} />}
-            <span className="meta-pill meta-pill-accent">
-              {phaseLabels[room.phase]}
-            </span>
-            {tags.map((tag) => (
-              <span className="meta-pill" key={tag}>
-                {tag}
+            {showControls && (
+              <span className="meta-pill meta-pill-accent">
+                {phaseLabels[room.phase]}
               </span>
-            ))}
-          </div>
-        </div>
-        <div className="cl-row room-head-actions">
-          <Button
-            variant="secondary"
-            className="code-pill"
-            aria-label={"Copy room code " + room.code}
-            onClick={() => copy(room.code)}
-          >
-            <Copy size={15} />
-            {room.code}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => copy(location.origin + "/rooms/" + room.code)}
-          >
-            <Link2 size={15} />
-            Invite
-          </Button>
-          <div className="mobile-chat">
-            <IconButton
-              label="Conversation"
-              aria-expanded={chat}
-              onClick={() => setChatOpen(true)}
-            >
-              <MessagesSquare size={17} />
-            </IconButton>
-          </div>
-          {me.id === room.host &&
-            room.phase !== "LOBBY" &&
-            room.phase !== "SYNTHESIZING_MEMORY" && (
+            )}
+            {collapsible && (
               <Button
                 variant="ghost"
-                disabled={busy}
-                onClick={() => setEnding(true)}
+                className="roster-toggle"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
               >
-                End session
+                <Users size={16} /> Room ({room.members.length})
+                {speaker && ` · ${speaker.name} speaking`}{" "}
+                <ChevronDown size={15} />
               </Button>
             )}
+            {showControls &&
+              tags.map((tag) => (
+                <span className="meta-pill" key={tag}>
+                  {tag}
+                </span>
+              ))}
+          </div>
         </div>
+        {showControls && (
+          <div className="cl-row room-head-actions">
+            <Button
+              variant="secondary"
+              className="code-pill"
+              aria-label={"Copy room code " + room.code}
+              onClick={() => copy(room.code)}
+            >
+              <Copy size={15} />
+              {room.code}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => copy(location.origin + "/rooms/" + room.code)}
+            >
+              <Link2 size={15} />
+              Invite
+            </Button>
+            {me.id === room.host &&
+              room.phase !== "LOBBY" &&
+              room.phase !== "SYNTHESIZING_MEMORY" && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setEnding(true)}
+                >
+                  End session
+                </Button>
+              )}
+          </div>
+        )}
       </section>
       {disconnected && (
         <p role="alert" className={glass("frosted") + " issue"}>
@@ -215,7 +266,9 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         </p>
       )}
       <div className="work-grid">
-        <Participants room={room} userId={me.id} manage={manage} />
+        {showControls && (
+          <Participants room={room} userId={me.id} manage={manage} />
+        )}
         <div className="center stack">
           <section
             className={glass("reading") + " stage stack"}
@@ -230,22 +283,37 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                 room={room}
                 userId={me.id}
                 act={act}
+                onPendingEdit={setPendingEdit}
               />
             )}
           </section>
-          <div className="toolbar">
+          <div ref={dock} className="toolbar">
             {room.phase !== "SYNTHESIZING_MEMORY" && (
               <VoiceControls view={room} user={me.id} />
             )}
+            {compact && (
+              <div className="mobile-chat">
+                <IconButton
+                  label="Conversation"
+                  aria-haspopup="dialog"
+                  aria-expanded={chat}
+                  aria-description={unread ? "New messages" : undefined}
+                  onClick={() => setChatOpen(true)}
+                >
+                  <MessagesSquare size={19} />
+                  {unread && <span className="unread-dot" aria-hidden />}
+                </IconButton>
+              </div>
+            )}
           </div>
         </div>
-        <aside className={glass("reading") + " chat " + (chat ? "opened" : "")}>
-          <Conversation
-            room={room}
-            send={sendChat}
-            close={() => setChatOpen(false)}
-          />
-        </aside>
+        <Conversation
+          room={room}
+          send={sendChat}
+          compact={compact}
+          open={chat}
+          close={() => setChatOpen(false)}
+        />
       </div>
       {ending && (
         <Dialog title="End this session?" onDismiss={() => setEnding(false)}>
@@ -253,9 +321,13 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
             Everyone will move to the session Memory. You can start a new room
             from it later.
           </p>
+          {pendingEdit && (
+            <p>Finish saving your check-in before ending the session.</p>
+          )}
           <div className="cl-row">
             <Button
               variant="danger"
+              disabled={pendingEdit || busy}
               onClick={() => {
                 setEnding(false);
                 void act({ op: "end" });

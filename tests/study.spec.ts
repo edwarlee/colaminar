@@ -42,9 +42,32 @@ test("problem count, full-stage preparation, elapsed time and lettered choices",
   await expect(timer).toHaveText(/^(?!00:00)\d{2}:\d{2}$/);
   const letters = panel.locator(".choice-letter");
   await expect(letters).toHaveText(["A", "B", "C", "D"]);
+  await expect(page.getByText(/Preview only/)).toBeVisible();
+  await expect(panel.locator(".phase-rail li")).toHaveCount(3);
   await button(page, "Open private answers").click();
   await expect(letters).toHaveText(["A", "B", "C", "D"]);
   await page.getByLabel("Check a limiting case").check();
+  await expect(
+    page.getByText("Choose your confidence to submit."),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "4", exact: true }).check();
+  await page.reload();
+  await expect(page.getByLabel("Check a limiting case")).toBeChecked();
+  await expect(
+    page.getByRole("radio", { name: "4", exact: true }),
+  ).toBeChecked();
+  await expect(panel.locator(".question")).toBeInViewport();
+  await expect(button(page, "Join voice")).toBeInViewport();
+  await button(page, "Submit privately").click();
+  await expect(button(page, "Got it")).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      Object.keys(sessionStorage).filter((key) =>
+        key.startsWith("colaminar:answer:"),
+      ),
+    ),
+  ).toEqual([]);
+  await expect(page.getByText(/Choose how well/)).toBeVisible();
 });
 
 test("Script, two private students, voice, peer teaching, claim and continue", async ({
@@ -65,14 +88,27 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   await paper.close();
   await host.goto("/");
   await host.getByText("Create a room").click();
+  await host.getByText("Add study materials").click();
   await expect(
     host.getByText(/PDF, Word or photos, up to 6 files/),
   ).toBeVisible();
   await host.getByLabel("Display name").fill("Maya");
   await host.getByLabel(/What do you/).fill("Energy");
+  const picker = host.getByLabel("Scripts and worksheets (optional)", {
+    exact: true,
+  });
+  await picker.setInputFiles({
+    name: "bad.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("bad"),
+  });
+  await expect(picker).toHaveAccessibleDescription(/bad\.txt/);
   await host
     .locator("input[type=file]")
     .setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer });
+  await button(host, "Remove bad.txt").click();
+  await expect(picker).toHaveAttribute("aria-invalid", "false");
+  await expect(button(host, "Remove notes.pdf")).toBeVisible();
   // The browser extracts the text. The topic check keeps the page on energy.
   await button(host, "Create room").click();
   await expect(host.getByText("notes.pdf · 1 of 1 pages used")).toBeVisible({
@@ -134,7 +170,14 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   await expect(button(host, "Transcription off")).toBeVisible();
   await button(student, "Leave voice").click();
   await button(host, "Leave voice").click();
+  await host.getByLabel("Message", { exact: true }).fill("Ready to start?");
+  await button(host, "Send message").click();
+  await expect(button(student, "Conversation")).toHaveAccessibleDescription(
+    "New messages",
+  );
   await button(student, "Conversation").click();
+  await expect(student.locator(".unread-dot")).toHaveCount(0);
+  await expect(student.locator("dialog.chat")).toHaveJSProperty("open", true);
   await student.getByLabel("Message", { exact: true }).fill("@AI hint?");
   await button(student, "Send message").click();
   await expect(host.getByText(/Try a simple case/)).toBeVisible();
@@ -385,7 +428,32 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   expect(JSON.stringify(await view(peer))).not.toMatch(
     /private (revision|message) here/,
   );
+  await host.getByLabel("Takeaway (optional)").fill("First takeaway");
   await button(host, "Still fuzzy").click();
+  await expect(host.getByText(/Check-in saved/)).toBeVisible();
+  await host.route(
+    "**/rooms/*/check",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { error: "Could not save your edit." },
+      }),
+    { times: 1 },
+  );
+  await host.getByLabel("Takeaway (optional)").fill("Private takeaway edit");
+  await expect(host.getByText(/Check-in not saved/)).toBeVisible();
+  expect((await view()).takeaway).toBe("First takeaway");
+  await button(host, "Retry saving").click();
+  await expect
+    .poll(async () => (await view()).takeaway)
+    .toBe("Private takeaway edit");
+  expect(JSON.stringify(await view(peer))).not.toContain(
+    "Private takeaway edit",
+  );
+  await host.reload();
+  await expect(host.getByLabel("Takeaway (optional)")).toHaveValue(
+    "Private takeaway edit",
+  );
   await expect(host.getByText(/1\/2 checked in/)).toBeVisible();
   expect(
     (
@@ -403,6 +471,7 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   expect(
     (await call(host, path + "advance", { version: checks.version })).ok(),
   ).toBeFalsy();
+  await host.getByText("More practice options").click();
   await button(host, "Explain differently").click();
   await expect(host.getByText(/Try drawing/)).toBeVisible();
   await button(host, "Ready for check").click();
@@ -413,6 +482,7 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
     takeaway: "",
   });
   await button(host, "Got it").click();
+  await host.getByText("More practice options").click();
   await host.getByLabel("Problem format").selectOption("Short answer");
   await button(host, "Verify understanding").click();
   await expect(host.getByText(/in a new setting/)).toBeVisible();
@@ -565,6 +635,15 @@ test("motion responds to input, stays quiet in private work and respects reduced
   await page.setViewportSize({ width: 390, height: 844 });
   await button(page, "Conversation").click();
   await expect(button(page, "Close conversation")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  expect(
+    await page.evaluate(
+      () =>
+        document.activeElement === document.body ||
+        !!document.activeElement?.closest("dialog.chat"),
+    ),
+  ).toBe(true);
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Escape");
   await expect(button(page, "Conversation")).toBeFocused();
   await expect(page.locator(".chat")).toBeHidden();

@@ -191,6 +191,22 @@ export function Agenda({ room, userId, act }: StageProps) {
         />
       ) : (
         <>
+          {host ? (
+            <div className="cl-row ruled">
+              <Button disabled={busy} onClick={() => act({ op: "advance" })}>
+                Start session
+              </Button>
+              <Button
+                disabled={busy}
+                variant="secondary"
+                onClick={() => setEditing(true)}
+              >
+                Edit agenda
+              </Button>
+            </div>
+          ) : (
+            <p className="small ruled">Waiting for the host to start.</p>
+          )}
           <ol className="agenda">
             {room.plan.concepts.map((item, i) => (
               <li key={i}>
@@ -215,6 +231,7 @@ export function Agenda({ room, userId, act }: StageProps) {
                     <div>
                       <Button
                         variant="ghost"
+                        aria-label={`${prepared[i] ? "Regenerate" : "Prepare"} problem ${i + 1} · ${item.name}`}
                         disabled={busy}
                         onClick={() =>
                           act({
@@ -233,22 +250,6 @@ export function Agenda({ room, userId, act }: StageProps) {
               </li>
             ))}
           </ol>
-          {host ? (
-            <div className="cl-row ruled">
-              <Button disabled={busy} onClick={() => act({ op: "advance" })}>
-                Start session
-              </Button>
-              <Button
-                disabled={busy}
-                variant="secondary"
-                onClick={() => setEditing(true)}
-              >
-                Edit agenda
-              </Button>
-            </div>
-          ) : (
-            <p className="small ruled">Waiting for the host to start.</p>
-          )}
         </>
       )}
     </>

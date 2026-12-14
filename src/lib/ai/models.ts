@@ -7,18 +7,34 @@ import { responseFormat } from "./response-format";
 import { prompts } from "./prompts";
 
 type ModelTier = "fast" | "reasoning";
-function model(tier: ModelTier) {
-  const provider = createOpenAICompatible({
+const flash = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+type Stage = "draft" | "verify" | "grade" | "plan" | "hint";
+export function modelId(tier: ModelTier, stage?: Stage) {
+  const base = process.env.NEBIUS_REASONING_MODEL?.trim();
+  const fast = process.env.NEBIUS_FAST_MODEL?.trim();
+  const solver = base === flash ? flash + "-fast" : base;
+  if (stage === "verify")
+    return process.env.NEBIUS_VERIFY_MODEL?.trim() || solver!;
+  if (stage === "grade")
+    return process.env.NEBIUS_GRADE_MODEL?.trim() || solver!;
+  if (stage === "hint") return process.env.NEBIUS_HINT_MODEL?.trim() || fast!;
+  return (tier === "fast" ? fast : base)!;
+}
+function model(tier: ModelTier, stage?: Stage) {
+  return createOpenAICompatible({
     name: "nebius",
     baseURL: "https://api.tokenfactory.nebius.com/v1",
     apiKey: process.env.NEBIUS_API_KEY?.trim(),
-  });
-  return provider(
-    tier === "fast"
-      ? process.env.NEBIUS_FAST_MODEL!.trim()
-      : process.env.NEBIUS_REASONING_MODEL!.trim(),
-  );
+  })(modelId(tier, stage));
 }
+
+const budgets = {
+  draft: { tokens: 800, ms: 10000 },
+  verify: { tokens: 1500, ms: 15000 },
+  grade: { tokens: 3200, ms: 24000 },
+  plan: { tokens: 1200, ms: 15000 },
+  hint: { tokens: 400, ms: 12000 },
+};
 
 export async function structured<T>(
   schema: z.ZodType<T>,
@@ -29,7 +45,7 @@ export async function structured<T>(
   options: {
     signal?: AbortSignal;
     temperature?: number;
-    problemStage?: "draft" | "verify";
+    stage?: Stage;
   } = {},
 ): Promise<T> {
   if (!config.ai) {
@@ -38,41 +54,63 @@ export async function structured<T>(
     return schema.parse(fallback());
   }
   const format = responseFormat(schema);
-  const selected = model(tier);
-  // Only this Nebius deployment has been tested with these template flags.
-  const stage =
-    selected.modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017"
-      ? options.problemStage
-      : undefined;
+  const stage = options.stage;
+  const budget = stage && budgets[stage];
+  const selected = model(tier, stage);
+  const deepseek = [flash, flash + "-fast"].includes(selected.modelId);
   const prompt =
     task +
     "\nUse valid JSON escapes, including double backslashes for LaTeX commands." +
     "\nGenerate a JSON object with actual values." +
     "\nInput: " +
     JSON.stringify(data);
-  let native = true;
+  // DeepSeek's constrained draft decoder can emit huge whitespace runs before the key.
+  // Describe the exact fields instead. Both paths still require Zod and a blind solve.
+  let native = !(deepseek && stage === "draft");
   let repair = "";
-  // Share the original two-attempt budget so a slow first answer can finish.
-  const signal = options.signal ?? AbortSignal.timeout(110_000);
+  const overall =
+    options.signal ?? AbortSignal.timeout(budget ? 30000 : 110000);
   for (let attempt = 1; attempt <= 2; attempt++) {
+    const signal = budget
+      ? AbortSignal.any([overall, AbortSignal.timeout(budget.ms)])
+      : overall;
+    const start = Date.now();
+    const meta = { stage, model: selected.modelId, attempt, native };
     try {
-      const { text } = await generateText({
+      const { text, finishReason, usage } = await generateText({
         model: selected,
+        maxOutputTokens: budget?.tokens,
         temperature: options.temperature,
         system: prompts.system,
         prompt: prompt + (native ? "" : format.retryGuide) + repair,
         providerOptions: {
           nebius: {
             ...(native && { response_format: format.native }),
-            ...(stage === "draft" && {
-              chat_template_kwargs: { thinking: false, enable_thinking: false },
-            }),
-            ...(stage === "verify" && { reasoningEffort: "low" }),
+            ...(deepseek &&
+              (stage === "draft" || stage === "hint") && {
+                chat_template_kwargs: {
+                  thinking: false,
+                  enable_thinking: false,
+                },
+              }),
+            ...(deepseek &&
+              (stage === "verify" || stage === "grade") && {
+                reasoningEffort: "low",
+              }),
           },
         },
         maxRetries: 0,
         abortSignal: signal,
       });
+      if (stage)
+        console.info("Nebius timing", {
+          ...meta,
+          ms: Date.now() - start,
+          finishReason,
+          output: usage.outputTokens,
+          reasoning: usage.outputTokenDetails.reasoningTokens,
+        });
+      if (finishReason === "length") throw new SyntaxError("Truncated output");
       return schema.parse(
         JSON.parse(
           text
@@ -95,14 +133,30 @@ export async function structured<T>(
             : undefined;
       const timeout = signal.aborted || status === 408 || status === 504;
       console.warn("Nebius generation failed", {
-        tier,
-        attempt,
+        ...meta,
+        ms: Date.now() - start,
         status,
         invalid,
         timeout,
       });
-      if (timeout)
-        throw new Problem("Nebius took too long to respond. Try again.", 504);
+      if (timeout) {
+        if (
+          stage === "draft" &&
+          attempt === 1 &&
+          !overall.aborted &&
+          signal.aborted
+        ) {
+          native = false;
+          repair = "\nUse compact JSON and one short sentence per field.";
+          continue;
+        }
+        throw new Problem(
+          "Nebius took too long" +
+            (stage ? " during " + stage : "") +
+            ". Try again.",
+          504,
+        );
+      }
       if (invalid) {
         if (attempt === 2)
           throw new Problem(
@@ -162,9 +216,10 @@ export async function* reply(context: unknown, topic: string) {
     }
     return;
   }
-  const signal = AbortSignal.timeout(45000);
+  const signal = AbortSignal.timeout(budgets.hint.ms);
   const result = streamText({
-    model: model("reasoning"),
+    model: model("fast", "hint"),
+    maxOutputTokens: budgets.hint.tokens,
     system: prompts.system,
     prompt: prompts.reply + JSON.stringify(context),
     maxRetries: 1,

@@ -75,6 +75,7 @@ const modelOps = new Set([
   "followup",
   "revise",
   "revisit",
+  "agenda",
   "problem",
   "advance",
   "end",

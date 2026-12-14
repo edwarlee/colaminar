@@ -33,6 +33,7 @@ test("prepare a private verified question during submission and consume it only 
     options: ["1", "2", "3", "4"],
   };
   const second = {
+    format: "Multiple choice" as const,
     name: "Products",
     difficulty: "easy",
     intro: "",
@@ -137,4 +138,34 @@ test("prepare a private verified question during submission and consume it only 
   assert.equal(calls, 2);
   await prepareNext(db, open);
   assert.equal(calls, 2);
+
+  const [lobby] = await db
+    .insert(rooms)
+    .values({
+      host: host.id,
+      code: "PREP02",
+      title: "Math",
+      source: "",
+      parents: [],
+      phase: "LOBBY",
+      plan: { ...plan, concepts: [second] },
+    })
+    .returning();
+  responses.push(draft, { solution: "56", verdict: "B" });
+  await prepareNext(db, lobby);
+  assert.equal(calls, 4);
+  assert.equal((await read()).phase, "CONCEPT_INTRO");
+  assert.equal(
+    await preparedNext(db, { ...lobby, version: lobby.version + 1 }),
+    undefined,
+  );
+  assert.equal((await preparedNext(db, lobby))?.key?.answer, "56");
+  const [hidden] = await db.select().from(rooms).where(eq(rooms.id, lobby.id));
+  assert.equal(hidden.plan.concepts[0].question, "");
+  assert.deepEqual(hidden.answerKeys, {});
+  await advancePhase(db, lobby);
+  const [opened] = await db.select().from(rooms).where(eq(rooms.id, lobby.id));
+  assert.equal(answerKey(opened)?.answer, "56");
+  assert.equal(await db.$count(preparedProblems), 0);
+  assert.equal(calls, 4);
 });

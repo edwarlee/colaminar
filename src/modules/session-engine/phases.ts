@@ -83,17 +83,17 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
         if (room.phase === "COMPREHENSION_CHECK")
           plan.concepts[room.idx].recap = await recap(db, room);
         const item = plan.concepts[next.idx];
+        const signal = AbortSignal.timeout(30_000);
         const generated = hasUsableProblem(item)
           ? undefined
-          : ((score !== undefined
-              ? await preparedNext(db, active, score)
-              : undefined) ??
+          : ((await preparedNext(db, room, score)) ??
             (await makeProblem(
               active,
               next.idx,
               item.format ?? "Auto",
               undefined,
               score,
+              signal,
             )));
         if (generated) plan.concepts[next.idx] = generated.concept;
         if (room.phase === "LOBBY") plan.startedAt = Date.now();
@@ -127,12 +127,14 @@ export async function changeAgenda(
   if (cmd.op === "agenda") {
     if (room.phase !== "LOBBY") staleRoom();
     const plan = editAgenda(room.plan, cmd.items);
-    return db.transaction((tx) =>
+    const edited = await db.transaction((tx) =>
       transition(tx, room, "LOBBY", {
         plan,
         answerKeys: keysForPlan(plan, room.answerKeys),
       }),
     );
+    later(() => prepareNext(db, edited), "First question preparation");
+    return edited;
   }
   if (cmd.op === "revisit") {
     if (room.phase !== "COMPREHENSION_CHECK") staleRoom();
@@ -206,20 +208,22 @@ export async function changeAgenda(
       const plan = active.plan;
       const target = plan.concepts[cmd.index];
       const kind = cmd.kind === "Replace" ? target.practice : cmd.kind;
-      const generated = await makeProblem(
-        active,
-        cmd.index,
-        cmd.format,
-        kind,
-        score,
-      );
+      const signal = AbortSignal.timeout(30_000);
+      const canReuse =
+        room.phase === "LOBBY" &&
+        cmd.index === room.idx &&
+        cmd.format === (target.format ?? "Auto") &&
+        !hasUsableProblem(target);
+      const generated =
+        (canReuse ? await preparedNext(db, room) : undefined) ??
+        (await makeProblem(active, cmd.index, cmd.format, kind, score, signal));
       if (replace) plan.concepts[cmd.index] = generated.concept;
       else {
         target.recap = await recap(db, room);
         // Insert only ahead of the current cursor. Past answers retain stable indices.
         plan.concepts.splice(room.idx + 1, 0, generated.concept);
       }
-      await db.transaction((tx) =>
+      const updated = await db.transaction((tx) =>
         transition(tx, active, replace ? room.phase : "CONCEPT_INTRO", {
           plan,
           answerKeys: keysForPlan(plan, active.answerKeys, generated),
@@ -227,6 +231,8 @@ export async function changeAgenda(
           spotlight: null,
         }),
       );
+      if (updated.phase === "LOBBY")
+        later(() => prepareNext(db, updated), "First question preparation");
     },
     async (tx) => {
       if (!replace) score = await readiness(tx, room, true);

@@ -20,7 +20,7 @@ The [symbol](public/design/colaminar.svg) pairs with custom upright sans letteri
 
 For use outside the app, download the [logo for light backgrounds](public/design/colaminar-light.svg) or [logo for dark backgrounds](public/design/colaminar-dark.svg). Both files include the lettering as vector paths.
 
-Let the sculptural laminar glass artwork ([day.webp](public/design/day.webp) and [night.webp](public/design/night.webp)) breathe openly behind floating controls and around margins. Do not stack glass cards inside glass cards or box headlines that read cleaner directly on the calibrated backdrop.
+Let the soft diffused atmospheric field breathe openly behind floating controls and around margins, with no hard background rims behind text. Do not stack glass cards inside glass cards or box headlines that read cleaner directly on the calm backdrop.
 
 ## Two-layer Liquid Glass materials
 
@@ -31,7 +31,7 @@ Colaminar separates its interface into two distinct optical layers so glass carr
 
 | Material | Layer | Blur | Placement | Content |
 | --- | --- | ---: | --- | --- |
-| Clear | Floating functional | 14 px | Voice & Language dock, Home entry console | Compact floating controls over rich laminar ribbons |
+| Clear | Floating functional | 14 px | Voice & Language dock, Home entry console | Compact floating controls over the soft diffused backdrop |
 | Frosted | Floating functional | 26 px | Top navigation pill, Appearance capsules, room strip, popovers, dialogs, notices, mobile chat | Navigation, overlays, menus and floating chrome |
 | Reading | Architectural content | 10 px | Study Stage, desktop roster & chat, forms, Memory, Progress | Long prose, KaTeX equations, private work and archives |
 
@@ -43,7 +43,7 @@ Apply `glass("clear")`, `glass("frosted")` or `glass("reading")` to a surface, a
 
 | Role | Light Aurora | Dark Aurora | Purpose |
 | --- | --- | --- | --- |
-| `--canvas` | #DCE8FC | #050B1D | Backdrop ground behind laminar artwork |
+| `--canvas` | #DCE8FC | #050B1D | Backdrop ground behind the diffused atmospheric field |
 | `--ink` | #0D1730 | #F3F7FF | Primary reading and display text |
 | `--muted` | #42526E | #AAB8D4 | Supporting labels and metadata |
 | `--panel` | #F4F7FC | #121C33 | Solid fallback surface |
@@ -53,7 +53,7 @@ Apply `glass("clear")`, `glass("frosted")` or `glass("reading")` to a surface, a
 
 Ocean, Sky, Mint, Iris, Rose and Honey form the reference palette. Reserve `--success`, `--warning` and `--danger` for explicit states paired with text or an icon. Give each student a stable tone for the session, including after a reconnect. Never use a student’s tone to signal correctness.
 
-Aurora, Abyss, Iris, Dawn, Glacier and Monochrome share the [sculptural laminar backdrop](src/design/appearance.tsx) (`day.webp` in light mode, `night.webp` in dark mode) paired with hand-calibrated per-theme optical veils, reading surfaces and accents.
+Aurora, Abyss, Iris, Dawn, Glacier and Monochrome share the [soft diffused atmospheric backdrop](src/design/appearance.tsx) filtered per theme (`--wall-filter`) and paired with calibrated reading surfaces and accents.
 
 ## Type and layout
 
@@ -84,7 +84,7 @@ On wide screens, keep the roster, Study Stage and conversation visible together 
 - Joining voice and enabling transcription require separate choices. Keep the microphone state, transcription toggle, download status and speech language united in the floating Voice dock. Never show transcripts or another student’s evaluation in the room.
 - Private evaluations use plain text labels, never outcome colors. Speaking-share meters always repeat a written value next to them (`#1544C8` light, `#6BA2FF` dark).
 - Confirm successful changes briefly. Put validation errors beside the field and tell the student how to correct them.
-- Use 120 ms for a press, 240 ms for reveals and the 360 ms critically damped spring (`--spring`) for controls that move between positions. Sculptural backdrop drift runs over 64 seconds and pauses automatically during private work (`paused`), quieting ambient pointer light as well. Respect `prefers-reduced-motion`, `prefers-reduced-transparency` and in-app accessibility toggles.
+- Use 120 ms for a press, 240 ms for reveals and the 360 ms critically damped spring (`--spring`) for controls that move between positions. Atmospheric backdrop drift runs over 70 seconds and pauses automatically during private work (`paused`), quieting ambient pointer light as well. Respect `prefers-reduced-motion`, `prefers-reduced-transparency` and in-app accessibility toggles.
 - Keep the question still during phase changes. Introduce a new problem with a subtle light sweep, bring the peer speaker in from the roster side and reveal private feedback in place. The prismatic glass lens marks the start and end of the session. See [study motion](src/product/motion.css).
 
 ## Implementation
@@ -94,7 +94,7 @@ On wide screens, keep the roster, Study Stage and conversation visible together 
 | Source | Responsibility |
 | --- | --- |
 | [tokens.css](src/design/tokens.css) | Color, 6-theme calibration, Two-Layer Liquid Glass materials, typography, motion and fallback rules |
-| [appearance.tsx](src/design/appearance.tsx) | Appearance provider, preference hook, pointer-specular helper and sculptural `Wallpaper` |
+| [appearance.tsx](src/design/appearance.tsx) | Appearance provider, preference hook, pointer-specular helper and diffused `Wallpaper` |
 | [AppearanceControls.tsx](src/design/AppearanceControls.tsx) | Floating Liquid Glass theme popover and Light/Dark/System capsule |
 | [components.tsx](src/design/components.tsx) | Buttons, switches, fields, sliding-thumb segmented controls, dialogs, notices, avatars, math, voice dock and study controls |
 | [components.css](src/design/components.css) | Shared component styles with the `cl-` prefix |

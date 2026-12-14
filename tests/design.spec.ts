@@ -48,7 +48,7 @@ test("appearance, glass and accessibility preferences persist", async ({
   expect(await blur()).toEqual(["none", "none", "none"]);
   expect(
     await page
-      .locator(".cl-wall-art")
+      .locator(".cl-wall svg")
       .evaluate((el) => getComputedStyle(el).animationName),
   ).toBe("none");
 });

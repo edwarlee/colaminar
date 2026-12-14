@@ -225,18 +225,6 @@
   gap: 16px;
   max-width: 640px;
 }
-.study .home-hero::before {
-  content: "";
-  position: absolute;
-  inset: -36px -12px -24px;
-  background: radial-gradient(
-    ellipse 64% 60% at 50% 54%,
-    light-dark(#f2f7ffb8, #050b1f8c) 0%,
-    transparent 74%
-  );
-  pointer-events: none;
-  z-index: -1;
-}
 .study .home-hero .study-lens {
   width: 84px;
   margin-bottom: 4px;
@@ -246,7 +234,6 @@
   letter-spacing: -0.032em;
   line-height: 1.02;
   color: var(--ink);
-  text-shadow: 0 1px 22px light-dark(#ffffffa8, #03091f85);
 }
 .study .home-lead {
   font-size: clamp(16px, 1.4vw, 18px);

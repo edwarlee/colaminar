@@ -583,23 +583,11 @@ body:has(.cl-dialog[open]) {
   border-radius: 20px;
   overflow: visible;
   transform-origin: 24px top;
-  transition:
-    opacity var(--press) var(--ease),
-    transform var(--press) var(--ease),
-    display var(--press) allow-discrete,
-    overlay var(--press) allow-discrete;
 }
 .cl-menu:popover-open {
   transition:
     opacity var(--press) var(--ease),
-    transform var(--reveal) var(--ease),
-    display var(--reveal) allow-discrete,
-    overlay var(--reveal) allow-discrete;
-}
-.cl-menu:not(:popover-open) {
-  opacity: 0;
-  transform: translateY(-6px) scale(0.96);
-  pointer-events: none;
+    transform var(--reveal) var(--ease);
 }
 @starting-style {
   .cl-menu:popover-open {

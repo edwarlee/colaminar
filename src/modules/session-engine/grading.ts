@@ -88,7 +88,7 @@ export async function reviewUnkeyed(
     },
     null,
     "reasoning",
-    { temperature: 0.2 },
+    { temperature: 0.2, stage: "grade" },
   );
   return {
     evaluations: entries.map((entry, i) =>

@@ -7,7 +7,7 @@ import { checkLimit, clientIp, limit, rateLimit } from "@/lib/rate-limit";
 import type { DB } from "@/db";
 import type { Profile } from "@/lib/contracts";
 import { identity, localAuth } from "@/modules/identity";
-import { archive } from "@/modules/memory/archive";
+import { archive, memoryDetail } from "@/modules/memory/archive";
 import { updateAccount, eraseAccount } from "@/modules/account";
 import { createRoom, joinRoom } from "@/modules/session-engine/rooms";
 import { runRoomCommand } from "@/modules/session-engine/actions";
@@ -75,6 +75,7 @@ const modelOps = new Set([
   "followup",
   "revise",
   "revisit",
+  "agenda",
   "problem",
   "advance",
   "end",
@@ -158,7 +159,7 @@ async function handle(req: Request, ctx: Context) {
     }
   }
   if (route === "memory" && (segments.length === 1 || segments.length === 2))
-    return archive(db, me, code ? [z.uuid().parse(code)] : undefined);
+    return code ? memoryDetail(db, me, z.uuid().parse(code)) : archive(db, me);
   if (route === "account" && segments.length === 1 && !me.guest) {
     await updateAccount(db, me, await readJson(req, 16 * 1024));
     return {};

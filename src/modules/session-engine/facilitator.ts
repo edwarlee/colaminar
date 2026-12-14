@@ -56,6 +56,7 @@ export function buildPlan(
       ),
     }),
     "fast",
+    { stage: "plan" },
   ).then((plan) => ({
     ...plan,
     mode,

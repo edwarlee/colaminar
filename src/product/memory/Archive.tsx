@@ -54,8 +54,9 @@ export function Archive() {
         ...memory.concepts_covered.map((c) => c.name),
       ]
         .join(" ")
+        .replaceAll("_", " ")
         .toLowerCase()
-        .includes(query.toLowerCase()),
+        .includes(query.replaceAll("_", " ").toLowerCase()),
   );
   function recurring(key: "strengths" | "weaknesses") {
     const counts = new Map<string, number>();
@@ -114,7 +115,9 @@ export function Archive() {
                 {[
                   ...new Set(memories.map((memory) => memory.summary.subject)),
                 ].map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>
+                    {s.replaceAll("_", " ")}
+                  </option>
                 ))}
               </select>
             </label>
@@ -122,11 +125,6 @@ export function Archive() {
           {!rows?.length && <p>No sessions match these filters.</p>}
           <div>
             {rows?.map(({ id, summary: memory, date }) => {
-              const tags = memory.subject_tags.length
-                ? memory.subject_tags.slice(0, 3)
-                : memory.subject
-                  ? [memory.subject]
-                  : [];
               return (
                 <Link
                   className="archive-entry entry"
@@ -139,11 +137,9 @@ export function Archive() {
                       <time className="small" dateTime={date}>
                         {new Date(date).toLocaleDateString()}
                       </time>
-                      {tags.map((tag) => (
-                        <span className="meta-pill" key={tag}>
-                          {tag}
-                        </span>
-                      ))}
+                      <span className="small">
+                        {memory.subject.replaceAll("_", " ")}
+                      </span>
                     </div>
                   </div>
                   <ArrowUpRight size={19} />

@@ -1,6 +1,6 @@
 # Working on Colaminar
 
-Start with [the codebase map](docs/codebase.md) to locate a feature and its tests. [README.md](README.md) describes local and connected setup. [PLAN.md](PLAN.md) covers product mechanics and future work. [DESIGN.md](DESIGN.md) owns the visual system.
+Start with [the codebase map](docs/codebase.md) to locate a feature and its tests. [Setup](docs/setup.md) describes local and connected setup. [PLAN.md](PLAN.md) covers product mechanics and future work. [DESIGN.md](DESIGN.md) owns the visual system.
 
 - Pages in `src/app` compose the product screens in `src/product`. Reuse `src/design` controls and tokens. The `src/showcase` examples use simulated data.
 - The API resolves identity and dispatches to `src/modules`. Keep room permissions, phase changes and private projections on the server. Shared input schemas and limits live in `src/lib`.

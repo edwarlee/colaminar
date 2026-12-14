@@ -212,8 +212,16 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   await expect(host.getByText("Your progress")).toBeVisible();
   for (const page of [host, student])
     await expect(page.getByText("Your discussion")).toBeVisible();
+  await expect(host.locator(".memory-header")).toBeVisible();
+  await expect(host.locator(".memory-header .study-lens")).toHaveCount(0);
   const id = host.url().split("/").at(-1)!;
   const [record] = await (await call(host, "memory/" + id)).json();
+  const [partner] = await (await call(student, "memory/" + id)).json();
+  expect(record.reviews.c1.answer).toBe("Private reasoning example");
+  expect(partner.reviews.c1.answer).toBe("I don't know");
+  expect(JSON.stringify(partner.reviews)).not.toContain(
+    "Private reasoning example",
+  );
   expect(record.summary.participant_profiles).toHaveLength(1);
   expect(record.summary.concepts_covered[0].group_mastery_score).toBe(0.5);
   expect((await call(student, "memory")).status()).toBe(403);
@@ -393,7 +401,7 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   expect(before.personal).toBeUndefined();
   for (const snapshot of [before, await view(peer)]) {
     expect(JSON.stringify(snapshot)).not.toMatch(
-      /answerKeys|answer_keys|known result|simplest possible case|"correct"|"explanation"|"hint"/i,
+      /answerKeys|correctAnswer|answer_keys|known result|simplest possible case|"correct"|"explanation"|"hint"/i,
     );
     expect(snapshot.spotlight).toBeNull();
   }
@@ -412,6 +420,12 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   const reviewed = await view();
   expect(reviewed.version).toBe(before.version + 1);
   expect(reviewed.personal.feedback.verdict).toBe("Correct");
+  await expect(host.locator('.answers [data-result="Correct"]')).toContainText(
+    "Your answer is correct",
+  );
+  await expect(host.locator('.answers [data-result="Incorrect"]')).toHaveCount(
+    0,
+  );
   expect(reviewed.spotlight.explainer).toBe(reviewed.host);
   expect((await view(peer)).personal.feedback.verdict).toBe("Incorrect");
   await host.getByText("Ask a private follow-up").click();
@@ -567,6 +581,13 @@ test("solo multiple choice goes straight to feedback and check-in, even after an
   expect(graded.phase).toBe("COMPREHENSION_CHECK");
   expect(graded.version).toBe(question.version + 1);
   expect(graded.spotlight).toBeNull();
+  await expect(page.locator('.answers [data-result="Correct"]')).toContainText(
+    "Check a limiting case",
+  );
+  await expect(
+    page.locator('.answers [data-result="Incorrect"]'),
+  ).toContainText("Repeat the definition");
+  await expect(page.locator(".answers li:not([data-result])")).toHaveCount(2);
   expect(graded.personal.feedback.reason).toContain("known result");
   await page.getByText("Revise your answer").click();
   await page.getByLabel("Revised answer").fill("Check a limiting case");
@@ -584,6 +605,17 @@ test("solo multiple choice goes straight to feedback and check-in, even after an
     "Check a limiting case",
   );
   expect(record.summary.peer_explanations).toHaveLength(0);
+  expect(record.reviews.c1.answer).toBe("Repeat the definition");
+  expect(record.summary).not.toHaveProperty("reviews");
+  await page.goto("/memory/" + completed.memoryId);
+  await page.locator(".memory-disclosure summary").first().click();
+  await expect(
+    page.locator('.answers [data-result="Incorrect"]'),
+  ).toContainText("Your answer is incorrect");
+  await expect(page.locator('.answers [data-result="Correct"]')).toContainText(
+    "Correct answer",
+  );
+  await expect(page.locator(".memory-qa .verdict")).toHaveText("Correct");
 });
 
 test("motion responds to input, stays quiet in private work and respects reduced motion", async ({
@@ -648,4 +680,29 @@ test("motion responds to input, stays quiet in private work and respects reduced
   await expect(button(page, "Conversation")).toBeFocused();
   await expect(page.locator(".chat")).toBeHidden();
   await expect(page.getByLabel("Check a limiting case")).toBeChecked();
+});
+
+test("the home page shows the deployment and release in the footer", async ({
+  page,
+}) => {
+  for (const [deployment, width] of [
+    ["Staging", 375],
+    ["Production", 1440],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/config", async (route) => {
+      const response = await route.fetch();
+      const config = await response.json();
+      expect(config.version).toMatch(/^\d+\.\d+\.\d+$/);
+      await route.fulfill({
+        response,
+        json: { ...config, deployment, ai: true },
+      });
+    });
+    await page.goto("/");
+    const release = page.getByRole("contentinfo").locator(".release");
+    await expect(release).toHaveText(new RegExp("^" + deployment + " v"));
+    await expect(release).toBeInViewport();
+    await page.unroute("**/api/config");
+  }
 });

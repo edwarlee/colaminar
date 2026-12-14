@@ -52,7 +52,7 @@ export async function privateWork(
               },
               null,
               "reasoning",
-              { temperature: 0.2 },
+              { temperature: 0.2, stage: "grade" },
             );
     updated.revision = { answer: cmd.answer, feedback };
   } else {
@@ -72,6 +72,8 @@ export async function privateWork(
         reply:
           "Compare your first step with the question. Which assumption are you relying on?",
       }),
+      "fast",
+      { stage: "hint" },
     );
     updated.thread = [...thread, { question: cmd.question, reply }].slice(-12);
   }

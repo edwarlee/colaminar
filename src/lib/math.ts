@@ -12,7 +12,15 @@ export function splitMath(text: string) {
     const [, block, inline, brackets, parentheses] = match;
     // A single backslash in model JSON turns \frac into a form feed + "rac",
     // \theta into a tab + "heta", etc. Repair only recognized math commands.
-    const tex = block ?? inline ?? brackets ?? parentheses;
+    let tex = block ?? inline ?? brackets ?? parentheses;
+    // Some saved AI summaries use word placeholders inside a single formula.
+    // Require the integral marker to avoid rewriting ordinary bracket notation.
+    if (tex.includes("[integral]")) {
+      tex = tex
+        .replaceAll("[integral]", "\\int ")
+        .replaceAll("[dot]", "\\cdot ")
+        .replaceAll("[dt]", "\\,dt");
+    }
     parts.push({
       tex: tex.replace(
         /\f(?=rac\b)|\t(?=heta\b|imes\b|ext\b|an\b|o\b)|[\b](?=eta\b|egin\b|ar\b)|\r(?=ight(?:arrow)?\b|ho\b)|\n(?=abla\b|eq\b|u\b)/g,

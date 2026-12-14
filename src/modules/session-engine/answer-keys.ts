@@ -70,7 +70,7 @@ export async function recoverKey(concept: Concept) {
     },
     null,
     "reasoning",
-    { temperature: 0.2 },
+    { temperature: 0.2, stage: "grade" },
   );
   return resolveKey(concept.options ?? [], key);
 }

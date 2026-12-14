@@ -229,6 +229,7 @@ async function summarizeGroup(
   room: StudyRoom,
   group: Utterance[],
   force: boolean,
+  signal?: AbortSignal,
 ): Promise<DiscussionSummary> {
   const concept = room.plan.concepts[group[0].idx];
   // Labels exist for this call only. Stored notes use user IDs.
@@ -266,6 +267,7 @@ async function summarizeGroup(
       input,
       fallback,
       "fast",
+      { stage: "discussion", signal },
     );
   } catch (error) {
     // At the end of a session the raw lines are about to be deleted. Keep what can be counted.
@@ -294,6 +296,8 @@ export async function summarizeDiscussion(
   force = false,
 ) {
   let totalWritten = 0;
+  // All remaining voice groups share one finalization budget.
+  const signal = force ? AbortSignal.timeout(15000) : undefined;
   const maxPasses = force ? 3 : 1;
   for (let pass = 0; pass < maxPasses; pass++) {
     const pending = await db
@@ -347,7 +351,7 @@ export async function summarizeDiscussion(
     }
     let conflicted = false;
     for (const group of due) {
-      const summary = await summarizeGroup(room, group, force);
+      const summary = await summarizeGroup(room, group, force, signal);
       await db
         .transaction(async (tx) => {
           const claimed = await tx

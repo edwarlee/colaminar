@@ -194,7 +194,11 @@ export function StudyStage(props: CheckProps) {
                 Preview only. Choose your answer during the private step.
               </p>
             )}
-            <AnswerChoices options={concept.options} />
+            <AnswerChoices
+              options={concept.options}
+              value={room.personal?.answer}
+              correctAnswer={room.personal?.correctAnswer}
+            />
           </div>
         )}
       {room.phase === "DIAGNOSTIC_SUBMIT" && <PrivateSubmission {...props} />}

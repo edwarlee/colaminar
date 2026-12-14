@@ -9,18 +9,15 @@ import { keySchema, resolveKey } from "./answer-keys";
 import { excerpts } from "./context";
 
 const text = z.string().trim().min(1).max(2400).refine(isProblemText);
-function questionSchema(format: Format) {
+function questionSchema(format: Exclude<Format, "Auto">) {
   const multiple = format === "Multiple choice";
-  const short = format === "Short answer";
+
   return z
     .object({
       intro: text,
       question: text,
-      options: z
-        .array(text)
-        .min(multiple ? 4 : 0)
-        .max(short ? 0 : 4),
-      key: multiple ? keySchema : short ? z.null() : keySchema.nullable(),
+      options: z.array(text).length(multiple ? 4 : 0),
+      key: multiple ? keySchema : z.null(),
     })
     .refine(({ options, key }) =>
       key === null
@@ -85,18 +82,25 @@ export async function makeProblem(
   format: Format,
   practice?: Concept["practice"],
   mastery?: number,
+  signal = AbortSignal.timeout(30_000),
 ): Promise<{ concept: Concept; key?: AnswerKey }> {
   const target = room.plan.concepts[index];
   const { name, difficulty } = target;
-  const input = problemInput(room, index, format, practice, mastery);
+  // Keep the host's Auto preference on the concept, but always request a single exact schema.
+  const resolved =
+    format !== "Auto"
+      ? format
+      : config.ai && index % 2 === 0 && practice !== "Verification"
+        ? "Multiple choice"
+        : "Short answer";
+  const input = problemInput(room, index, resolved, practice, mastery);
   const exam = room.plan.mode === "Exam";
-  const multiple = format === "Multiple choice";
-  // Keep generation, format retries and verification inside the room lock.
-  const signal = AbortSignal.timeout(110_000);
+  const multiple = resolved === "Multiple choice";
+  // All attempts and the independent solve share one deadline.
   let rejected: string | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
     const { key, ...result } = await structured(
-      questionSchema(format),
+      questionSchema(resolved),
       prompts.problem,
       { ...input, rejectedQuestionToAvoid: rejected },
       () => ({
@@ -142,7 +146,7 @@ export async function makeProblem(
           : [],
       }),
       "reasoning",
-      { signal, problemStage: "draft" },
+      { signal, stage: "draft" },
     );
     if (config.ai) {
       // Send only what students see. Never prime the solver with the key or hint.
@@ -155,7 +159,7 @@ export async function makeProblem(
         result,
         null,
         "reasoning",
-        { signal, temperature: 0.2, problemStage: "verify" },
+        { signal, temperature: 0.2, stage: "verify" },
       );
       if (verdict !== (key?.correct ?? "Short")) {
         rejected = result.question;

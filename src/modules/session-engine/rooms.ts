@@ -24,6 +24,8 @@ import { assembleMaterial, materialInput } from "@/lib/material";
 import { archive } from "../memory/archive";
 import { working } from "./progression";
 import { ejectVoice } from "../voice-tokens";
+import { later } from "./discussion";
+import { prepareNext } from "./preparation";
 import { buildPlan } from "./facilitator";
 import { currentConcept, membership, recordEvent, staleRoom } from "./store";
 
@@ -88,7 +90,7 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   let code = nextCode();
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      await db.transaction(async (tx) => {
+      const created = await db.transaction(async (tx) => {
         // Re-read consent inside the transaction so a concurrent opt-out is never missed.
         const [fresh] = await tx
           .select({ consent: profiles.consent, name: profiles.name })
@@ -116,7 +118,9 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
           tone: 0,
         });
         await recordEvent(tx, room, "create", me.id);
+        return room;
       });
+      later(() => prepareNext(db, created), "First question preparation");
       return { code };
     } catch (error) {
       const pgCode =

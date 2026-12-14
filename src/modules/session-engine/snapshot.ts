@@ -11,6 +11,7 @@ import {
 import type { Profile, RoomView } from "@/lib/contracts";
 import { roomTiming } from "@/lib/config/limits";
 import { membership, currentConcept } from "./store";
+import { answerKey } from "./answer-keys";
 import { mastery } from "./facilitator";
 
 // Project each student's view explicitly. Never include raw answers or another student's check-in.
@@ -122,6 +123,9 @@ export async function roomSnapshot(
       ? {
           answer: own.answer,
           feedback: own.evaluation?.feedback,
+          correctAnswer: own.evaluation?.feedback
+            ? answerKey(room)?.answer
+            : undefined,
           revision: own.evaluation?.revision,
           thread: own.evaluation?.thread,
         }

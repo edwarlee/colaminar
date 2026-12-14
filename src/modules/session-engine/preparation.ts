@@ -2,16 +2,26 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { DB } from "@/db";
 import { preparedProblems, rooms, type StudyRoom } from "@/db/schema";
+import { modelId } from "@/lib/ai/models";
 import { config } from "@/lib/config/server";
 import { hasUsableProblem } from "@/lib/math";
 import { makeProblem, problemInput } from "./problems";
 import { sameVersion } from "./store";
 
 // Normal advancement requires full mastery. Never speculate about an override.
-export function preparationId(room: StudyRoom, score: number) {
-  const index = room.idx + 1;
+function targetIndex(room: StudyRoom) {
+  return room.phase === "LOBBY" ? room.idx : room.idx + 1;
+}
+export function preparationId(room: StudyRoom, score?: number) {
+  const lobby = room.phase === "LOBBY";
+  const index = targetIndex(room);
   const item = room.plan.concepts[index];
-  if (!item || hasUsableProblem(item) || score !== 1) return;
+  if (
+    !item ||
+    hasUsableProblem(item) ||
+    (lobby ? score !== undefined : score !== 1)
+  )
+    return;
   const input = problemInput(
     room,
     index,
@@ -20,13 +30,27 @@ export function preparationId(room: StudyRoom, score: number) {
     score,
   );
   return createHash("sha256")
-    .update(JSON.stringify([index, process.env.NEBIUS_REASONING_MODEL, input]))
+    .update(
+      JSON.stringify([
+        "v2",
+        index,
+        lobby ? room.version : null,
+        modelId("reasoning", "draft"),
+        modelId("reasoning", "verify"),
+        input,
+      ]),
+    )
     .digest("hex");
 }
 
 export async function prepareNext(db: DB, room: StudyRoom) {
-  if (!config.ai || room.phase !== "DIAGNOSTIC_SUBMIT") return;
-  const fingerprint = preparationId(room, 1);
+  if (
+    !config.ai ||
+    (room.phase !== "LOBBY" && room.phase !== "DIAGNOSTIC_SUBMIT")
+  )
+    return;
+  const score = room.phase === "LOBBY" ? undefined : 1;
+  const fingerprint = preparationId(room, score);
   if (!fingerprint) return;
   // Serialize only the claim with phase transitions. A late callback cannot
   // recreate a draft deleted by a subsequent advance or early finish.
@@ -47,13 +71,13 @@ export async function prepareNext(db: DB, room: StudyRoom) {
   if (!claimed) return;
   const match = matching(room.id, fingerprint);
   try {
-    const index = room.idx + 1;
+    const index = targetIndex(room);
     const generated = await makeProblem(
       room,
       index,
       room.plan.concepts[index].format ?? "Auto",
       undefined,
-      1,
+      score,
     );
     // Update only the original claim. An intervening transition may have removed it.
     await db.update(preparedProblems).set({ generated }).where(match);
@@ -70,24 +94,23 @@ function matching(id: string, fingerprint: string) {
   );
 }
 
-export async function preparedNext(db: DB, room: StudyRoom, score: number) {
+export async function preparedNext(db: DB, room: StudyRoom, score?: number) {
   if (!config.ai) return;
   const fingerprint = preparationId(room, score);
   if (!fingerprint) return;
-  // Give an in-flight solve a short head start without risking the room's
-  // 120s generation lease if the original worker was interrupted.
-  const deadline = Date.now() + 4000;
+  // Wait for the worker within the same 30s interactive budget.
+  const deadline = Date.now() + 29500;
   while (true) {
     const [draft] = await db
       .select()
       .from(preparedProblems)
       .where(matching(room.id, fingerprint));
     if (!draft) return;
-    if (draft.generated) return draft.generated;
-    if (
-      Date.now() >= deadline ||
-      Date.now() - draft.started.getTime() > 110_000
-    )
+    if (draft.generated) {
+      console.info("Prepared question reused", { index: targetIndex(room) });
+      return draft.generated;
+    }
+    if (Date.now() >= deadline || Date.now() - draft.started.getTime() > 30_000)
       return;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

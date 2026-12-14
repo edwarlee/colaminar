@@ -1,7 +1,7 @@
 import { LockKeyhole } from "lucide-react";
 import type { DiscussionInsight } from "@/lib/contracts";
 import { glass } from "@/design/components";
-import { MathText } from "../math";
+import { MathText, RichText } from "../math";
 
 export const graspLabels: Record<
   DiscussionInsight["concepts"][number]["grasp"],
@@ -59,9 +59,7 @@ export function DiscussionInsightView({
 }) {
   const { participation } = insight;
   const sharePercent =
-    participation.share === null
-      ? null
-      : Math.round(participation.share * 100);
+    participation.share === null ? null : Math.round(participation.share * 100);
   return (
     <section
       className={glass("reading") + " memory-panel memory-discussion stack"}
@@ -126,7 +124,9 @@ export function DiscussionInsightView({
           {insight.concepts.map((concept, i) => (
             <article className="memory-discussion-row" key={i}>
               <div className="between">
-                <h3>{concept.name}</h3>
+                <h3>
+                  <MathText text={concept.name} />
+                </h3>
                 <span className="small">
                   {graspLabels[concept.grasp]}
                   {concept.task !== "unclear"
@@ -138,7 +138,7 @@ export function DiscussionInsightView({
                 <ul className="memory-bullets">
                   {concept.sticking_points.map((point, j) => (
                     <li key={j}>
-                      <MathText text={point} />
+                      <RichText text={point} />
                     </li>
                   ))}
                 </ul>

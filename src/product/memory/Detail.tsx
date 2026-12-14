@@ -8,11 +8,10 @@ import { Button, glass } from "@/design/components";
 import { api } from "../client";
 import { Claim, Page, useApp } from "../shell";
 import { Lens } from "../Lens";
-import { MathText } from "../math";
+import { MathText, RichText } from "../math";
 import { DiscussionInsightView } from "./Discussion";
 
-const uuid =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function Detail() {
   const { me, fail, config } = useApp(),
@@ -136,7 +135,9 @@ export function Detail() {
               </span>
             ))}
           </div>
-          <h1>{memory.session_title}</h1>
+          <h1>
+            <MathText text={memory.session_title} />
+          </h1>
           <div className="memory-actions">
             {me.guest ? (
               <Claim id={id} />
@@ -168,7 +169,7 @@ export function Detail() {
                       <ul className="memory-bullets">
                         {profile.strengths.map((item, i) => (
                           <li key={i}>
-                            <MathText text={item} />
+                            <RichText text={item} />
                           </li>
                         ))}
                       </ul>
@@ -180,7 +181,7 @@ export function Detail() {
                       <ul className="memory-bullets">
                         {profile.weaknesses.map((item, i) => (
                           <li key={i}>
-                            <MathText text={item} />
+                            <RichText text={item} />
                           </li>
                         ))}
                       </ul>
@@ -194,7 +195,7 @@ export function Detail() {
                   <ul className="memory-next-list">
                     {profile.recommended_next_topics.map((topic, i) => (
                       <li key={i}>
-                        <MathText text={topic} />
+                        <RichText text={topic} />
                       </li>
                     ))}
                   </ul>
@@ -232,7 +233,9 @@ export function Detail() {
                   <article className="memory-concept" key={concept.concept_id}>
                     <div className="memory-concept-head">
                       <div className="group">
-                        <h3>{concept.name}</h3>
+                        <h3>
+                          <MathText text={concept.name} />
+                        </h3>
                         <span className="small">{concept.difficulty}</span>
                       </div>
                       <div className="memory-mastery">
@@ -244,9 +247,10 @@ export function Detail() {
                         </span>
                       </div>
                     </div>
-                    <p className="memory-takeaway">
-                      <MathText text={concept.key_takeaway} />
-                    </p>
+                    <RichText
+                      className="memory-takeaway"
+                      text={concept.key_takeaway}
+                    />
                     {hasDetails && (
                       <details className="memory-disclosure">
                         <summary>
@@ -260,19 +264,21 @@ export function Detail() {
                         <div className="memory-disclosure-body">
                           {qas.map((qa, i) => (
                             <div className="memory-qa" key={i}>
-                              <p className="memory-question">
-                                <MathText text={qa.question} />
-                              </p>
-                              <p className="memory-answer">
-                                <MathText text={qa.ideal_answer} />
-                              </p>
+                              <RichText
+                                className="memory-question"
+                                text={qa.question}
+                              />
+                              <RichText
+                                className="memory-answer"
+                                text={qa.ideal_answer}
+                              />
                               {qa.misconceptions_resolved.length > 0 && (
                                 <div className="memory-clarifications">
                                   <span className="small">Clarified</span>
                                   <ul className="memory-bullets">
                                     {qa.misconceptions_resolved.map((x, j) => (
                                       <li key={j}>
-                                        <MathText text={x.misconception} /> →{" "}
+                                        <RichText text={x.misconception} /> →{" "}
                                         <MathText text={x.resolution} />
                                       </li>
                                     ))}
@@ -284,14 +290,13 @@ export function Detail() {
                           {peers.length > 0 && (
                             <div className="memory-peers">
                               <span className="small">
-                                {config.ai
-                                  ? "Peer explanation"
-                                  : "Peer prompt"}
+                                {config.ai ? "Peer explanation" : "Peer prompt"}
                               </span>
                               {peers.map((peer, i) => (
-                                <p key={i}>
-                                  <MathText text={peer.explanation_summary} />
-                                </p>
+                                <RichText
+                                  key={i}
+                                  text={peer.explanation_summary}
+                                />
                               ))}
                             </div>
                           )}
@@ -317,9 +322,7 @@ export function Detail() {
                   </span>
                 </summary>
                 <div className="memory-disclosure-body">
-                  <p className="memory-answer">
-                    <MathText text={qa.ideal_answer} />
-                  </p>
+                  <RichText className="memory-answer" text={qa.ideal_answer} />
                 </div>
               </details>
             ))}
@@ -327,7 +330,7 @@ export function Detail() {
               <ul className="memory-bullets">
                 {extraPeers.map((peer, i) => (
                   <li key={`peer-${i}`}>
-                    <MathText text={peer.explanation_summary} />
+                    <RichText text={peer.explanation_summary} />
                   </li>
                 ))}
               </ul>

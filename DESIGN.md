@@ -76,6 +76,12 @@ Use the 4 px spacing scale (`--space-1` through `--space-12`). Corners step from
 
 On wide screens, keep the roster, Study Stage and conversation visible together beneath the floating room strip, with the unified Voice & Language dock anchored below the stage. On narrow screens, show the roster in the lobby and collapse it under Room during study. Keep voice and chat in a bottom dock with its own space below the scroll area. Open conversation as a modal frosted sheet. Use plain text for topic and problem metadata, and reserve filled answer rows for interactive choices.
 
+## Conversation
+
+The shared notebook uses one reading surface, a Newsreader title and left-aligned Instrument Sans text. Consecutive notes from a student share an author line. Keep phase changes quieter than student names. Equations and tables scroll within their own bounds. Keep the composer available in both the rail and expanded reader.
+
+The header currents echo the wordmark. A glint follows a send, and the currents move while a reply is arriving. Leave the resting notebook still and preserve the reader’s position when they scroll back.
+
 ## Interaction rules
 
 - Give the current activity one clear primary action. Put destructive actions behind an explicit confirmation dialog.

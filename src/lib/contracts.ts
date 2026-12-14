@@ -202,6 +202,9 @@ export type Member = {
   voice: string;
 };
 export type Message = {
+  created: string;
+  replyTo: string | null;
+  streaming: boolean;
   id: string;
   kind: string;
   author: string | null;

@@ -62,7 +62,27 @@ export function useRoom(code: string, userId: string) {
     if (ticket < lastApplied.current) return;
     lastApplied.current = ticket;
     setDisconnected(false);
-    setRoom({ ...view, signals: recentSignals.current });
+    // Polling also carries presence. Keep the notebook stable when only peers' status changes.
+    const signals = recentSignals.current;
+    setRoom((previous) => {
+      const feed = previous?.messages;
+      const unchanged =
+        feed &&
+        feed.length === view.messages.length &&
+        feed.every((m, i) => {
+          const next = view.messages[i];
+          return (
+            m.id === next.id &&
+            m.text === next.text &&
+            m.streaming === next.streaming
+          );
+        });
+      return {
+        ...view,
+        messages: unchanged ? feed : view.messages,
+        signals,
+      };
+    });
     if (view.memoryId)
       location.replace("/memory/" + encodeURIComponent(view.memoryId));
   }
@@ -156,7 +176,8 @@ export function useRoom(code: string, userId: string) {
           setProgress("");
         }
       }),
-    sendChat: (text: string) => send({ op: "chat", text }),
+    sendChat: (text: string, replyTo?: string) =>
+      send({ op: "chat", text, replyTo }),
     manage: (command: HostCommand) => run(() => send(command)),
   };
 }

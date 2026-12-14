@@ -11,7 +11,7 @@ import {
 } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import { useApp } from "../shell";
-import { MathText } from "../math";
+import { MathText, RichText } from "../math";
 import type { StageProps } from "./StudyStage";
 
 export function FormatPicker({
@@ -219,11 +219,7 @@ export function Agenda({ room, userId, act }: StageProps) {
                     <span className="meta-pill">{item.difficulty}</span>
                     <span className="meta-pill">{item.format ?? "Auto"}</span>
                   </div>
-                  {prepared[i] && (
-                    <p>
-                      <MathText text={item.question} />
-                    </p>
-                  )}
+                  {prepared[i] && <RichText text={item.question} />}
                   {prepared[i] && !!item.options?.length && (
                     <AnswerChoices options={item.options} />
                   )}

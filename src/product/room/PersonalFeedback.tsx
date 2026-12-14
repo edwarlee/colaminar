@@ -9,7 +9,7 @@ import {
 import { Button, Field } from "@/design/components";
 import type { Feedback } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
-import { MathText } from "../math";
+import { MathText, RichText } from "../math";
 import { Progress } from "../Progress";
 import { useApp } from "../shell";
 import type { StageProps } from "./StudyStage";
@@ -30,12 +30,8 @@ function Result({ value }: { value: Feedback }) {
         <Mark aria-hidden size={17} />
         {value.verdict}
       </strong>
-      <p>
-        <MathText text={value.reason} />
-      </p>
-      <p className="small">
-        <MathText text={value.hint} />
-      </p>
+      <RichText text={value.reason} />
+      <RichText className="small" text={value.hint} />
     </div>
   );
 }
@@ -111,9 +107,7 @@ export function PersonalFeedback({ room, act }: StageProps) {
               <strong>
                 <MathText text={turn.question} />
               </strong>
-              <p>
-                <MathText text={turn.reply} />
-              </p>
+              <RichText text={turn.reply} />
             </div>
           ))}
           <form

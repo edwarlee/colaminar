@@ -123,7 +123,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
   const [compact, setCompact] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dock = useRef<HTMLDivElement>(null);
-  const [unread, setUnread] = useState(false);
+  const [unread, setUnread] = useState(0);
   // Reserve the actual dock height as speech controls wrap and model status changes.
   useEffect(() => {
     const toolbar = dock.current;
@@ -158,13 +158,17 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         message.text !== "…",
     );
     const id = incoming.at(-1)?.id ?? null;
-    if (!compact || chat) setUnread(false);
+    if (!compact || chat) setUnread(0);
     else if (
       id &&
       lastMessage.current !== undefined &&
       lastMessage.current !== id
-    )
-      setUnread(true);
+    ) {
+      const previous = incoming.findIndex(
+        (message) => message.id === lastMessage.current,
+      );
+      setUnread((n) => n + incoming.length - previous - 1);
+    }
     lastMessage.current = id;
   }, [room, compact, chat, me.id]);
   if (!room)
@@ -301,7 +305,11 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                   onClick={() => setChatOpen(true)}
                 >
                   <MessagesSquare size={19} />
-                  {unread && <span className="unread-dot" aria-hidden />}
+                  {unread > 0 && (
+                    <span className="unread-dot" aria-hidden>
+                      {unread > 99 ? "99+" : unread}
+                    </span>
+                  )}
                 </IconButton>
               </div>
             )}

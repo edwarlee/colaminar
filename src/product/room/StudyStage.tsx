@@ -23,7 +23,7 @@ import {
 } from "@/design/components";
 import type { StudyCommand } from "@/lib/room-commands";
 import { useApp } from "../shell";
-import { MathText } from "../math";
+import { MathText, RichText } from "../math";
 import { ParticipantAvatar } from "./Participants";
 
 export type StageProps = {
@@ -159,13 +159,9 @@ export function StudyStage(props: CheckProps) {
         </h2>
       </div>
       {room.phase === "CONCEPT_INTRO" && room.plan.mode !== "Exam" && (
-        <p>
-          <MathText text={concept.intro} />
-        </p>
+        <RichText text={concept.intro} />
       )}
-      <p className="question">
-        <MathText text={concept.question} />
-      </p>
+      <RichText className="question" text={concept.question} />
       {room.phase === "CONCEPT_INTRO" && (
         <div className="stack">
           {isHost && (
@@ -373,17 +369,13 @@ function PeerExplanation({ room, userId, act }: StageProps) {
       </div>
       <div className="spotlight-cue">
         {config.ai && <Facilitator />}
-        <p>
-          <MathText text={room.spotlight.cue} />
-        </p>
+        <RichText text={room.spotlight.cue} />
       </div>
       {!!room.spotlight.misconceptions.length && (
         <div className="spotlight-clarify">
           <h3>Points to clarify</h3>
           {room.spotlight.misconceptions.map((s, i) => (
-            <p key={i}>
-              <MathText text={s} />
-            </p>
+            <RichText key={i} text={s} />
           ))}
         </div>
       )}

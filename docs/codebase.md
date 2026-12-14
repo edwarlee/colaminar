@@ -17,7 +17,8 @@ Use this page to find the owner of a change. [README](../README.md) covers setup
 | Practice, verification and check-in gates | [NextProblem](../src/product/room/NextProblem.tsx) | [Readiness and generation lock](../src/modules/session-engine/progression.ts) |
 | Earlier questions and study material | [Context selection](../src/modules/session-engine/context.ts) | [Group chat](../src/modules/session-engine/conversation.ts) and [progress indicator](../src/product/Progress.tsx) |
 | Phase order, host or explainer permissions | [nextStep and transitions](../src/modules/session-engine/phases.ts) | [Command dispatch and permissions](../src/modules/session-engine/actions.ts) |
-| Chat or AI nudges | [Conversation](../src/product/room/Conversation.tsx) | [Discussion context and streaming](../src/modules/session-engine/conversation.ts) |
+| Markdown and LaTeX | [RichText and compact math](../src/product/math.tsx) | [Renderer](../src/lib/rich-text.ts), [notebook styles](../src/product/conversation.css) and [tests](../tests/unit/rich-text.ts) |
+| Chat or AI nudges | [Conversation](../src/product/room/Conversation.tsx), [reader and resizing](../src/product/room/ConversationFrame.tsx) | [Discussion context and streaming](../src/modules/session-engine/conversation.ts) |
 | AI wording or model choice | [Prompts](../src/lib/ai/prompts.ts) | [Model selection and validation](../src/lib/ai/models.ts) |
 | Planning and mastery | [Facilitator](../src/modules/session-engine/facilitator.ts) | [Structured output schemas](../src/lib/contracts.ts) |
 | Multiple-choice keys and grading | [Answer keys](../src/modules/session-engine/answer-keys.ts) | [Generation](../src/modules/session-engine/problems.ts) and [grading](../src/modules/session-engine/grading.ts) |

@@ -65,8 +65,10 @@ export async function synthesizeMemory(
       subject: room.plan.subject,
       concepts,
       students: [...aliases.values()],
-      submissions: rows.map(
-        ({ user, idx, answer, level, check, takeaway, evaluation }) => ({
+      // Students the host removed have no label and stay out of the Memory.
+      submissions: rows
+        .filter(({ user }) => aliases.has(user))
+        .map(({ user, idx, answer, level, check, takeaway, evaluation }) => ({
           student: student(user),
           concept_id: concepts[idx].concept_id,
           answer,
@@ -79,8 +81,7 @@ export async function synthesizeMemory(
             mastery_estimate: evaluation.mastery_estimate,
             revision: evaluation.revision,
           },
-        }),
-      ),
+        })),
       // Older rooms stored speech as messages. Spoken discussion now arrives condensed.
       chat: chat
         .filter((m) => m.kind !== "voice")
@@ -149,7 +150,12 @@ export async function synthesizeMemory(
               weaknesses: weaknesses.slice(0, 24),
               recommended_next_topics: weaknesses.length
                 ? weaknesses.slice(0, 24)
-                : [("Apply " + room.title + " to a new example").slice(0, 2400)],
+                : [
+                    ("Apply " + room.title + " to a new example").slice(
+                      0,
+                      2400,
+                    ),
+                  ],
             },
           ];
         }),

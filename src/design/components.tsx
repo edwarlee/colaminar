@@ -164,7 +164,7 @@ export function Segmented<T extends string>({
       {thumb && (
         <span
           aria-hidden
-          className="cl-seg-thumb"
+          className="cl-thumb"
           style={{
             width: thumb.width,
             transform: `translate3d(${thumb.left}px, 0, 0)`,

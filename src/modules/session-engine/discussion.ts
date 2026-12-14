@@ -35,11 +35,14 @@ import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 
 // Runs after the response when Next provides a request scope, otherwise immediately.
-export function later(task: () => Promise<unknown>) {
+export function later(
+  task: () => Promise<unknown>,
+  label = "Discussion summary",
+) {
   const run = () =>
     task().catch((error) =>
       console.warn(
-        "Discussion summary failed",
+        label + " failed",
         error instanceof Error ? error.name : "unknown",
       ),
     );
@@ -142,8 +145,13 @@ export async function saveUtterance(
         ),
       );
     const copies = nearby.filter((other) => isCrosstalk(line, other));
-    // Keep the louder capture. The quieter microphone was further from the speaker.
-    if (copies.some((other) => other.level >= line.level)) return false;
+    // Browsers report their own level and timing, so a student could resend a classmate's
+    // words as a loud line to take credit for them. Only a near-simultaneous capture can
+    // compete. Keep the louder one, since the quieter microphone was further from the speaker.
+    const settled = (other: Utterance) =>
+      ended.getTime() - other.ended.getTime() > speechTiming.echoReplaceMs;
+    if (copies.some((other) => settled(other) || other.level >= line.level))
+      return false;
     const toMark = copies.filter((other) => {
       const otherWords = tokens(other.text).size;
       // Never let a short 1-2 word overlap erase a substantially longer explanation.
@@ -421,7 +429,10 @@ export async function lastSpoken(db: DB, roomId: string) {
       eq(participants.room, roomId),
       eq(participants.voice, "speaking"),
       gt(participants.seen, new Date(now - roomTiming.onlineWindowMs)),
-      gt(participants.speakingSince, new Date(now - speechTiming.maxSpeakingMs)),
+      gt(
+        participants.speakingSince,
+        new Date(now - speechTiming.maxSpeakingMs),
+      ),
     ),
   );
   return talking ? new Date() : line?.ended;

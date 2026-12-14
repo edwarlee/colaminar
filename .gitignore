@@ -181,3 +181,6 @@ CLAUDE.local.md
 
 # Speech and PDF runtimes, copied from node_modules by scripts/vendor.mjs
 public/vendor/
+
+# Agent skill lockfile, regenerated per machine
+skills-lock.json

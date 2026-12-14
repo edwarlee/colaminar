@@ -5,6 +5,48 @@ const headers = { "X-Colaminar": "1" };
 const call = (page: Page, path: string, data = {}) =>
   page.request.post("/api/" + path, { headers, data });
 
+test("problem count, full-stage preparation, elapsed time and lettered choices", async ({
+  page,
+}) => {
+  await page.goto("/rooms/new");
+  await page.getByLabel("Display name").fill("Host");
+  await page.getByLabel(/What do you/).fill("Mechanics");
+  await page.getByLabel("Number of problems").fill("5");
+  await page.getByLabel("Problem format").selectOption("Multiple choice");
+  await button(page, "Create room").click();
+  await expect(page.locator(".agenda > li")).toHaveCount(5);
+  const timer = page.getByRole("timer");
+  await expect(timer).toHaveCount(0);
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    "**/rooms/*/advance",
+    async (route) => {
+      await release.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await button(page, "Start session").click();
+  const panel = page.locator(".stage");
+  const waves = panel.locator(".currents");
+  await expect(waves).toBeVisible();
+  expect((await waves.boundingBox())!.height).toBeGreaterThanOrEqual(
+    (await panel.boundingBox())!.height - 3,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await expect(waves.locator("g").first()).toHaveCSS("animation-name", "none");
+  release.resolve();
+  await expect(timer).toHaveText(/^(?!00:00)\d{2}:\d{2}$/);
+  await page.reload();
+  await expect(timer).toHaveText(/^(?!00:00)\d{2}:\d{2}$/);
+  const letters = panel.locator(".choice-letter");
+  await expect(letters).toHaveText(["A", "B", "C", "D"]);
+  await button(page, "Open private answers").click();
+  await expect(letters).toHaveText(["A", "B", "C", "D"]);
+  await page.getByLabel("Check a limiting case").check();
+});
+
 test("Script, two private students, voice, peer teaching, claim and continue", async ({
   page: host,
   browser,
@@ -294,7 +336,6 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
     (
       await call(peer, path + "agenda", {
         version: (await view()).version,
-        minutes: 20,
         items: [{ name: "Other", difficulty: "hard" }],
       })
     ).status(),
@@ -440,7 +481,6 @@ test("solo multiple choice goes straight to feedback and check-in, even after an
   const [first, prepared] = lobby.plan.concepts;
   await call(page, path + "/agenda", {
     version: lobby.version,
-    minutes: 15,
     items: [prepared, first],
   });
   await call(page, path + "/advance", { version: (await view()).version });
@@ -474,4 +514,59 @@ test("solo multiple choice goes straight to feedback and check-in, even after an
     "Check a limiting case",
   );
   expect(record.summary.peer_explanations).toHaveLength(0);
+});
+
+test("motion responds to input, stays quiet in private work and respects reduced motion", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  const lens = page.locator(".lens-core i").first();
+  await expect(lens).toHaveCSS("animation-name", "lens-current");
+  await page.mouse.move(380, 350);
+  await expect(page.locator(".cl-light")).toHaveCSS("opacity", "1");
+  await page.screenshot({ path: testInfo.outputPath("day.png") });
+  await button(page, "Dark").click();
+  const thumb = page.locator(".cl-mode .cl-thumb");
+  await expect
+    .poll(async () => {
+      const target = await button(page, "Dark").boundingBox();
+      const selected = await thumb.boundingBox();
+      return (
+        Math.abs(selected!.x - target!.x) +
+        Math.abs(selected!.width - target!.width)
+      );
+    })
+    .toBeLessThan(1);
+  await page.screenshot({ path: testInfo.outputPath("night.png") });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(lens).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".cl-light")).toHaveCSS("opacity", "0");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByText("Create a room").click();
+  await page.getByLabel("Display name").fill("Host");
+  await page.getByLabel(/What do you/).fill("Dynamics");
+  await page.getByLabel("Problem format").selectOption("Multiple choice");
+  await button(page, "Create room").click();
+  await button(page, "Start session").click();
+  await button(page, "Open private answers").click();
+  await expect(page.locator(".stage")).toHaveAttribute(
+    "data-phase",
+    "DIAGNOSTIC_SUBMIT",
+  );
+  await expect(page.locator(".cl-wall")).toHaveAttribute("data-paused", "true");
+  await page.mouse.move(200, 150);
+  await expect(page.locator(".cl-light")).toHaveCSS("opacity", "0");
+  await page.getByLabel("Check a limiting case").check();
+  await expect(page.getByLabel("Check a limiting case")).toBeChecked();
+  await page.screenshot({
+    path: testInfo.outputPath("room.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, "Conversation").click();
+  await expect(button(page, "Close conversation")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Conversation")).toBeFocused();
+  await expect(page.locator(".chat")).toBeHidden();
+  await expect(page.getByLabel("Check a limiting case")).toBeChecked();
 });

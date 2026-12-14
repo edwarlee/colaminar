@@ -15,6 +15,10 @@ test("appearance, glass and accessibility preferences persist", async ({
   for (const [i, px] of ["14px", "26px", "10px"].entries())
     expect((await blur())[i]).toContain(px);
   await page.getByRole("button", { name: "Dark" }).click();
+  const aurora = page.locator('.cl-menu [data-theme="Aurora"] i');
+  const gradient = await aurora.evaluate(
+    (el) => getComputedStyle(el).backgroundImage,
+  );
   for (const theme of [
     "Abyss",
     "Iris",
@@ -24,6 +28,7 @@ test("appearance, glass and accessibility preferences persist", async ({
     "Dawn",
   ]) {
     await page.locator(".cl-theme").click();
+    await expect(aurora).toHaveCSS("background-image", gradient);
     await page
       .locator(".cl-menu")
       .getByRole("button", { name: theme, exact: true })

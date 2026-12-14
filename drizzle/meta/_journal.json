@@ -29,6 +29,20 @@
       "when": 1797163497231,
       "tag": "0003_source_materials",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797200488284,
+      "tag": "0004_prepared_problems",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797205642061,
+      "tag": "0005_security_hardening",
+      "breakpoints": true
     }
   ]
 }

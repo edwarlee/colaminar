@@ -1,0 +1,140 @@
+import { strict as assert } from "node:assert";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { eq } from "drizzle-orm";
+import { participants, preparedProblems, profiles, rooms } from "@/db/schema";
+
+process.env.COLAMINAR_MODE = "auto";
+process.env.NEBIUS_API_KEY = "test";
+process.env.NEBIUS_REASONING_MODEL = "reasoning";
+process.env.NEBIUS_FAST_MODEL = "fast";
+
+test("prepare a private verified question during submission and consume it only after readiness", async (t) => {
+  const { advancePhase } = await import("@/modules/session-engine/phases");
+  const { prepareNext, preparedNext } =
+    await import("@/modules/session-engine/preparation");
+  const { keysForPlan, answerKey } =
+    await import("@/modules/session-engine/answer-keys");
+  const { saveSubmission } =
+    await import("@/modules/session-engine/submissions");
+  const { roomSnapshot } = await import("@/modules/session-engine/snapshot");
+  const client = new PGlite();
+  t.after(() => client.close());
+  const db = drizzle(client);
+  await migrate(db, { migrationsFolder: "drizzle" });
+  const [host] = await db.insert(profiles).values({ name: "Host" }).returning();
+  const first = {
+    name: "Addition",
+    difficulty: "easy",
+    intro: "Add.",
+    question: "2+2?",
+    options: ["1", "2", "3", "4"],
+  };
+  const second = {
+    name: "Products",
+    difficulty: "easy",
+    intro: "",
+    question: "",
+  };
+  const plan = {
+    subject: "Arithmetic",
+    subject_tags: [],
+    concepts: [first, second],
+  };
+  const key = { answer: "4", explanation: "Four.", hint: "Count." };
+  const [room] = await db
+    .insert(rooms)
+    .values({
+      host: host.id,
+      code: "PREP01",
+      title: "Math",
+      source: "",
+      parents: [],
+      phase: "CONCEPT_INTRO",
+      plan,
+      answerKeys: keysForPlan(plan, {}, { concept: first, key }),
+    })
+    .returning();
+  await db
+    .insert(participants)
+    .values({ room: room.id, user: host.id, tone: 0, name: host.name });
+  const read = async () =>
+    (await db.select().from(rooms).where(eq(rooms.id, room.id)))[0];
+  const draft = {
+    intro: "Multiply.",
+    question: "Find the product of 7 and 8.",
+    options: ["54", "56", "58", "60"],
+    key: {
+      correct: "B",
+      explanation: "Secret explanation",
+      hint: "Use doubling.",
+    },
+  };
+  const responses = [draft, { solution: "7 times 8 is 56.", verdict: "B" }];
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    started.resolve();
+    await release.promise;
+    const value = responses.shift();
+    assert.ok(value);
+    return Response.json({
+      id: "test",
+      created: 1,
+      model: "reasoning",
+      object: "chat.completion",
+      choices: [
+        {
+          index: 0,
+          finish_reason: "stop",
+          message: { role: "assistant", content: JSON.stringify(value) },
+        },
+      ],
+    });
+  });
+  await advancePhase(db, room);
+  await started.promise;
+  const open = await read();
+  assert.equal(open.phase, "DIAGNOSTIC_SUBMIT");
+  assert.equal(open.plan.pending, undefined);
+  await prepareNext(db, open);
+  assert.equal(calls, 1);
+  await saveSubmission(db, open, host.id, {
+    op: "answer",
+    answer: "4",
+    level: 5,
+  });
+  const checking = await read();
+  assert.equal(checking.phase, "COMPREHENSION_CHECK");
+  release.resolve();
+  const result = await preparedNext(db, checking, 1);
+  assert.equal(result?.key?.answer, "56");
+  assert.equal(await preparedNext(db, checking, 0.5), undefined);
+  const changed = structuredClone(checking);
+  changed.plan.concepts[1].difficulty = "hard";
+  assert.equal(await preparedNext(db, changed, 1), undefined);
+  const view = await roomSnapshot(db, await read(), host, 0);
+  assert.doesNotMatch(
+    JSON.stringify(view),
+    /Secret explanation|Find the product/,
+  );
+  await assert.rejects(advancePhase(db, checking), /check in/);
+  await saveSubmission(db, checking, host.id, {
+    op: "check",
+    check: "Got it",
+    takeaway: "",
+  });
+  await advancePhase(db, checking);
+  const next = await read();
+  assert.equal(next.plan.concepts[1].question, draft.question);
+  assert.equal(answerKey(next)?.answer, "56");
+  assert.equal(next.phase, "CONCEPT_INTRO");
+  assert.equal(await db.$count(preparedProblems), 0);
+  assert.equal(calls, 2);
+  await prepareNext(db, open);
+  assert.equal(calls, 2);
+});

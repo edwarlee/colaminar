@@ -1,6 +1,8 @@
-import { Users } from "lucide-react";
-import { Avatar, glass, tones } from "@/design/components";
+import { Lock, LockOpen, Users, UserX } from "lucide-react";
+import { Avatar, Button, IconButton, glass, tones } from "@/design/components";
 import type { Member, RoomView } from "@/lib/contracts";
+import type { HostCommand } from "@/lib/room-commands";
+import { useApp } from "../shell";
 
 function presence(member: Member) {
   if (!member.online) return "Away";
@@ -32,10 +34,16 @@ export function ParticipantAvatar({ member }: { member: Member }) {
 export function Participants({
   room,
   userId,
+  manage,
 }: {
   room: RoomView;
   userId: string;
+  manage: (command: HostCommand) => Promise<unknown>;
 }) {
+  const { busy } = useApp();
+  const isHost = room.host === userId;
+  const open =
+    room.phase !== "COMPLETED" && room.phase !== "SYNTHESIZING_MEMORY";
   return (
     <aside className={glass("reading") + " people stack"}>
       <h3 className="rail-title">
@@ -63,9 +71,40 @@ export function Participants({
                 <span>{state}</span>
               </p>
             </div>
+            {isHost && open && member.id !== userId && (
+              <IconButton
+                variant="ghost"
+                label={"Remove " + member.name}
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    confirm(
+                      `Remove ${member.name}? They won't be able to rejoin this room.`,
+                    )
+                  )
+                    void manage({ op: "remove", user: member.id });
+                }}
+              >
+                <UserX size={17} />
+              </IconButton>
+            )}
           </div>
         );
       })}
+      {isHost && open && (
+        <Button
+          variant="secondary"
+          className="room-lock-btn"
+          disabled={busy}
+          aria-pressed={room.locked}
+          onClick={() => void manage({ op: "lock", locked: !room.locked })}
+        >
+          {room.locked ? <Lock size={16} /> : <LockOpen size={16} />}
+          {room.locked
+            ? "Room closed to new students"
+            : "Close room to new students"}
+        </Button>
+      )}
     </aside>
   );
 }

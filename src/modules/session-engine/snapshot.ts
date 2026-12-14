@@ -121,5 +121,6 @@ export async function roomSnapshot(
     mastery: mastery(rows),
     signals: incoming,
     retry: Date.now() - room.changed.getTime() > roomTiming.memoryRetryMs,
+    locked: room.locked,
   };
 }

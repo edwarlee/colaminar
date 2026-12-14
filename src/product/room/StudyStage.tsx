@@ -1,12 +1,13 @@
 import { useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
+import { AnswerChoices } from "./AnswerChoices";
 import { Agenda, FormatPicker } from "./Agenda";
 import { NextProblem } from "./NextProblem";
 import { PersonalFeedback } from "./PersonalFeedback";
 import { Progress } from "../Progress";
-import { roomTiming } from "@/lib/config/limits";
-import type { Format, Phase } from "@/lib/contracts";
+import { roomTiming, textLimits } from "@/lib/config/limits";
+import type { Format, Phase, RoomView } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
-import { ArrowRight, Check } from "lucide-react";
 import {
   Button,
   Confidence,
@@ -14,8 +15,6 @@ import {
   Facilitator,
   PrivateAnswer,
 } from "@/design/components";
-import type { RoomView } from "@/lib/contracts";
-import { textLimits } from "@/lib/config/limits";
 import type { StudyCommand } from "@/lib/room-commands";
 import { useApp } from "../shell";
 import { MathText } from "../math";
@@ -114,7 +113,10 @@ export function StudyStage(props: StageProps) {
     );
   return (
     <>
-      <div className="stage-top">
+      {room.phase === "CONCEPT_INTRO" && (
+        <div className="phase-light" aria-hidden />
+      )}
+      <div className="stage-top phase-heading">
         <div className="stage-bar">
           <PhaseRail current={room.phase} />
           <div className="stage-badges">
@@ -124,6 +126,20 @@ export function StudyStage(props: StageProps) {
               {room.plan.concepts.length}
             </span>
           </div>
+        </div>
+        <div className="phase-track" aria-hidden>
+          {room.plan.concepts.map((_, i) => (
+            <span
+              key={i}
+              data-step={
+                i < room.index
+                  ? "past"
+                  : i === room.index
+                    ? "current"
+                    : "future"
+              }
+            />
+          ))}
         </div>
         <h2>
           <MathText text={concept.name} />
@@ -139,13 +155,7 @@ export function StudyStage(props: StageProps) {
       </p>
       {!!concept.options?.length &&
         (room.phase !== "DIAGNOSTIC_SUBMIT" || room.answered) && (
-          <ol>
-            {concept.options.map((o, i) => (
-              <li key={i}>
-                <MathText text={o} />
-              </li>
-            ))}
-          </ol>
+          <AnswerChoices options={concept.options} />
         )}
       {room.phase === "CONCEPT_INTRO" && (
         <div className="stack">
@@ -210,22 +220,11 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
       {!room.answered ? (
         <>
           {options?.length ? (
-            <fieldset className="choices">
-              <legend>Choose one answer</legend>
-              {options.map((option, i) => (
-                <label key={i}>
-                  <input
-                    type="radio"
-                    name="choice"
-                    checked={answer === option}
-                    onChange={() => setAnswer(option)}
-                  />
-                  <span>
-                    <MathText text={option} />
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <AnswerChoices
+              options={options}
+              value={answer}
+              onSelect={setAnswer}
+            />
           ) : (
             <PrivateAnswer
               value={answer}
@@ -291,7 +290,7 @@ function PeerExplanation({ room, userId, act }: StageProps) {
 
   return (
     <section className="spotlight-panel" aria-label="Peer explanation spotlight">
-      <div className="spotlight-head">
+      <div className="spotlight-head speaker-cue">
         {speaker && <ParticipantAvatar member={speaker} />}
         <div className="group">
           <h2>

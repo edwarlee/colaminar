@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { LockKeyhole } from "lucide-react";
+import {
+  Check,
+  PencilLine,
+  RefreshCw,
+  CircleDashed,
+  LockKeyhole,
+} from "lucide-react";
 import { Button, Field } from "@/design/components";
 import type { Feedback } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
@@ -9,9 +15,21 @@ import { useApp } from "../shell";
 import type { StageProps } from "./StudyStage";
 
 function Result({ value }: { value: Feedback }) {
+  const Mark = {
+    Correct: Check,
+    Incorrect: RefreshCw,
+    "Partially correct": CircleDashed,
+    "Self-review": PencilLine,
+  }[value.verdict];
   return (
     <div className="group">
-      <strong className="feedback-verdict">{value.verdict}</strong>
+      <strong
+        className="feedback-verdict verdict"
+        data-correct={value.verdict === "Correct"}
+      >
+        <Mark aria-hidden size={17} />
+        {value.verdict}
+      </strong>
       <p>
         <MathText text={value.reason} />
       </p>
@@ -30,7 +48,7 @@ export function PersonalFeedback({ room, act }: StageProps) {
   if (!own?.feedback) return null;
   const thread = own.thread ?? [];
   return (
-    <section className="feedback-section">
+    <section className="feedback-section feedback">
       <div className="between">
         <h3>Your feedback</h3>
         <span className="meta-pill">

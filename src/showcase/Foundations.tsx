@@ -415,9 +415,10 @@ export function Foundation({ page, copy }: { page: Page; copy: CopyText }) {
           )}
         </div>
         <p>
-          Buttons respond in 120 ms. Dialogs, segmented thumbs and reveals
-          settle in 240 ms. The sculptural laminar backdrop drifts slowly over
-          64 seconds and pauses during private work.
+          Buttons respond in 120 ms. Dialogs and reveals settle in 240 ms;
+          segmented thumbs, switches and phase reveals settle on a 360 ms
+          critically damped spring. The sculptural laminar backdrop drifts
+          slowly over 64 seconds and pauses during private work.
         </p>
       </Panel>
     );

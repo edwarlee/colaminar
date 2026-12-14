@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Copy, Link2, MessagesSquare } from "lucide-react";
+import { Timer, Copy, Link2, MessagesSquare } from "lucide-react";
 import { Button, Dialog, Field, IconButton, glass } from "@/design/components";
 import { specularProps } from "@/design/appearance";
 import { phaseLabels, type Profile } from "@/lib/contracts";
@@ -83,9 +83,33 @@ export function StudyRoom() {
   );
 }
 
+function Elapsed({ started }: { started: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - started) / 1000));
+  const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
+  if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
+  return (
+    <span
+      className="meta-pill elapsed"
+      role="timer"
+      aria-label="Session elapsed time"
+    >
+      <Timer size={14} aria-hidden />
+      {parts.map((n) => String(n).padStart(2, "0")).join(":")}
+    </span>
+  );
+}
+
 function Workspace({ code, me }: { code: string; me: Profile }) {
   const { run, notify, busy } = useApp();
-  const { room, disconnected, act, sendChat, progress } = useRoom(code, me.id);
+  const { room, disconnected, act, sendChat, manage, progress } = useRoom(
+    code,
+    me.id,
+  );
   const [ending, setEnding] = useState(false);
   const [chat, setChatOpen] = useState(false);
   useEffect(() => {
@@ -135,6 +159,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         <div className="room-head-info">
           <h1>{room.title}</h1>
           <div className="room-head-meta">
+            {room.plan.startedAt && <Elapsed started={room.plan.startedAt} />}
             <span className="meta-pill meta-pill-accent">
               {phaseLabels[room.phase]}
             </span>
@@ -190,9 +215,12 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         </p>
       )}
       <div className="work-grid">
-        <Participants room={room} userId={me.id} />
+        <Participants room={room} userId={me.id} manage={manage} />
         <div className="center stack">
-          <section className={glass("reading") + " stage stack"}>
+          <section
+            className={glass("reading") + " stage stack"}
+            data-phase={room.phase}
+          >
             {/* Reset drafts only when the phase or concept changes. */}
             {progress ? (
               <Progress label={progress} large={progress.includes("Memory")} />

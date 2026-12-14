@@ -96,8 +96,8 @@ A user (guest or logged-in) creates a room by providing:
 
 The backend uses the fast model to generate a **Study Plan JSON**.
 - `subject` & `subject_tags[]` (standardized tags, laying groundwork for future matching)
-- Ordered list of `concepts[]` with 3–6 suggested concepts and difficulty. In the lobby the host can add, remove, reorder and edit concepts, change session length and prepare or regenerate individual problems.
-- Learn and Exam share the group loop. Exam withholds AI hints until everyone submits and requests stricter feedback. Problems are generated on demand in Auto, Multiple choice or Short answer format. The requested duration guides planning.
+- Ordered list of `concepts[]` with one entry per requested problem (1–12), each with a difficulty. In the lobby the host can add, remove, reorder and edit concepts and prepare or regenerate individual problems.
+- Learn and Exam share the group loop. Exam withholds AI hints until everyone submits and requests stricter feedback. Problems are generated on demand in Auto, Multiple choice or Short answer format. The elapsed timer starts when the first problem opens.
 
 ### 4.2 Server-Authoritative Phase Loop
 Each concept cycles through clean, discrete phases stored in `rooms.phase`:

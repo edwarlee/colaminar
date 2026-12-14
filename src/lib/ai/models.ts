@@ -26,6 +26,11 @@ export async function structured<T>(
   data: unknown,
   fallback: (() => T) | null,
   tier: ModelTier = "reasoning",
+  options: {
+    signal?: AbortSignal;
+    temperature?: number;
+    problemStage?: "draft" | "verify";
+  } = {},
 ): Promise<T> {
   if (!config.ai) {
     if (!fallback)
@@ -33,6 +38,12 @@ export async function structured<T>(
     return schema.parse(fallback());
   }
   const format = responseFormat(schema);
+  const selected = model(tier);
+  // Only this Nebius deployment has been tested with these template flags.
+  const stage =
+    selected.modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+      ? options.problemStage
+      : undefined;
   const prompt =
     task +
     "\nUse valid JSON escapes, including double backslashes for LaTeX commands." +
@@ -42,16 +53,23 @@ export async function structured<T>(
   let native = true;
   let repair = "";
   // Share the original two-attempt budget so a slow first answer can finish.
-  const signal = AbortSignal.timeout(110_000);
+  const signal = options.signal ?? AbortSignal.timeout(110_000);
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const { text } = await generateText({
-        model: model(tier),
+        model: selected,
+        temperature: options.temperature,
         system: prompts.system,
         prompt: prompt + (native ? "" : format.retryGuide) + repair,
-        providerOptions: native
-          ? { nebius: { response_format: format.native } }
-          : undefined,
+        providerOptions: {
+          nebius: {
+            ...(native && { response_format: format.native }),
+            ...(stage === "draft" && {
+              chat_template_kwargs: { thinking: false, enable_thinking: false },
+            }),
+            ...(stage === "verify" && { reasoningEffort: "low" }),
+          },
+        },
         maxRetries: 0,
         abortSignal: signal,
       });
@@ -93,7 +111,7 @@ export async function structured<T>(
           );
         native = false;
         repair =
-          "\nReturn one valid JSON object. Use plain text for math without dollar signs or LaTeX. Write every expression in full. Check required keys, types, array lengths and supplied identifiers.";
+          "\nReturn one valid JSON object. Keep math inside $...$ and double every LaTeX backslash in JSON, for example $\\\\frac{1}{2}$. Write every expression in full. Check required keys, types, array lengths and supplied identifiers.";
         if (error instanceof z.ZodError) {
           const issues = error.issues.slice(0, 6).map((issue) => ({
             path: issue.path,
@@ -146,7 +164,7 @@ export async function* reply(context: unknown, topic: string) {
   }
   const signal = AbortSignal.timeout(45000);
   const result = streamText({
-    model: model("fast"),
+    model: model("reasoning"),
     system: prompts.system,
     prompt: prompts.reply + JSON.stringify(context),
     maxRetries: 1,

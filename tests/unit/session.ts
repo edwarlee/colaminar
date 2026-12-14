@@ -120,20 +120,18 @@ test("discussion context retrieves limited matching material and past problems o
 
 test("agenda edits keep prepared questions only for unchanged concepts", async () => {
   const { editAgenda } = await import("@/modules/session-engine/problems");
-  const changed = editAgenda(
-    plan,
-    [plan.concepts[1], { name: "Work", difficulty: "exam" }],
-    45,
-  );
-  assert.equal(changed.minutes, 45);
+  const changed = editAgenda(plan, [
+    plan.concepts[1],
+    { name: "Work", difficulty: "exam" },
+  ]);
+  assert.equal(changed.concepts.length, 2);
   assert.equal(changed.concepts[0].question, "Define Energy");
   assert.equal(changed.concepts[1].question, "");
   // Duplicate items in an agenda edit must not clone the same prepared question twice.
-  const duplicated = editAgenda(
-    plan,
-    [plan.concepts[1], { name: "Energy", difficulty: "introductory" }],
-    30,
-  );
+  const duplicated = editAgenda(plan, [
+    plan.concepts[1],
+    { name: "Energy", difficulty: "introductory" },
+  ]);
   assert.equal(duplicated.concepts[0].question, "Define Energy");
   assert.equal(duplicated.concepts[1].question, "");
 });

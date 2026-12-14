@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ArrowUp, ArrowDown, Trash2, FileText } from "lucide-react";
+import { AnswerChoices } from "./AnswerChoices";
+import { MAX_AGENDA_ITEMS } from "@/lib/config/limits";
 import { Button, Field, IconButton } from "@/design/components";
 import {
   formats,
@@ -43,11 +45,10 @@ function EditAgenda({
 }: {
   plan: Plan;
   busy: boolean;
-  save: (items: Plan["concepts"], minutes: number) => Promise<void>;
+  save: (items: Plan["concepts"]) => Promise<void>;
   cancel: () => void;
 }) {
   const [items, setItems] = useState(plan.concepts);
-  const [minutes, setMinutes] = useState(plan.minutes ?? 30);
   function change(index: number, patch: Partial<Plan["concepts"][number]>) {
     setItems(
       items.map((item, i) => (index === i ? { ...item, ...patch } : item)),
@@ -63,18 +64,12 @@ function EditAgenda({
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        void save(items, minutes);
+        void save(items);
       }}
     >
-      <Field
-        label="Session length (minutes)"
-        type="number"
-        min={5}
-        max={240}
-        required
-        value={minutes || ""}
-        onChange={(e) => setMinutes(Number(e.target.value))}
-      />
+      <strong>
+        {items.length} {items.length === 1 ? "problem" : "problems"}
+      </strong>
       {items.map((item, i) => (
         <div key={i} className="group ruled">
           <div className="between">
@@ -128,7 +123,7 @@ function EditAgenda({
       <div>
         <Button
           variant="secondary"
-          disabled={items.length >= 12}
+          disabled={items.length >= MAX_AGENDA_ITEMS}
           onClick={() =>
             setItems([
               ...items,
@@ -169,7 +164,12 @@ export function Agenda({ room, userId, act }: StageProps) {
           <h2>Study agenda</h2>
           <div className="stage-badges">
             <span className="meta-pill">{room.plan.mode ?? "Learn"}</span>
-            <span className="meta-pill">{room.plan.minutes ?? 30} min</span>
+            {!editing && (
+              <span className="meta-pill">
+                {room.plan.concepts.length}{" "}
+                {room.plan.concepts.length === 1 ? "problem" : "problems"}
+              </span>
+            )}
             {room.pdf && !room.materials.length && (
               <span className="meta-pill">
                 <FileText size={14} /> PDF included
@@ -185,8 +185,8 @@ export function Agenda({ room, userId, act }: StageProps) {
           plan={room.plan}
           busy={busy}
           cancel={() => setEditing(false)}
-          save={async (items, minutes) => {
-            if (await act({ op: "agenda", items, minutes })) setEditing(false);
+          save={async (items) => {
+            if (await act({ op: "agenda", items })) setEditing(false);
           }}
         />
       ) : (
@@ -209,13 +209,7 @@ export function Agenda({ room, userId, act }: StageProps) {
                     </p>
                   )}
                   {prepared[i] && !!item.options?.length && (
-                    <ol>
-                      {item.options.map((o, idx) => (
-                        <li key={idx}>
-                          <MathText text={o} />
-                        </li>
-                      ))}
-                    </ol>
+                    <AnswerChoices options={item.options} />
                   )}
                   {host && (
                     <div>

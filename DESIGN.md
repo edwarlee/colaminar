@@ -79,11 +79,13 @@ On wide screens, keep the roster, Study Stage and conversation visible together 
 ## Interaction rules
 
 - Give the current activity one clear primary action. Put destructive actions behind an explicit confirmation dialog.
-- Show the 4-beat Feynman loop (`Concept`, `Private`, `Explain`, `Check-in`) in the stage header during active concepts.
+- Show the 4-beat Feynman loop (`Concept`, `Private`, `Explain`, `Check-in`) and session problem track in the stage header during active concepts.
 - Keep a student’s private response separate from chat. Show submission counts without exposing drafts. Elevate the peer explainer during `PEER_EXPLAIN` while keeping AI coaching cues visually secondary.
 - Joining voice and enabling transcription require separate choices. Keep the microphone state, transcription toggle, download status and speech language united in the floating Voice dock. Never show transcripts or another student’s evaluation in the room.
 - Private evaluations use plain text labels, never outcome colors. Speaking-share meters always repeat a written value next to them (`#1544C8` light, `#6BA2FF` dark).
-- Use 120 ms for a press and 240 ms for segmented thumb slides, switches and overlay reveals (`cubic-bezier(0.22, 1, 0.36, 1)`). Sculptural backdrop drift runs over 64 seconds and pauses automatically during private work (`paused`). Respect `prefers-reduced-motion`, `prefers-reduced-transparency` and in-app accessibility toggles.
+- Confirm successful changes briefly. Put validation errors beside the field and tell the student how to correct them.
+- Use 120 ms for a press, 240 ms for reveals and the 360 ms critically damped spring (`--spring`) for controls that move between positions. Sculptural backdrop drift runs over 64 seconds and pauses automatically during private work (`paused`), quieting ambient pointer light as well. Respect `prefers-reduced-motion`, `prefers-reduced-transparency` and in-app accessibility toggles.
+- Keep the question still during phase changes. Introduce a new problem with a subtle light sweep, bring the peer speaker in from the roster side and reveal private feedback in place. The prismatic glass lens marks the start and end of the session. See [study motion](src/product/motion.css).
 
 ## Implementation
 

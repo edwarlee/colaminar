@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ArrowRight, Plus, FileText, BookOpen, Upload } from "lucide-react";
 import { useState, useEffect, useId } from "react";
+import { Lens } from "./Lens";
 import { Progress } from "./Progress";
 import { FormatPicker } from "./room/Agenda";
 import type { Mode, Format } from "@/lib/contracts";
@@ -11,6 +12,8 @@ import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
   MAX_PARTICIPANTS,
+  MAX_AGENDA_ITEMS,
+  DEFAULT_PROBLEMS,
   materialLimits,
   textLimits,
 } from "@/lib/config/limits";
@@ -42,6 +45,7 @@ export function Home() {
   return (
     <main className="home-stage">
       <section className="home-hero">
+        <Lens />
         <h1>Study together.</h1>
         <p className="home-lead">
           Bring a question, compare your reasoning and teach each other. Keep
@@ -224,13 +228,13 @@ export function NewRoom() {
             <FormatPicker value={format} onChange={setFormat} />
             <input type="hidden" name="format" value={format} />
             <Field
-              label="Length (minutes)"
-              name="minutes"
+              label="Number of problems"
+              name="problemCount"
               type="number"
-              min={5}
-              max={240}
+              min={1}
+              max={MAX_AGENDA_ITEMS}
               required
-              defaultValue={30}
+              defaultValue={DEFAULT_PROBLEMS}
             />
           </div>
         </div>

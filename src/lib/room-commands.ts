@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { choices, agendaItem, formats } from "./contracts";
-import { speechTiming, textLimits } from "./config/limits";
+import { MAX_AGENDA_ITEMS, speechTiming, textLimits } from "./config/limits";
 import { speechLanguage } from "./speech";
 
 // The operation comes from the URL. Callers supply only the fields for that operation.
@@ -14,8 +14,7 @@ export const roomCommand = z.discriminatedUnion("op", [
   z.object({ op: z.literal("advance"), override: z.boolean().optional() }),
   z.object({
     op: z.literal("agenda"),
-    items: z.array(agendaItem).min(1).max(12),
-    minutes: z.number().int().min(5).max(240),
+    items: z.array(agendaItem).min(1).max(MAX_AGENDA_ITEMS),
   }),
   z.object({
     op: z.literal("problem"),
@@ -66,6 +65,9 @@ export const roomCommand = z.discriminatedUnion("op", [
     level: z.number().min(0).max(1),
   }),
   z.object({ op: z.literal("language"), language: speechLanguage }),
+  // Host moderation. Removed students cannot join again with the same account.
+  z.object({ op: z.literal("remove"), user: z.uuid() }),
+  z.object({ op: z.literal("lock"), locked: z.boolean() }),
 ]);
 
 export type RoomCommand = z.infer<typeof roomCommand>;
@@ -85,6 +87,7 @@ export type StudyCommand = Extract<
       | "check";
   }
 >;
+export type HostCommand = Extract<RoomCommand, { op: "remove" | "lock" }>;
 export type VoiceCommand = Extract<
   RoomCommand,
   { op: "voice" | "signal" | "stop-stt" | "utterance" }

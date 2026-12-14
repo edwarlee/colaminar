@@ -11,7 +11,9 @@ import {
   index,
   real,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type {
+  Concept,
   PersonalWork,
   CheckIn,
   Memory,
@@ -86,11 +88,25 @@ export const rooms = pgTable("rooms", {
     .notNull()
     .default("en"),
   summarized: timestamp("summarized_at", { withTimezone: true }),
+  // The host can close a room to new students and remove anyone who joined.
+  locked: boolean("is_locked").notNull().default(false),
+  removed: uuid("removed_user_ids")
+    .array()
+    .notNull()
+    .default(sql`'{}'::uuid[]`),
 }).enableRLS();
 const room = () =>
   uuid("room_id")
     .notNull()
     .references(() => rooms.id, { onDelete: "cascade" });
+
+// Only the server can see speculative questions and keys, never room snapshots.
+export const preparedProblems = pgTable("prepared_problems", {
+  room: room().primaryKey(),
+  fingerprint: text("fingerprint").notNull(),
+  generated: jsonb("generated").$type<{ concept: Concept; key?: AnswerKey }>(),
+  started: time("started_at"),
+}).enableRLS();
 
 export const participants = pgTable(
   "room_participants",
@@ -233,6 +249,13 @@ export const insights = pgTable(
   },
   (t) => [primaryKey({ columns: [t.room, t.user] })],
 ).enableRLS();
+
+// Shared request counters. In-memory counters reset whenever a serverless instance starts.
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  reset: timestamp("reset_at", { withTimezone: true }).notNull(),
+}).enableRLS();
 
 export type Participant = typeof participants.$inferSelect;
 export type Utterance = typeof utterances.$inferSelect;

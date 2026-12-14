@@ -3,8 +3,9 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
-  type PointerEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 
@@ -90,7 +91,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 export function specularProps() {
   return {
     "data-specular": "",
-    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
       if (e.pointerType !== "mouse") return;
       const el = e.currentTarget;
       const rect = el.getBoundingClientRect();
@@ -98,17 +99,55 @@ export function specularProps() {
       el.style.setProperty("--gy", `${e.clientY - rect.top}px`);
       el.style.setProperty("--g-on", "1");
     },
-    onPointerLeave: (e: PointerEvent<HTMLElement>) => {
+    onPointerLeave: (e: ReactPointerEvent<HTMLElement>) => {
       e.currentTarget.style.setProperty("--g-on", "0");
     },
   };
 }
 
 export function Wallpaper({ paused = false }: { paused?: boolean }) {
+  const light = useRef<HTMLDivElement>(null);
+  const { prefs } = useAppearance();
+  useEffect(() => {
+    if (paused || prefs.still || prefs.solid) return;
+    const glow = light.current!;
+    const media = matchMedia(
+      "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (not (prefers-reduced-transparency: reduce))",
+    );
+    let frame = 0;
+    function hide() {
+      cancelAnimationFrame(frame);
+      glow.style.opacity = "0";
+    }
+    function move(event: PointerEvent) {
+      if (event.pointerType !== "mouse") return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        glow.style.transform =
+          "translate3d(" + event.clientX + "px," + event.clientY + "px,0)";
+        glow.style.opacity = "1";
+      });
+    }
+    function sync() {
+      hide();
+      if (media.matches) window.addEventListener("pointermove", move);
+      else window.removeEventListener("pointermove", move);
+    }
+    sync();
+    media.addEventListener("change", sync);
+    document.documentElement.addEventListener("pointerleave", hide);
+    return () => {
+      hide();
+      media.removeEventListener("change", sync);
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("pointerleave", hide);
+    };
+  }, [paused, prefs.still, prefs.solid]);
   return (
     <div aria-hidden className="cl-wall" data-paused={paused}>
       <div className="cl-wall-art" />
       <div className="cl-wall-veil" />
+      <div className="cl-light" ref={light} />
     </div>
   );
 }

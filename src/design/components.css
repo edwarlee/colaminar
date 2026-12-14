@@ -21,16 +21,17 @@
   padding: 9px 18px;
   border-radius: var(--radius-md);
   transition:
-    transform var(--press) var(--ease),
+    transform var(--settle) var(--spring),
     background-color var(--press) var(--ease),
     box-shadow var(--press) var(--ease),
     color var(--press) var(--ease),
     filter var(--press) var(--ease);
 }
 
-.cl-button:active:enabled,
+.cl-button:active:not(:disabled),
 .cl-segmented button:active {
   transform: scale(0.975);
+  transition: transform var(--press) var(--ease);
 }
 
 .cl-primary,
@@ -121,7 +122,7 @@
     0 2px 5px #0c1b3a38,
     0 1px 1px #0c1b3a1c;
   transition:
-    transform var(--reveal) var(--ease),
+    transform var(--settle) var(--spring),
     width var(--press) var(--ease);
 }
 .cl-toggle:active:enabled span::after {
@@ -229,7 +230,7 @@ textarea.cl-input {
   border-radius: var(--round);
   isolation: isolate;
 }
-.cl-seg-thumb {
+.cl-thumb {
   position: absolute;
   top: 3px;
   bottom: 3px;
@@ -245,8 +246,8 @@ textarea.cl-input {
     inset 0 0 0 1px light-dark(#0f255212, #ffffff18),
     0 2px 8px light-dark(#0d265c1f, #00041447);
   transition:
-    transform 220ms var(--ease),
-    width 220ms var(--ease);
+    transform var(--settle) var(--spring),
+    width var(--settle) var(--spring);
   pointer-events: none;
   z-index: 0;
 }
@@ -294,7 +295,15 @@ body:has(.cl-dialog[open]) {
   backdrop-filter: blur(8px);
 }
 .cl-dialog[open] {
-  animation: cl-arrive var(--reveal) var(--ease);
+  animation: cl-arrive var(--settle) var(--spring);
+}
+.cl-dialog[open]::backdrop {
+  animation: cl-dim var(--reveal) var(--ease);
+}
+@keyframes cl-dim {
+  from {
+    opacity: 0;
+  }
 }
 .cl-dialog > div {
   padding: 26px;
@@ -315,7 +324,7 @@ body:has(.cl-dialog[open]) {
 }
 @keyframes cl-arrive {
   from {
-    transform: translateY(8px) scale(0.975);
+    transform: translateY(10px) scale(0.97);
     opacity: 0;
   }
 }
@@ -407,21 +416,21 @@ body:has(.cl-dialog[open]) {
   box-shadow:
     inset 0 1px 1.5px #ffffffcc,
     0 0 0 2.5px var(--panel),
-    0 0 0 5px var(--tone);
-  animation: cl-speak 2.2s ease-in-out infinite alternate;
+    0 0 0 4.5px var(--tone);
 }
-@keyframes cl-speak {
-  from {
-    box-shadow:
-      inset 0 1px 1.5px #ffffffcc,
-      0 0 0 2.5px var(--panel),
-      0 0 0 4.5px var(--tone);
-  }
+.cl-avatar[data-status="Speaking"]::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--tone);
+  animation: cl-voice-ring 1.6s var(--ease) infinite;
+  pointer-events: none;
+}
+@keyframes cl-voice-ring {
   to {
-    box-shadow:
-      inset 0 1px 1.5px #ffffffcc,
-      0 0 0 3px var(--panel),
-      0 0 0 6.5px color-mix(in srgb, var(--tone) 78%, transparent);
+    opacity: 0;
+    transform: scale(1.32);
   }
 }
 .cl-avatar > span {
@@ -490,12 +499,20 @@ body:has(.cl-dialog[open]) {
   position: relative;
 }
 .cl-confidence label span {
+  pointer-events: none;
   width: 100%;
   padding: 0;
   font-variant-numeric: tabular-nums;
 }
+.cl-confidence label:active span {
+  transform: scale(0.95);
+}
 .cl-confidence input {
   position: absolute;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  z-index: 1;
   inset: 0;
   opacity: 0;
   cursor: pointer;
@@ -503,6 +520,15 @@ body:has(.cl-dialog[open]) {
 .cl-confidence input:focus-visible + span {
   outline: 2.5px solid var(--focus);
   outline-offset: 2px;
+}
+.cl-button[aria-pressed="true"] svg,
+.cl-confidence input:checked + span {
+  animation: cl-select var(--settle) var(--spring);
+}
+@keyframes cl-select {
+  from {
+    scale: 0.92;
+  }
 }
 
 /* Appearance capsules & popover */
@@ -527,10 +553,12 @@ body:has(.cl-dialog[open]) {
   height: 42px;
   border-radius: var(--round);
   anchor-name: --theme-button;
-  transition: transform var(--press) var(--ease);
 }
-.cl-theme:active {
-  transform: scale(0.975);
+.cl-theme svg {
+  transition: transform var(--settle) var(--spring);
+}
+.cl-theme:has(+ :popover-open) svg {
+  transform: rotate(180deg);
 }
 .cl-appearance i {
   display: block;
@@ -554,9 +582,30 @@ body:has(.cl-dialog[open]) {
   border: none;
   border-radius: 20px;
   overflow: visible;
+  transform-origin: 24px top;
+  transition:
+    opacity var(--press) var(--ease),
+    transform var(--press) var(--ease),
+    display var(--press) allow-discrete,
+    overlay var(--press) allow-discrete;
 }
 .cl-menu:popover-open {
-  animation: cl-arrive 180ms var(--ease);
+  transition:
+    opacity var(--press) var(--ease),
+    transform var(--reveal) var(--ease),
+    display var(--reveal) allow-discrete,
+    overlay var(--reveal) allow-discrete;
+}
+.cl-menu:not(:popover-open) {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+  pointer-events: none;
+}
+@starting-style {
+  .cl-menu:popover-open {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
 }
 @supports (top: anchor(bottom)) {
   .cl-menu {
@@ -610,7 +659,7 @@ body:has(.cl-dialog[open]) {
   font-size: var(--label);
   font-weight: 540;
   gap: 10px;
-  animation: cl-arrive var(--reveal) var(--ease);
+  animation: cl-arrive var(--settle) var(--spring);
 }
 .cl-notice-icon {
   display: grid;
@@ -675,6 +724,18 @@ body:has(.cl-dialog[open]) {
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="Light"]) .cl-wordmark {
     background-image: url("/design/colaminar-dark.svg");
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cl-button:not(:disabled):hover:not(:active) {
+    transform: translateY(-1px);
+  }
+  .cl-button svg {
+    transition: translate var(--reveal) var(--ease);
+  }
+  .cl-button:hover svg.lucide-arrow-right {
+    translate: 3px 0;
   }
 }
 

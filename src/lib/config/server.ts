@@ -1,3 +1,4 @@
+import { version } from "../../../package.json";
 import { Problem, type Config } from "../contracts";
 import { defaultModelHost } from "../speech";
 const env = process.env;
@@ -23,8 +24,21 @@ const offline = val("COLAMINAR_MODE") === "local";
 export const cloud =
   !offline && (val("COLAMINAR_MODE") === "connected" || hasAny(supabaseKeys));
 
-// /api/config exposes only feature availability to the browser.
+// Only expose a fixed label and release version, never raw branch names.
+export function deploymentLabel(target: string, branch: string) {
+  if (target === "production") return "Production";
+  if (target === "staging" || (target === "preview" && branch === "staging"))
+    return "Staging";
+  if (target && target !== "development") return "Preview";
+  return "Local";
+}
+
 export const config = {
+  deployment: deploymentLabel(
+    val("VERCEL_TARGET_ENV") || val("VERCEL_ENV"),
+    val("VERCEL_GIT_COMMIT_REF"),
+  ),
+  version,
   cloud,
   ai: !offline && hasAny(aiKeys),
   voice: !offline && hasAny(liveKitKeys),

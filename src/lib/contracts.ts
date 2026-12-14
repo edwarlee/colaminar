@@ -180,6 +180,8 @@ export type Profile = {
   consent: boolean;
 };
 export type Config = {
+  deployment: "Production" | "Staging" | "Preview" | "Local";
+  version: string;
   cloud: boolean;
   ai: boolean;
   voice: boolean;

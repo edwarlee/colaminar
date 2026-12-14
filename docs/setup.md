@@ -60,6 +60,8 @@ The server prepares the first question privately while people join, then prepare
 
 ### Permanent staging branch
 
+The footer reads the release version from `package.json`. Bump it for a release with `npm version patch --no-git-tag-version` (or `minor` or `major`) and commit both package files. Deployments of the same release share its version. The environment label comes from [Vercel system variables](https://vercel.com/docs/environment-variables/system-environment-variables). Keep them enabled so the app can distinguish Production, Staging and other Preview branches.
+
 Keep `main` as the production branch. Use `staging` for integration testing and keep it after releases. Start short-lived feature branches from current main. Review and test each change before merging it into staging. When all staged changes are ready, open a release PR from staging to main. Use a merge commit to retain ancestry and sync main back to staging after releases and hotfixes. Avoid force-pushing either shared branch.
 
 1. Connect the GitHub repo to Vercel. Use the [branch URL](https://vercel.com/docs/deployments/generated-urls) for ongoing testing and a deployment-specific URL for reproducing a particular build.

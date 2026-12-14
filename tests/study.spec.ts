@@ -649,3 +649,28 @@ test("motion responds to input, stays quiet in private work and respects reduced
   await expect(page.locator(".chat")).toBeHidden();
   await expect(page.getByLabel("Check a limiting case")).toBeChecked();
 });
+
+test("the home page shows the deployment and release in the footer", async ({
+  page,
+}) => {
+  for (const [deployment, width] of [
+    ["Staging", 375],
+    ["Production", 1440],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/config", async (route) => {
+      const response = await route.fetch();
+      const config = await response.json();
+      expect(config.version).toMatch(/^\d+\.\d+\.\d+$/);
+      await route.fulfill({
+        response,
+        json: { ...config, deployment, ai: true },
+      });
+    });
+    await page.goto("/");
+    const release = page.getByRole("contentinfo").locator(".release");
+    await expect(release).toHaveText(new RegExp("^" + deployment + " v"));
+    await expect(release).toBeInViewport();
+    await page.unroute("**/api/config");
+  }
+});

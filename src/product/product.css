@@ -24,11 +24,20 @@
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 6px 16px;
   margin-top: auto;
   padding-top: 12px;
   font-size: var(--caption);
   color: var(--muted);
+}
+
+.study-footer .release {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.study-footer .release[data-environment="Staging"] {
+  color: var(--warning);
+  font-weight: 600;
 }
 
 /* Scroll-edge fade band at top of viewport */

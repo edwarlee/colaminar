@@ -198,14 +198,18 @@ export function Shell({ children }: { children: ReactNode }) {
           value={{ ...session, run, busy, notify, fail, pause, setMe }}
         >
           {children}
-          {(!session.config.ai || !session.config.cloud) && (
-            <footer className="study-footer">
-              {!session.config.cloud && <span>Local data</span>}
-              {!session.config.ai && (
-                <span>Practice facilitator, no AI assessment</span>
-              )}
-            </footer>
-          )}
+          <footer className="study-footer">
+            <span
+              className="release"
+              data-environment={session.config.deployment}
+            >
+              {session.config.deployment} v{session.config.version}
+            </span>
+            {!session.config.cloud && <span>Local data</span>}
+            {!session.config.ai && (
+              <span>Practice facilitator, no AI assessment</span>
+            )}
+          </footer>
         </Context.Provider>
       ) : (
         !error && (

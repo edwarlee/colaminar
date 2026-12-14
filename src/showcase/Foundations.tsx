@@ -1,6 +1,6 @@
 import { useId, useState, useEffect } from "react";
 import { ArrowUpRight, Copy, Download, Check, Play } from "lucide-react";
-import { useAppearance } from "@/design/appearance";
+import { useAppearance, specularProps } from "@/design/appearance";
 import {
   Button,
   Dialog,
@@ -17,22 +17,22 @@ const samples = [
   {
     id: "clear",
     name: "Clear",
-    usage: "Floating controls",
-    desc: "Use for short actions over a quiet part of the background. Keep body text on a denser material.",
+    usage: "Floating docks and entry",
+    desc: "Floating functional Liquid Glass for compact voice docks, Home entry consoles and short controls over the sculptural laminar backdrop.",
     colors: ["#16dbff", "#4564ff"],
   },
   {
     id: "frosted",
     name: "Frosted",
-    usage: "Panels and menus",
-    desc: "Use for participants, conversation and navigation. Details behind the sheet dissolve into the surface.",
+    usage: "Navigation and overlays",
+    desc: "Regular Liquid Glass for floating navigation capsules, room strips, popovers, dialogs and mobile drawers with Fresnel specular edges.",
     colors: ["#638aff", "#a455ff"],
   },
   {
     id: "reading",
     name: "Reading",
-    usage: "Questions and notes",
-    desc: "Use for long answers, formulas and session Memories. The nearly opaque surface keeps distractions out.",
+    usage: "Study stage and Memory",
+    desc: "Architectural reading surface for long prose, equations, private answers, roster, chat and Memories. Calm high contrast with subtle edge transmission.",
     colors: ["#42d6ce", "#328dd9"],
   },
 ] as const;
@@ -118,6 +118,7 @@ export function Materials({ detail = false }: { detail?: boolean }) {
               key={id}
               onClick={() => setChosen(index)}
               className={glass(id) + " ds-sample"}
+              {...(id !== "reading" ? specularProps() : {})}
             >
               <Sheets index={index} />
               <span>
@@ -294,7 +295,7 @@ export function Typography({ detail = false }: { detail?: boolean }) {
               >
                 {name}
               </span>
-              <span>{["36–56", "26", "20", "16", "14", "13"][i]} px</span>
+              <span>{["40–64", "24–30", "20", "16", "14", "13"][i]} px</span>
             </div>
           ))}
           <div className={glass("reading") + " ds-equation"}>
@@ -414,9 +415,9 @@ export function Foundation({ page, copy }: { page: Page; copy: CopyText }) {
           )}
         </div>
         <p>
-          Buttons respond in 120 ms. Dialogs and confirmations settle in 240 ms.
-          The background moves slowly over 70 seconds and can pause during
-          private work.
+          Buttons respond in 120 ms. Dialogs, segmented thumbs and reveals
+          settle in 240 ms. The sculptural laminar backdrop drifts slowly over
+          64 seconds and pauses during private work.
         </p>
       </Panel>
     );

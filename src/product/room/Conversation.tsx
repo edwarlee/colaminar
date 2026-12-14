@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Send, X } from "lucide-react";
+import { MessagesSquare, Send, X } from "lucide-react";
 import { Button, IconButton } from "@/design/components";
 import type { Message, RoomView } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
@@ -38,7 +38,8 @@ export function Conversation({
       : (room.members.find((p) => p.id === message.author)?.name ?? "Student");
   }
   async function post() {
-    if (!draft.trim() || sending || (examLocked && /@ai\b/i.test(draft))) return;
+    if (!draft.trim() || sending || (examLocked && /@ai\b/i.test(draft)))
+      return;
     setSending(true);
     const text = draft;
     setDraft("");
@@ -54,8 +55,11 @@ export function Conversation({
   return (
     <div className="chat-content">
       <div className="between">
-        <h3>Chat</h3>
-        <IconButton label="Close conversation" onClick={close}>
+        <h3 className="rail-title">
+          <MessagesSquare size={16} />
+          Chat
+        </h3>
+        <IconButton variant="ghost" label="Close conversation" onClick={close}>
           <X size={18} />
         </IconButton>
       </div>
@@ -69,12 +73,20 @@ export function Conversation({
         )}
         {feed.map((message) =>
           message.kind === "system" ? (
-            <p className="small ruled" key={message.id}>
+            <p className="chat-system" key={message.id}>
               {message.text}
             </p>
           ) : (
-            <article key={message.id}>
+            <article
+              key={message.id}
+              className={
+                "chat-msg" + (message.kind === "ai" ? " chat-msg-ai" : "")
+              }
+            >
               <strong className={message.kind === "ai" ? "ai-name" : ""}>
+                {message.kind === "ai" && (
+                  <span className="chat-ai-dot" aria-hidden />
+                )}
                 {author(message)}
               </strong>
               {message.kind === "ai" && message.text === "…" ? (
@@ -88,7 +100,7 @@ export function Conversation({
           ),
         )}
       </div>
-      <div className="group">
+      <div className="group chat-composer">
         <textarea
           ref={composer}
           rows={2}
@@ -131,7 +143,7 @@ export function Conversation({
             }
             onClick={post}
           >
-            <Send size={18} />
+            <Send size={17} />
           </IconButton>
         </div>
       </div>

@@ -6,9 +6,11 @@ export default function NotFound() {
     <Shell>
       <Page title="Page not found">
         <p>The page you requested does not exist.</p>
-        <Link className="cl-button cl-primary" href="/">
-          Back to home
-        </Link>
+        <div>
+          <Link className="cl-button cl-primary" href="/">
+            Back to home
+          </Link>
+        </div>
       </Page>
     </Shell>
   );

@@ -1,6 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog, Segmented, VoiceBar } from "@/design/components";
+import {
+  Button,
+  Dialog,
+  Segmented,
+  VoiceBar,
+  glass,
+} from "@/design/components";
 import type { RoomView } from "@/lib/contracts";
 import { speechLanguages, type SpeechLanguage } from "@/lib/speech";
 import { useApp } from "../shell";
@@ -139,8 +145,38 @@ export function VoiceControls({
     }
   }
 
+  const languageControl = host ? (
+    <Segmented
+      label="Speech language"
+      value={view.language}
+      options={languages}
+      onChange={(language) =>
+        void roomRequest(view.code, { op: "language", language }).catch(fail)
+      }
+    />
+  ) : (
+    <span className="voice-lang-label">
+      Speech language · {speechLanguages[view.language].label}
+    </span>
+  );
+
   return (
-    <div className="group">
+    <div className="voice-dock">
+      {loading !== null ? (
+        <span
+          className={glass("frosted") + " voice-status-pill"}
+          role="status"
+        >
+          Loading {speechLanguages[view.language].label} speech model ·{" "}
+          {Math.round(loading * 100)}%
+        </span>
+      ) : (
+        pending && (
+          <span className={glass("frosted") + " voice-status-pill"}>
+            Connecting…
+          </span>
+        )
+      )}
       <VoiceBar
         connected={connected}
         muted={muted}
@@ -148,31 +184,8 @@ export function VoiceControls({
         onJoin={connected ? leave : () => perform(joinVoice)}
         onMute={() => perform(toggleMute)}
         onTranscript={() => (stt ? stopTranscription() : setDialogOpen(true))}
+        trailing={languageControl}
       />
-      {loading !== null ? (
-        <span className="small" role="status">
-          Loading {speechLanguages[view.language].label} speech model ·{" "}
-          {Math.round(loading * 100)}%
-        </span>
-      ) : (
-        pending && <span className="small">Connecting…</span>
-      )}
-      {host ? (
-        <Segmented
-          label="Speech language"
-          value={view.language}
-          options={languages}
-          onChange={(language) =>
-            void roomRequest(view.code, { op: "language", language }).catch(
-              fail,
-            )
-          }
-        />
-      ) : (
-        <span className="small">
-          Speech language · {speechLanguages[view.language].label}
-        </span>
-      )}
       {dialog && (
         <Dialog
           title="Enable transcription?"
@@ -203,17 +216,24 @@ export function VoiceControls({
                 transcript or your evaluation. Raw text is deleted when the
                 session ends. Mute or leave to stop.
               </p>
-              <Button
-                disabled={pending}
-                onClick={() => perform(enableTranscription, false)}
-              >
-                Enable transcription
-              </Button>
+              <div className="cl-row">
+                <Button
+                  disabled={pending}
+                  onClick={() => perform(enableTranscription, false)}
+                >
+                  Enable transcription
+                </Button>
+                <Button variant="secondary" onClick={() => setDialogOpen(false)}>
+                  Cancel
+                </Button>
+              </div>
             </>
           )}
-          <Button variant="secondary" onClick={() => setDialogOpen(false)}>
-            Cancel
-          </Button>
+          {(muted || (!model.browser && config.speech.engine === "moonshine")) && (
+            <Button variant="secondary" onClick={() => setDialogOpen(false)}>
+              Cancel
+            </Button>
+          )}
         </Dialog>
       )}
     </div>

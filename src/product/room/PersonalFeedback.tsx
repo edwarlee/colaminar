@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LockKeyhole } from "lucide-react";
 import { Button, Field } from "@/design/components";
 import type { Feedback } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
@@ -10,7 +11,7 @@ import type { StageProps } from "./StudyStage";
 function Result({ value }: { value: Feedback }) {
   return (
     <div className="group">
-      <strong>{value.verdict}</strong>
+      <strong className="feedback-verdict">{value.verdict}</strong>
       <p>
         <MathText text={value.reason} />
       </p>
@@ -29,9 +30,14 @@ export function PersonalFeedback({ room, act }: StageProps) {
   if (!own?.feedback) return null;
   const thread = own.thread ?? [];
   return (
-    <section className="group ruled">
-      <h3>Your feedback</h3>
-      <p className="small">Only visible to you</p>
+    <section className="feedback-section">
+      <div className="between">
+        <h3>Your feedback</h3>
+        <span className="meta-pill">
+          <LockKeyhole size={13} />
+          Only visible to you
+        </span>
+      </div>
       <details>
         <summary>Your original answer</summary>
         <p>
@@ -59,20 +65,22 @@ export function PersonalFeedback({ room, act }: StageProps) {
                 value={revision}
                 onChange={(e) => setRevision(e.target.value)}
               />
-              <Button
-                variant="secondary"
-                disabled={busy || !revision.trim()}
-                onClick={async () => {
-                  setPending("Reviewing your revision");
-                  try {
-                    await act({ op: "revise", answer: revision });
-                  } finally {
-                    setPending("");
-                  }
-                }}
-              >
-                Submit revision
-              </Button>
+              <div>
+                <Button
+                  variant="secondary"
+                  disabled={busy || !revision.trim()}
+                  onClick={async () => {
+                    setPending("Reviewing your revision");
+                    try {
+                      await act({ op: "revise", answer: revision });
+                    } finally {
+                      setPending("");
+                    }
+                  }}
+                >
+                  Submit revision
+                </Button>
+              </div>
             </div>
           </details>
         )
@@ -114,9 +122,11 @@ export function PersonalFeedback({ room, act }: StageProps) {
               pattern=".*\S.*"
               maxLength={textLimits.message}
             />
-            <Button type="submit" variant="secondary" disabled={busy}>
-              Ask privately
-            </Button>
+            <div>
+              <Button type="submit" variant="secondary" disabled={busy}>
+                Ask privately
+              </Button>
+            </div>
           </form>
         </div>
       </details>

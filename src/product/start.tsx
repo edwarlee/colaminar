@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Plus, Users, FileText, BookOpen } from "lucide-react";
-import { useState, useEffect } from "react";
+import { ArrowRight, Plus, FileText, BookOpen, Upload } from "lucide-react";
+import { useState, useEffect, useId } from "react";
 import { Progress } from "./Progress";
 import { FormatPicker } from "./room/Agenda";
 import type { Mode, Format } from "@/lib/contracts";
 import { Button, Field, glass, Segmented } from "@/design/components";
+import { specularProps } from "@/design/appearance";
 import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
@@ -31,38 +32,37 @@ function checkUploads(files: File[]) {
   }
   return "";
 }
+
 export function Home() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const codeId = useId();
   const { me } = useApp();
+
   return (
-    <main className="landing">
-      <section className={glass("reading") + " welcome stack"}>
+    <main className="home-stage">
+      <section className="home-hero">
         <h1>Study together.</h1>
-        <p>
+        <p className="home-lead">
           Bring a question, compare your reasoning and teach each other. Keep
           what you learn in a shared session Memory.
         </p>
-        <div className="cl-row">
-          <Link className="cl-button cl-primary" href="/rooms/new">
-            <Plus size={19} />
-            Create a room
-          </Link>
-          {me && !me.guest && (
-            <Link className="navlink" href="/memory">
-              <BookOpen size={18} />
-              Your Memories
-            </Link>
-          )}
-        </div>
       </section>
-      <section className={glass("frosted") + " join stack"}>
-        <h2 className="cl-row">
-          <Users size={20} />
-          Join a room
-        </h2>
+
+      <section
+        className={glass("clear") + " entry-console"}
+        aria-label="Start or join a study room"
+        {...specularProps()}
+      >
+        <Link className="cl-button cl-primary entry-create" href="/rooms/new">
+          <Plus size={18} />
+          Create a room
+        </Link>
+
+        <span className="entry-divider" aria-hidden />
+
         <form
-          className="stack"
+          className="entry-join"
           onSubmit={(e) => {
             e.preventDefault();
             if (!ROOM_CODE.test(code))
@@ -70,27 +70,55 @@ export function Home() {
             location.assign("/rooms/" + code);
           }}
         >
-          <Field
-            label="Room code"
-            placeholder="ABC123"
-            autoComplete="off"
-            value={code}
-            error={error}
-            onChange={(e) => {
-              setCode(
-                e.target.value
-                  .toUpperCase()
-                  .replace(/\s/g, "")
-                  .slice(0, ROOM_CODE_LENGTH),
-              );
-              setError("");
-            }}
-          />
-          <Button variant="secondary" type="submit">
-            Join room <ArrowRight size={18} />
+          <div className="entry-code-field">
+            <label htmlFor={codeId} className="entry-code-label">
+              Room code
+            </label>
+            <input
+              id={codeId}
+              className="cl-input entry-code-input"
+              placeholder="ABC123"
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              aria-invalid={!!error}
+              aria-describedby={error ? codeId + "-err" : undefined}
+              onChange={(e) => {
+                setCode(
+                  e.target.value
+                    .toUpperCase()
+                    .replace(/\s/g, "")
+                    .slice(0, ROOM_CODE_LENGTH),
+                );
+                setError("");
+              }}
+            />
+          </div>
+          <Button variant="secondary" type="submit" className="entry-join-btn">
+            Join room
+            <ArrowRight size={17} />
           </Button>
+          {error && (
+            <span id={codeId + "-err"} role="alert" className="entry-error">
+              {error}
+            </span>
+          )}
         </form>
       </section>
+
+      {me && !me.guest && (
+        <div className="home-return">
+          <Link
+            className={glass("frosted") + " home-memory-link"}
+            href="/memory"
+            {...specularProps()}
+          >
+            <BookOpen size={17} />
+            Your Memories
+            <ArrowRight size={15} />
+          </Link>
+        </div>
+      )}
     </main>
   );
 }
@@ -102,6 +130,7 @@ export function NewRoom() {
   const [preparing, setPreparing] = useState("");
   const [memories, setMemories] = useState<RecordView[]>([]);
   const [selected, setSelected] = useState("");
+  const [fileNames, setFileNames] = useState<string[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
     if (me && !me.guest) {
@@ -109,6 +138,7 @@ export function NewRoom() {
       api<RecordView[]>("memory").then(setMemories).catch(fail);
     }
   }, [me]);
+
   return (
     <Page title="Create a room">
       {preparing && <Progress large label={preparing} />}
@@ -122,7 +152,9 @@ export function NewRoom() {
           // Files stay in the browser. Only the text of matching pages is sent.
           const uploads = data
             .getAll("files")
-            .filter((f): f is File => f instanceof File && (f.size > 0 || !!f.name));
+            .filter(
+              (f): f is File => f instanceof File && (f.size > 0 || !!f.name),
+            );
           data.delete("files");
           const problem = checkUploads(uploads);
           if (problem) return setError(problem);
@@ -149,103 +181,130 @@ export function NewRoom() {
           });
         }}
       >
-        {!me && (
+        <div className="form-section stack">
+          {!me && (
+            <Field
+              name="name"
+              label="Display name"
+              placeholder="Your name"
+              required
+              maxLength={textLimits.displayName}
+              pattern=".*\S.*"
+            />
+          )}
           <Field
-            name="name"
-            label="Display name"
-            placeholder="Your name"
+            name="topic"
+            label="What do you want to study?"
+            placeholder="e.g. Conservation of angular momentum"
             required
-            maxLength={textLimits.displayName}
+            maxLength={textLimits.topic}
             pattern=".*\S.*"
           />
-        )}
-        <Field
-          name="topic"
-          label="What do you want to study?"
-          placeholder="e.g. Conservation of angular momentum"
-          required
-          maxLength={textLimits.topic}
-          pattern=".*\S.*"
-        />
-        <div className="group">
-          <Segmented<Mode>
-            label="Study mode"
-            value={mode}
-            options={[{ value: "Learn" }, { value: "Exam" }]}
-            onChange={setMode}
-          />
-          <p className="small">
-            {mode === "Learn"
-              ? "Explore concepts together with guided hints."
-              : "Work independently. AI hints unlock after everyone submits."}
-          </p>
-          <input type="hidden" name="mode" value={mode} />
         </div>
-        <div className="split">
-          <FormatPicker value={format} onChange={setFormat} />
-          <input type="hidden" name="format" value={format} />
-          <Field
-            label="Length (minutes)"
-            name="minutes"
-            type="number"
-            min={5}
-            max={240}
-            required
-            defaultValue={30}
-          />
+
+        <div className="form-section ruled stack">
+          <div className="group">
+            <span className="field-title">Study mode</span>
+            <div>
+              <Segmented<Mode>
+                label="Study mode"
+                value={mode}
+                options={[{ value: "Learn" }, { value: "Exam" }]}
+                onChange={setMode}
+              />
+            </div>
+            <p className="small">
+              {mode === "Learn"
+                ? "Explore concepts together with guided hints."
+                : "Work independently. AI hints unlock after everyone submits."}
+            </p>
+            <input type="hidden" name="mode" value={mode} />
+          </div>
+          <div className="split">
+            <FormatPicker value={format} onChange={setFormat} />
+            <input type="hidden" name="format" value={format} />
+            <Field
+              label="Length (minutes)"
+              name="minutes"
+              type="number"
+              min={5}
+              max={240}
+              required
+              defaultValue={30}
+            />
+          </div>
         </div>
-        <label className="cl-field">
-          Notes or syllabus (optional)
-          <textarea
-            className="cl-input"
-            name="notes"
-            placeholder="Paste an exercise, lecture notes or a reading list"
-            maxLength={textLimits.notes}
-          />
-        </label>
-        <label className="cl-field">
-          <span className="cl-row">
-            <FileText size={18} />
-            Scripts and worksheets (optional)
-          </span>
-          <input
-            type="file"
-            name="files"
-            multiple
-            className="cl-input"
-            accept={acceptedMaterial}
-            onChange={(e) =>
-              setError(checkUploads(Array.from(e.currentTarget.files ?? [])))
-            }
-          />
-          <span role={error ? "alert" : undefined}>
-            {error ||
-              `PDF, Word or photos, up to ${materialLimits.files} files. Only pages on your topic are used.`}
-          </span>
-        </label>
+
+        <div className="form-section ruled stack">
+          <label className="cl-field">
+            Notes or syllabus (optional)
+            <textarea
+              className="cl-input"
+              name="notes"
+              placeholder="Paste an exercise, lecture notes or a reading list"
+              maxLength={textLimits.notes}
+            />
+          </label>
+          <label className="cl-field upload-field">
+            <span className="cl-private-label">
+              <FileText size={16} />
+              Scripts and worksheets (optional)
+            </span>
+            <div className="upload-well">
+              <Upload size={18} className="upload-icon" aria-hidden />
+              <input
+                type="file"
+                name="files"
+                multiple
+                className="upload-input"
+                accept={acceptedMaterial}
+                onChange={(e) => {
+                  const files = Array.from(e.currentTarget.files ?? []);
+                  setFileNames(files.map((f) => f.name));
+                  setError(checkUploads(files));
+                }}
+              />
+              {!!fileNames.length && (
+                <div className="upload-files">
+                  {fileNames.map((name) => (
+                    <span className="meta-pill" key={name}>
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <span role={error ? "alert" : undefined}>
+              {error ||
+                `PDF, Word or photos, up to ${materialLimits.files} files. Only pages on your topic are used.`}
+            </span>
+          </label>
+        </div>
+
         {!!memories.length && (
-          <fieldset className="choices">
+          <fieldset className="choices ruled">
             <legend>Continue from past Memory</legend>
             {memories.map((m) => (
-              <label key={m.id}>
+              <label key={m.id} className="choice-check">
                 <input
                   type="checkbox"
                   name="memory"
                   value={m.id}
                   defaultChecked={selected === m.id}
                 />
-                {m.summary.session_title}
+                <span>{m.summary.session_title}</span>
               </label>
             ))}
           </fieldset>
         )}
-        <div className="between">
+
+        <div className="between form-footer ruled">
           <span className="small">
-            Private · Up to {MAX_PARTICIPANTS} students
+            Private room, up to {MAX_PARTICIPANTS} students
           </span>
           <Button type="submit" disabled={busy}>
             {busy ? "Building agenda…" : "Create room"}
-            <ArrowRight size={18} />
+            <ArrowRight size={17} />
           </Button>
         </div>
       </form>

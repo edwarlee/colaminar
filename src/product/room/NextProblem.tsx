@@ -100,16 +100,18 @@ export function NextProblem({ room, userId, act }: StageProps) {
               ? "You can stay on this concept and practice before moving on."
               : "Someone still needs help. You can stay on this concept and practice together."}
           </p>
-          <Button onClick={() => setConfirm(false)}>Keep practicing</Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setConfirm(false);
-              void act({ op: "advance", override: true });
-            }}
-          >
-            Continue anyway
-          </Button>
+          <div className="cl-row">
+            <Button onClick={() => setConfirm(false)}>Keep practicing</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setConfirm(false);
+                void act({ op: "advance", override: true });
+              }}
+            >
+              Continue anyway
+            </Button>
+          </div>
         </Dialog>
       )}
     </section>

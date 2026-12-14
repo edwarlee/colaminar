@@ -85,21 +85,21 @@ function EditAgenda({
                 disabled={!i}
                 onClick={() => move(i, i - 1)}
               >
-                <ArrowUp size={18} />
+                <ArrowUp size={17} />
               </IconButton>
               <IconButton
                 label={"Move concept " + (i + 1) + " down"}
                 disabled={i === items.length - 1}
                 onClick={() => move(i, i + 1)}
               >
-                <ArrowDown size={18} />
+                <ArrowDown size={17} />
               </IconButton>
               <IconButton
                 label={"Remove concept " + (i + 1)}
                 disabled={items.length === 1}
                 onClick={() => setItems(items.filter((_, idx) => idx !== i))}
               >
-                <Trash2 size={18} />
+                <Trash2 size={17} />
               </IconButton>
             </div>
           </div>
@@ -125,24 +125,26 @@ function EditAgenda({
           />
         </div>
       ))}
-      <Button
-        variant="secondary"
-        disabled={items.length >= 12}
-        onClick={() =>
-          setItems([
-            ...items,
-            {
-              name: "",
-              difficulty: "intermediate",
-              format: "Auto",
-              intro: "",
-              question: "",
-            },
-          ])
-        }
-      >
-        Add concept
-      </Button>
+      <div>
+        <Button
+          variant="secondary"
+          disabled={items.length >= 12}
+          onClick={() =>
+            setItems([
+              ...items,
+              {
+                name: "",
+                difficulty: "intermediate",
+                format: "Auto",
+                intro: "",
+                question: "",
+              },
+            ])
+          }
+        >
+          Add concept
+        </Button>
+      </div>
       <div className="cl-row">
         <Button type="submit" disabled={busy}>
           Save agenda
@@ -162,18 +164,21 @@ export function Agenda({ room, userId, act }: StageProps) {
   const [editing, setEditing] = useState(false);
   return (
     <>
-      <div className="between">
-        <h2>Study agenda</h2>
-        {room.pdf && !room.materials.length && (
-          <span className="small cl-row">
-            <FileText size={18} /> PDF included
-          </span>
-        )}
+      <div className="stage-top">
+        <div className="between">
+          <h2>Study agenda</h2>
+          <div className="stage-badges">
+            <span className="meta-pill">{room.plan.mode ?? "Learn"}</span>
+            <span className="meta-pill">{room.plan.minutes ?? 30} min</span>
+            {room.pdf && !room.materials.length && (
+              <span className="meta-pill">
+                <FileText size={14} /> PDF included
+              </span>
+            )}
+          </div>
+        </div>
+        <p className="small">Problems are prepared as you go.</p>
       </div>
-      <p className="small">
-        {room.plan.mode ?? "Learn"} · {room.plan.minutes ?? 30} min · Problems
-        are prepared as you go.
-      </p>
       <Materials files={room.materials} />
       {editing && host ? (
         <EditAgenda
@@ -188,15 +193,16 @@ export function Agenda({ room, userId, act }: StageProps) {
         <>
           <ol className="agenda">
             {room.plan.concepts.map((item, i) => (
-              <li className="ruled" key={i}>
-                <span className="small">{String(i + 1).padStart(2, "0")}</span>
-                <div className="group">
+              <li key={i}>
+                <span className="agenda-index">{i + 1}</span>
+                <div className="group agenda-item-body">
                   <h3>
                     <MathText text={item.name} />
                   </h3>
-                  <span className="small">
-                    {item.difficulty} · {item.format ?? "Auto"}
-                  </span>
+                  <div className="stage-badges">
+                    <span className="meta-pill">{item.difficulty}</span>
+                    <span className="meta-pill">{item.format ?? "Auto"}</span>
+                  </div>
                   {prepared[i] && (
                     <p>
                       <MathText text={item.question} />
@@ -204,8 +210,8 @@ export function Agenda({ room, userId, act }: StageProps) {
                   )}
                   {prepared[i] && !!item.options?.length && (
                     <ol>
-                      {item.options.map((o, i) => (
-                        <li key={i}>
+                      {item.options.map((o, idx) => (
+                        <li key={idx}>
                           <MathText text={o} />
                         </li>
                       ))}
@@ -234,7 +240,7 @@ export function Agenda({ room, userId, act }: StageProps) {
             ))}
           </ol>
           {host ? (
-            <div className="cl-row">
+            <div className="cl-row ruled">
               <Button disabled={busy} onClick={() => act({ op: "advance" })}>
                 Start session
               </Button>
@@ -247,7 +253,7 @@ export function Agenda({ room, userId, act }: StageProps) {
               </Button>
             </div>
           ) : (
-            <p className="small">Waiting for the host to start.</p>
+            <p className="small ruled">Waiting for the host to start.</p>
           )}
         </>
       )}

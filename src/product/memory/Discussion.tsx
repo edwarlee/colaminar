@@ -64,17 +64,15 @@ export function DiscussionInsightView({
       : Math.round(participation.share * 100);
   return (
     <section
-      className={glass("frosted") + " memory-panel memory-discussion stack"}
+      className={glass("reading") + " memory-panel memory-discussion stack"}
       aria-labelledby="memory-discussion-heading"
     >
-      <div className="memory-section-head">
-        <div className="group">
-          <h2 id="memory-discussion-heading">Your discussion</h2>
-          <p className="small memory-private">
-            <LockKeyhole size={14} />
-            Private to you
-          </p>
-        </div>
+      <div className="between">
+        <h2 id="memory-discussion-heading">Your discussion</h2>
+        <span className="meta-pill memory-private">
+          <LockKeyhole size={13} />
+          Private to you
+        </span>
       </div>
 
       <div className="memory-participation">

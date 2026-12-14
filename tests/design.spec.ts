@@ -12,7 +12,7 @@ test("appearance, glass and accessibility preferences persist", async ({
       .evaluateAll((els) =>
         els.map((el) => getComputedStyle(el).backdropFilter),
       );
-  for (const [i, px] of ["9px", "26px", "38px"].entries())
+  for (const [i, px] of ["14px", "26px", "10px"].entries())
     expect((await blur())[i]).toContain(px);
   await page.getByRole("button", { name: "Dark" }).click();
   for (const theme of [
@@ -43,7 +43,7 @@ test("appearance, glass and accessibility preferences persist", async ({
   expect(await blur()).toEqual(["none", "none", "none"]);
   expect(
     await page
-      .locator(".cl-wall svg")
+      .locator(".cl-wall-art")
       .evaluate((el) => getComputedStyle(el).animationName),
   ).toBe("none");
 });
@@ -130,8 +130,8 @@ test("mobile navigation, material dialog and a mixed color token", async ({
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/design-system");
-  await page.getByRole("button", { name: /Clear Floating controls/ }).click();
-  await expect(page.getByRole("dialog")).toContainText("9px");
+  await page.getByRole("button", { name: /Clear Floating docks/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("14px");
   await page.keyboard.press("Escape");
   await page.locator(".cl-theme").click();
   await page.locator(".cl-menu").getByText("Monochrome").click();
@@ -140,7 +140,7 @@ test("mobile navigation, material dialog and a mixed color token", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page.locator(".ds-token").filter({ hasText: "--panel" }),
-  ).toContainText("#F4F4F4");
+  ).toContainText("#F4F5F7");
 });
 
 test("headings, logo and body use the intended font treatments", async ({

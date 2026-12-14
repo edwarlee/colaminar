@@ -37,25 +37,35 @@ export function Participants({
   userId: string;
 }) {
   return (
-    <aside className={glass("frosted") + " people stack"}>
-      <h3 className="cl-row">
-        <Users size={18} /> Students ({room.members.length})
+    <aside className={glass("reading") + " people stack"}>
+      <h3 className="rail-title">
+        <Users size={16} />
+        Students ({room.members.length})
       </h3>
-      {room.members.map((member) => (
-        <div key={member.id} className="person">
-          <ParticipantAvatar member={member} />
-          <div>
-            <strong>
-              {member.name}
-              {member.id === userId ? " (you)" : ""}
-            </strong>
-            <p className="small">
-              {member.id === room.host ? "Host · " : ""}
-              {presence(member)}
-            </p>
+      {room.members.map((member) => {
+        const state = presence(member);
+        return (
+          <div
+            key={member.id}
+            className="person"
+            data-speaking={state === "Speaking" ? "true" : undefined}
+          >
+            <ParticipantAvatar member={member} />
+            <div className="group">
+              <strong>
+                {member.name}
+                {member.id === userId ? " (you)" : ""}
+              </strong>
+              <p className="small person-status">
+                {member.id === room.host && (
+                  <span className="host-tag">Host</span>
+                )}
+                <span>{state}</span>
+              </p>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </aside>
   );
 }

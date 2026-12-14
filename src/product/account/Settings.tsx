@@ -16,13 +16,15 @@ export function Settings() {
     return (
       <Page title="Settings">
         <p>Manage your profile and privacy preferences.</p>
-        {me ? (
-          <Claim />
-        ) : (
-          <Link className="cl-button cl-primary" href="/auth">
-            Sign in
-          </Link>
-        )}
+        <div>
+          {me ? (
+            <Claim />
+          ) : (
+            <Link className="cl-button cl-primary" href="/auth">
+              Sign in
+            </Link>
+          )}
+        </div>
       </Page>
     );
   return (
@@ -44,20 +46,22 @@ export function Settings() {
           });
         }}
       >
-        <Field
-          name="name"
-          label="Display name"
-          defaultValue={me.name}
-          required
-          maxLength={textLimits.displayName}
-        />
-        <Field
-          name="university"
-          label="University (optional)"
-          defaultValue={me.university}
-          maxLength={textLimits.university}
-        />
-        <section className="group">
+        <div className="form-section stack">
+          <Field
+            name="name"
+            label="Display name"
+            defaultValue={me.name}
+            required
+            maxLength={textLimits.displayName}
+          />
+          <Field
+            name="university"
+            label="University (optional)"
+            defaultValue={me.university}
+            maxLength={textLimits.university}
+          />
+        </div>
+        <section className="pref-group">
           <h2>Appearance</h2>
           <Toggle
             label="Reduce motion"
@@ -70,7 +74,7 @@ export function Settings() {
             onChange={(solid) => update({ solid })}
           />
         </section>
-        <section className="group">
+        <section className="pref-group">
           <h2>Privacy</h2>
           <Toggle
             label="Allow use for AI training"
@@ -83,11 +87,13 @@ export function Settings() {
             either way.
           </p>
         </section>
-        <Button type="submit" disabled={busy}>
-          Save settings
-        </Button>
+        <div>
+          <Button type="submit" disabled={busy}>
+            Save settings
+          </Button>
+        </div>
       </form>
-      <div className="between">
+      <div className="between ruled">
         <Button variant="secondary" onClick={() => run(logout)}>
           Sign out
         </Button>
@@ -104,22 +110,24 @@ export function Settings() {
             This permanently removes your account, contributions and all rooms
             you host, including their Memories for other participants.
           </p>
-          <Button
-            variant="danger"
-            disabled={busy}
-            onClick={() => {
-              setDialogOpen(false);
-              void run(async () => {
-                await api("account", {}, "DELETE");
-                await logout();
-              });
-            }}
-          >
-            Delete account and data
-          </Button>
-          <Button variant="secondary" onClick={() => setDialogOpen(false)}>
-            Cancel
-          </Button>
+          <div className="cl-row">
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                setDialogOpen(false);
+                void run(async () => {
+                  await api("account", {}, "DELETE");
+                  await logout();
+                });
+              }}
+            >
+              Delete account and data
+            </Button>
+            <Button variant="secondary" onClick={() => setDialogOpen(false)}>
+              Cancel
+            </Button>
+          </div>
         </Dialog>
       )}
     </Page>

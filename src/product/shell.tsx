@@ -9,8 +9,15 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Settings, LibraryBig, LogIn, TrendingUp, X } from "lucide-react";
-import { Wallpaper } from "@/design/appearance";
+import {
+  Settings,
+  LibraryBig,
+  LogIn,
+  TrendingUp,
+  X,
+  AlertCircle,
+} from "lucide-react";
+import { Wallpaper, specularProps } from "@/design/appearance";
 import { AppearanceControls } from "@/design/AppearanceControls";
 import {
   Button,
@@ -38,6 +45,7 @@ export function useApp() {
   if (!app) throw Error("Mount Shell before using useApp");
   return app;
 }
+
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [session, setSession] = useState<Session>();
@@ -95,60 +103,76 @@ export function Shell({ children }: { children: ReactNode }) {
   const signedIn = session?.me && !session.me.guest;
   const current = (href: string) =>
     pathname === href || pathname?.startsWith(href + "/") ? "page" : undefined;
+
   return (
     <div className="study">
       <Wallpaper paused={paused} />
+      <div className="scroll-edge-top" aria-hidden />
       <header className="mast between">
-        <Link href="/" aria-label="Colaminar home">
+        <Link href="/" className="mast-brand" aria-label="Colaminar home">
           <Wordmark />
         </Link>
-        <nav className="cl-row">
-          {signedIn ? (
-            <>
+        <div className="mast-controls">
+          <nav
+            aria-label="Primary"
+            className={glass("frosted") + " nav-pill"}
+            {...specularProps()}
+          >
+            {signedIn ? (
+              <>
+                <Link
+                  href="/memory"
+                  className="navlink"
+                  aria-current={current("/memory")}
+                >
+                  <LibraryBig size={17} />
+                  <span>Memory</span>
+                </Link>
+                <Link
+                  href="/progress"
+                  className="navlink"
+                  aria-current={current("/progress")}
+                >
+                  <TrendingUp size={17} />
+                  <span>Progress</span>
+                </Link>
+                <Link
+                  href="/settings"
+                  aria-label="Settings"
+                  title="Settings"
+                  className="navlink navlink-icon"
+                  aria-current={current("/settings")}
+                >
+                  <Settings size={17} />
+                </Link>
+              </>
+            ) : (
               <Link
-                href="/memory"
+                href="/auth"
                 className="navlink"
-                aria-current={current("/memory")}
+                aria-current={current("/auth")}
               >
-                <LibraryBig size={19} />
-                Memory
+                <LogIn size={16} />
+                <span>{session?.me ? "Claim account" : "Sign in"}</span>
               </Link>
-              <Link
-                href="/progress"
-                className="navlink"
-                aria-current={current("/progress")}
-              >
-                <TrendingUp size={19} />
-                Progress
-              </Link>
-              <Link
-                href="/settings"
-                aria-label="Settings"
-                className="navlink"
-                aria-current={current("/settings")}
-              >
-                <Settings size={19} />
-              </Link>
-            </>
-          ) : (
-            <Link
-              href="/auth"
-              className="navlink"
-              aria-current={current("/auth")}
-            >
-              <LogIn size={18} />
-              {session?.me ? "Claim account" : "Sign in"}
-            </Link>
-          )}
+            )}
+          </nav>
           <AppearanceControls />
-        </nav>
+        </div>
       </header>
       {error && (
-        <div role="alert" className={glass("reading") + " issue between"}>
-          {error}
+        <div role="alert" className={glass("frosted") + " issue between"}>
+          <span className="issue-body">
+            <AlertCircle size={18} />
+            <span>{error}</span>
+          </span>
           {session ? (
-            <IconButton label="Dismiss error" onClick={() => setError("")}>
-              <X size={18} />
+            <IconButton
+              variant="ghost"
+              label="Dismiss error"
+              onClick={() => setError("")}
+            >
+              <X size={17} />
             </IconButton>
           ) : (
             <Button onClick={() => location.reload()}>Retry</Button>
@@ -161,16 +185,20 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           {children}
           {(!session.config.ai || !session.config.cloud) && (
-            <footer>
-              {!session.config.cloud && "Local data"}
-              {!session.config.ai && (!session.config.cloud ? " · " : "")}
-              {!session.config.ai && "Practice facilitator · no AI assessment"}
+            <footer className="study-footer">
+              {!session.config.cloud && <span>Local data</span>}
+              {!session.config.ai && (
+                <span>Practice facilitator, no AI assessment</span>
+              )}
             </footer>
           )}
         </Context.Provider>
       ) : (
         !error && (
-          <main className="surface compact" role="status">
+          <main
+            className={glass("reading") + " surface compact loading-shell"}
+            role="status"
+          >
             Opening your study space…
           </main>
         )
@@ -179,6 +207,7 @@ export function Shell({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
 export function Page({
   title,
   children,
@@ -199,6 +228,7 @@ export function Page({
     </main>
   );
 }
+
 export function Claim({ id }: { id?: string }) {
   return (
     <Link

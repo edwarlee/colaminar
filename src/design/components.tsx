@@ -1,8 +1,11 @@
 "use client";
 import {
+  useCallback,
+  useEffect,
   useLayoutEffect,
   useId,
   useRef,
+  useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
@@ -19,11 +22,13 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import katex from "katex";
+import { specularProps } from "./appearance";
 
 export type Material = "clear" | "frosted" | "reading";
 export function glass(material: Material) {
   return "cl-glass cl-" + material;
 }
+
 export function Button({
   variant = "primary",
   className = "",
@@ -34,25 +39,28 @@ export function Button({
   return (
     <button
       type="button"
-      className={`cl-button cl-${variant} ${className}`}
+      className={`cl-button cl-${variant} ${className}`.trim()}
       {...props}
     />
   );
 }
+
 export function IconButton({
   label,
+  className = "",
   ...props
-}: Omit<ComponentProps<typeof Button>, "className"> & { label: string }) {
+}: ComponentProps<typeof Button> & { label: string }) {
   return (
     <Button
       variant="secondary"
-      className="cl-icon"
+      className={`cl-icon ${className}`.trim()}
       aria-label={label}
       title={label}
       {...props}
     />
   );
 }
+
 export function Toggle({
   label,
   checked,
@@ -74,15 +82,17 @@ export function Toggle({
       onClick={() => onChange(!checked)}
     >
       {label}
-      <span />
+      <span aria-hidden />
     </button>
   );
 }
+
 export function Field({
   label,
   error,
   hint,
   id,
+  className = "",
   ...props
 }: ComponentProps<"input"> & { label: string; error?: string; hint?: string }) {
   const unique = useId(),
@@ -92,7 +102,7 @@ export function Field({
       <label htmlFor={fid}>{label}</label>
       <input
         id={fid}
-        className="cl-input"
+        className={`cl-input ${className}`.trim()}
         aria-invalid={!!error}
         aria-describedby={hint || error ? fid + "-info" : undefined}
         {...props}
@@ -105,6 +115,7 @@ export function Field({
     </div>
   );
 }
+
 export function Segmented<T extends string>({
   label,
   value,
@@ -116,8 +127,50 @@ export function Segmented<T extends string>({
   options: readonly { value: T; label?: string; icon?: ReactNode }[];
   onChange: (val: T) => void;
 }) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(
+    null,
+  );
+  const measure = useCallback(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    const active = group.querySelector<HTMLButtonElement>(
+      'button[aria-pressed="true"]',
+    );
+    if (!active) return;
+    setThumb({ left: active.offsetLeft, width: active.offsetWidth });
+  }, []);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, value, options.length]);
+
+  useEffect(() => {
+    const group = groupRef.current;
+    if (!group || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [measure]);
+
   return (
-    <div className="cl-segmented" role="group" aria-label={label}>
+    <div
+      ref={groupRef}
+      className="cl-segmented"
+      role="group"
+      aria-label={label}
+      data-ready={thumb ? "true" : "false"}
+    >
+      {thumb && (
+        <span
+          aria-hidden
+          className="cl-seg-thumb"
+          style={{
+            width: thumb.width,
+            transform: `translate3d(${thumb.left}px, 0, 0)`,
+          }}
+        />
+      )}
       {options.map((option) => (
         <button
           type="button"
@@ -133,6 +186,7 @@ export function Segmented<T extends string>({
     </div>
   );
 }
+
 export function Dialog({
   title,
   children,
@@ -157,7 +211,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={glass("reading") + " cl-dialog"}
+      className={glass("frosted") + " cl-dialog"}
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
@@ -171,7 +225,7 @@ export function Dialog({
         <header>
           <h2 id={id}>{title}</h2>
           <IconButton variant="ghost" label="Close" onClick={onDismiss}>
-            <X size={20} />
+            <X size={19} />
           </IconButton>
         </header>
         {children}
@@ -179,6 +233,7 @@ export function Dialog({
     </dialog>
   );
 }
+
 export const tones = [
   "blue",
   "mint",
@@ -194,6 +249,7 @@ export type Person = {
   tone: (typeof tones)[number];
   status: "Speaking" | "Muted" | "Online" | "Away";
 };
+
 export function Avatar({ person }: { person: Person }) {
   const { name, tone, status } = person;
   return (
@@ -205,16 +261,17 @@ export function Avatar({ person }: { person: Person }) {
       data-status={status}
     >
       {[...name][0] ?? ""}
-      <span>
+      <span aria-hidden>
         {status === "Muted" ? (
-          <MicOff size={12} />
+          <MicOff size={11} />
         ) : status === "Speaking" ? (
-          <AudioLines size={13} />
+          <AudioLines size={12} />
         ) : null}
       </span>
     </span>
   );
 }
+
 export function Formula({
   tex,
   display = false,
@@ -236,6 +293,7 @@ export function Formula({
     />
   );
 }
+
 export function Confidence({
   value,
   onChange,
@@ -247,7 +305,7 @@ export function Confidence({
   return (
     <fieldset className="cl-confidence">
       <legend>How confident are you?</legend>
-      <div>
+      <div className="cl-confidence-scale">
         {[1, 2, 3, 4, 5].map((level) => (
           <label key={level}>
             <input
@@ -261,19 +319,21 @@ export function Confidence({
           </label>
         ))}
       </div>
-      <div>
+      <div className="cl-confidence-ends">
         <span>Unsure</span>
         <span>Very sure</span>
       </div>
     </fieldset>
   );
 }
+
 const checks = [
   ["Got it", Check],
   ["Still fuzzy", CircleHelp],
   ["Need another example", Lightbulb],
 ] as const;
 export type CheckIn = (typeof checks)[number][0];
+
 export function Comprehension({
   value,
   onChange,
@@ -300,11 +360,12 @@ export function Comprehension({
     </div>
   );
 }
+
 export function PrivateAnswer(props: ComponentProps<"textarea">) {
   return (
     <label className="cl-field">
-      <span className="cl-row">
-        <LockKeyhole size={16} />
+      <span className="cl-private-label">
+        <LockKeyhole size={15} />
         Private answer
       </span>
       <textarea {...props} className="cl-input" />
@@ -312,6 +373,7 @@ export function PrivateAnswer(props: ComponentProps<"textarea">) {
     </label>
   );
 }
+
 export function VoiceBar({
   connected,
   muted,
@@ -319,6 +381,7 @@ export function VoiceBar({
   onJoin,
   onMute,
   onTranscript,
+  trailing,
 }: {
   connected: boolean;
   muted: boolean;
@@ -326,31 +389,41 @@ export function VoiceBar({
   onJoin: () => void;
   onMute: () => void;
   onTranscript: () => void;
+  trailing?: ReactNode;
 }) {
   return (
-    <div className={glass("clear") + " cl-voice cl-row"}>
-      {connected && (
-        <IconButton
-          label={muted ? "Unmute microphone" : "Mute microphone"}
-          aria-pressed={muted}
-          onClick={onMute}
+    <div className={glass("clear") + " cl-voice cl-row"} {...specularProps()}>
+      <div className="cl-voice-actions cl-row">
+        {connected && (
+          <IconButton
+            variant={muted ? "danger" : "secondary"}
+            label={muted ? "Unmute microphone" : "Mute microphone"}
+            aria-pressed={muted}
+            onClick={onMute}
+          >
+            {muted ? <MicOff size={18} /> : <Mic size={18} />}
+          </IconButton>
+        )}
+        <Button variant={connected ? "secondary" : "primary"} onClick={onJoin}>
+          <Headphones size={17} />
+          {connected ? "Leave voice" : "Join voice"}
+        </Button>
+        <Button
+          disabled={!connected}
+          variant={transcribing ? "primary" : "ghost"}
+          onClick={onTranscript}
+          aria-pressed={transcribing}
         >
-          {muted ? <MicOff size={19} /> : <Mic size={19} />}
-        </IconButton>
+          <Captions size={18} />
+          {transcribing ? "Transcription on" : "Transcription off"}
+        </Button>
+      </div>
+      {trailing && (
+        <>
+          <span className="cl-voice-divider" aria-hidden />
+          <div className="cl-voice-trailing">{trailing}</div>
+        </>
       )}
-      <Button variant={connected ? "secondary" : "primary"} onClick={onJoin}>
-        <Headphones size={18} />
-        {connected ? "Leave voice" : "Join voice"}
-      </Button>
-      <Button
-        disabled={!connected}
-        variant={transcribing ? "primary" : "ghost"}
-        onClick={onTranscript}
-        aria-pressed={transcribing}
-      >
-        <Captions size={19} />
-        {transcribing ? "Transcription on" : "Transcription off"}
-      </Button>
     </div>
   );
 }
@@ -358,6 +431,7 @@ export function VoiceBar({
 export function Wordmark() {
   return <span className="cl-wordmark" role="img" aria-label="Colaminar" />;
 }
+
 export function Facilitator({ thinking = false }: { thinking?: boolean }) {
   return (
     <span className="cl-facilitator" role="status">
@@ -366,6 +440,7 @@ export function Facilitator({ thinking = false }: { thinking?: boolean }) {
     </span>
   );
 }
+
 export function Notification({
   text,
   onDismiss,
@@ -376,11 +451,13 @@ export function Notification({
   return (
     <div className="cl-notice" role="status">
       {text && (
-        <div className={glass("reading") + " cl-row"}>
-          <Check size={18} />
-          {text}
+        <div className={glass("frosted") + " cl-row"}>
+          <span className="cl-notice-icon" aria-hidden>
+            <Check size={15} />
+          </span>
+          <span>{text}</span>
           <IconButton label="Dismiss" variant="ghost" onClick={onDismiss}>
-            <X size={16} />
+            <X size={15} />
           </IconButton>
         </div>
       )}

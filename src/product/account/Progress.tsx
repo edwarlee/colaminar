@@ -37,20 +37,24 @@ export function Progress() {
     return (
       <Page title="Learning profile">
         <p>Follow your understanding and participation across sessions.</p>
-        {me ? (
-          <Claim />
-        ) : (
-          <Link className="cl-button cl-primary" href="/auth">
-            Sign in
-          </Link>
-        )}
+        <div>
+          {me ? (
+            <Claim />
+          ) : (
+            <Link className="cl-button cl-primary" href="/auth">
+              Sign in
+            </Link>
+          )}
+        </div>
       </Page>
     );
   if (failed)
     return (
       <Page title="Learning profile">
         <p>Could not load your sessions.</p>
-        <Button onClick={() => location.reload()}>Retry</Button>
+        <div>
+          <Button onClick={() => location.reload()}>Retry</Button>
+        </div>
       </Page>
     );
   if (!records)

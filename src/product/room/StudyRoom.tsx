@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Copy, Link2, MessagesSquare } from "lucide-react";
 import { Button, Dialog, Field, IconButton, glass } from "@/design/components";
+import { specularProps } from "@/design/appearance";
 import { phaseLabels, type Profile } from "@/lib/contracts";
 import { ROOM_CODE, textLimits } from "@/lib/config/limits";
 import { api, guest } from "../client";
@@ -42,9 +43,11 @@ export function StudyRoom() {
     return (
       <Page title="Room not found">
         <p>Room codes are six letters or numbers.</p>
-        <Link className="cl-button cl-secondary" href="/">
-          Back to home
-        </Link>
+        <div>
+          <Link className="cl-button cl-secondary" href="/">
+            Back to home
+          </Link>
+        </div>
       </Page>
     );
   if (user) return <Workspace code={code} me={user} />;
@@ -67,10 +70,14 @@ export function StudyRoom() {
             maxLength={textLimits.displayName}
           />
         )}
-        <Button disabled={busy} type="submit">
-          {busy ? "Joining…" : "Join room"}
-        </Button>
-        <Link href="/">Back to home</Link>
+        <div className="cl-row">
+          <Button disabled={busy} type="submit">
+            {busy ? "Joining…" : "Join room"}
+          </Button>
+          <Link className="cl-button cl-ghost" href="/">
+            Back to home
+          </Link>
+        </div>
       </form>
     </Page>
   );
@@ -101,7 +108,11 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
   if (!room)
     return (
       <Page title="Joining room…">
-        <Link href="/">Return home</Link>
+        <div>
+          <Link className="cl-button cl-ghost" href="/">
+            Return home
+          </Link>
+        </div>
       </Page>
     );
   const copy = (s: string) =>
@@ -109,30 +120,46 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       await navigator.clipboard.writeText(s);
       notify("Copied to clipboard");
     });
+  const tags = room.plan.subject_tags.length
+    ? room.plan.subject_tags.slice(0, 3)
+    : room.plan.subject
+      ? [room.plan.subject]
+      : [];
+
   return (
     <main className="workspace stack">
-      <section className={glass("frosted") + " room-head between"}>
-        <div className="group">
+      <section
+        className={glass("frosted") + " room-head between"}
+        {...specularProps()}
+      >
+        <div className="room-head-info">
           <h1>{room.title}</h1>
-          <p className="small">
-            {phaseLabels[room.phase]} ·{" "}
-            {room.plan.subject_tags.join(" · ") || room.plan.subject}
-          </p>
+          <div className="room-head-meta">
+            <span className="meta-pill meta-pill-accent">
+              {phaseLabels[room.phase]}
+            </span>
+            {tags.map((tag) => (
+              <span className="meta-pill" key={tag}>
+                {tag}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className="cl-row">
+        <div className="cl-row room-head-actions">
           <Button
             variant="secondary"
+            className="code-pill"
             aria-label={"Copy room code " + room.code}
             onClick={() => copy(room.code)}
           >
-            <Copy size={18} />
+            <Copy size={15} />
             {room.code}
           </Button>
           <Button
             variant="secondary"
             onClick={() => copy(location.origin + "/rooms/" + room.code)}
           >
-            <Link2 size={18} />
+            <Link2 size={15} />
             Invite
           </Button>
           <div className="mobile-chat">
@@ -141,7 +168,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
               aria-expanded={chat}
               onClick={() => setChatOpen(true)}
             >
-              <MessagesSquare size={18} />
+              <MessagesSquare size={17} />
             </IconButton>
           </div>
           {me.id === room.host &&
@@ -157,7 +184,11 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
             )}
         </div>
       </section>
-      {disconnected && <p role="alert">Reconnecting to your room…</p>}
+      {disconnected && (
+        <p role="alert" className={glass("frosted") + " issue"}>
+          Reconnecting to your room…
+        </p>
+      )}
       <div className="work-grid">
         <Participants room={room} userId={me.id} />
         <div className="center stack">
@@ -174,13 +205,13 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
               />
             )}
           </section>
-          <div className="toolbar cl-row">
+          <div className="toolbar">
             {room.phase !== "SYNTHESIZING_MEMORY" && (
               <VoiceControls view={room} user={me.id} />
             )}
           </div>
         </div>
-        <aside className={glass("frosted") + " chat " + (chat ? "opened" : "")}>
+        <aside className={glass("reading") + " chat " + (chat ? "opened" : "")}>
           <Conversation
             room={room}
             send={sendChat}
@@ -194,18 +225,20 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
             Everyone will move to the session Memory. You can start a new room
             from it later.
           </p>
-          <Button
-            variant="danger"
-            onClick={() => {
-              setEnding(false);
-              void act({ op: "end" });
-            }}
-          >
-            End and generate Memory
-          </Button>
-          <Button variant="secondary" onClick={() => setEnding(false)}>
-            Keep studying
-          </Button>
+          <div className="cl-row">
+            <Button
+              variant="danger"
+              onClick={() => {
+                setEnding(false);
+                void act({ op: "end" });
+              }}
+            >
+              End and generate Memory
+            </Button>
+            <Button variant="secondary" onClick={() => setEnding(false)}>
+              Keep studying
+            </Button>
+          </div>
         </Dialog>
       )}
     </main>

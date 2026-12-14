@@ -1,8 +1,9 @@
 "use client";
 import { useRef, useId } from "react";
 import { Sun, Moon, Monitor, ChevronDown, Check } from "lucide-react";
-import { themes, useAppearance } from "./appearance";
+import { themes, useAppearance, specularProps } from "./appearance";
 import { Segmented, glass } from "./components";
+
 export function AppearanceControls() {
   const id = useId();
   const { prefs, update } = useAppearance();
@@ -14,13 +15,14 @@ export function AppearanceControls() {
         className={glass("frosted") + " cl-theme"}
         popoverTarget={id}
         aria-label={"Theme: " + prefs.theme}
+        {...specularProps()}
       >
-        <i />
+        <i aria-hidden />
         <span>{prefs.theme}</span>
-        <ChevronDown size={16} />
+        <ChevronDown size={15} />
       </button>
       <div
-        className={glass("reading") + " cl-menu"}
+        className={glass("frosted") + " cl-menu"}
         id={id}
         popover="auto"
         ref={picker}
@@ -36,20 +38,20 @@ export function AppearanceControls() {
               picker.current?.hidePopover?.();
             }}
           >
-            <i />
+            <i aria-hidden />
             {t}
-            {t === prefs.theme && <Check size={17} />}
+            {t === prefs.theme && <Check size={16} />}
           </button>
         ))}
       </div>
-      <div className={glass("frosted") + " cl-mode"}>
+      <div className={glass("frosted") + " cl-mode"} {...specularProps()}>
         <Segmented
           label="Appearance"
           value={prefs.mode}
           options={[
-            { value: "Light", icon: <Sun size={18} /> },
-            { value: "Dark", icon: <Moon size={18} /> },
-            { value: "System", icon: <Monitor size={18} /> },
+            { value: "Light", icon: <Sun size={17} /> },
+            { value: "Dark", icon: <Moon size={17} /> },
+            { value: "System", icon: <Monitor size={17} /> },
           ]}
           onChange={(mode) => update({ mode })}
         />

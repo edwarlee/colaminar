@@ -1,12 +1,18 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Plus, FileText, BookOpen, Upload } from "lucide-react";
+import { ArrowRight, Plus, FileText, BookOpen, Upload, X } from "lucide-react";
 import { useState, useEffect, useId } from "react";
 import { Lens } from "./Lens";
 import { Progress } from "./Progress";
 import { FormatPicker } from "./room/Agenda";
 import type { Mode, Format } from "@/lib/contracts";
-import { Button, Field, glass, Segmented } from "@/design/components";
+import {
+  Button,
+  Field,
+  IconButton,
+  glass,
+  Segmented,
+} from "@/design/components";
 import { specularProps } from "@/design/appearance";
 import {
   ROOM_CODE,
@@ -69,6 +75,8 @@ export function Home() {
           className="entry-join"
           onSubmit={(e) => {
             e.preventDefault();
+            if (/[^A-Z0-9]/.test(code))
+              return setError("Use only letters A–Z and numbers 0–9.");
             if (!ROOM_CODE.test(code))
               return setError("Enter all six letters or numbers.");
             location.assign("/rooms/" + code);
@@ -134,8 +142,9 @@ export function NewRoom() {
   const [preparing, setPreparing] = useState("");
   const [memories, setMemories] = useState<RecordView[]>([]);
   const [selected, setSelected] = useState("");
-  const [fileNames, setFileNames] = useState<string[]>([]);
-  const [error, setError] = useState("");
+  const [uploads, setUploads] = useState<File[]>([]);
+  const uploadId = useId();
+  const error = checkUploads(uploads);
   useEffect(() => {
     if (me && !me.guest) {
       setSelected(new URLSearchParams(location.search).get("from") ?? "");
@@ -154,14 +163,11 @@ export function NewRoom() {
           const data = new FormData(e.currentTarget);
           data.set("language", navigator.language);
           // Files stay in the browser. Only the text of matching pages is sent.
-          const uploads = data
-            .getAll("files")
-            .filter(
-              (f): f is File => f instanceof File && (f.size > 0 || !!f.name),
-            );
-          data.delete("files");
-          const problem = checkUploads(uploads);
-          if (problem) return setError(problem);
+          if (error) {
+            e.currentTarget.querySelector("details")?.setAttribute("open", "");
+            document.getElementById(uploadId)?.focus();
+            return;
+          }
           void run(async () => {
             setPreparing("Building your agenda");
             try {
@@ -239,51 +245,72 @@ export function NewRoom() {
           </div>
         </div>
 
-        <div className="form-section ruled stack">
-          <label className="cl-field">
-            Notes or syllabus (optional)
-            <textarea
-              className="cl-input"
-              name="notes"
-              placeholder="Paste an exercise, lecture notes or a reading list"
-              maxLength={textLimits.notes}
-            />
-          </label>
-          <label className="cl-field upload-field">
-            <span className="cl-private-label">
-              <FileText size={16} />
-              Scripts and worksheets (optional)
-            </span>
-            <div className="upload-well">
-              <Upload size={18} className="upload-icon" aria-hidden />
-              <input
-                type="file"
-                name="files"
-                multiple
-                className="upload-input"
-                accept={acceptedMaterial}
-                onChange={(e) => {
-                  const files = Array.from(e.currentTarget.files ?? []);
-                  setFileNames(files.map((f) => f.name));
-                  setError(checkUploads(files));
-                }}
+        <details className="materials-picker ruled">
+          <summary>
+            Add study materials{uploads.length ? ` (${uploads.length})` : ""}
+          </summary>
+          <div className="form-section stack">
+            <label className="cl-field">
+              Notes or syllabus (optional)
+              <textarea
+                className="cl-input"
+                name="notes"
+                placeholder="Paste an exercise, lecture notes or a reading list"
+                maxLength={textLimits.notes}
               />
-              {!!fileNames.length && (
-                <div className="upload-files">
-                  {fileNames.map((name) => (
-                    <span className="meta-pill" key={name}>
-                      {name}
-                    </span>
-                  ))}
-                </div>
-              )}
+            </label>
+            <div className="cl-field upload-field">
+              <label htmlFor={uploadId} className="cl-private-label">
+                <FileText size={16} /> Scripts and worksheets (optional)
+              </label>
+              <div className="upload-well">
+                <Upload size={18} className="upload-icon" aria-hidden />
+                <input
+                  id={uploadId}
+                  type="file"
+                  multiple
+                  className="upload-input"
+                  aria-describedby={uploadId + "-help"}
+                  aria-invalid={!!error}
+                  accept={acceptedMaterial}
+                  onChange={(e) => {
+                    const picked = Array.from(e.currentTarget.files ?? []);
+                    setUploads((previous) => [...previous, ...picked]);
+                    e.currentTarget.value = "";
+                  }}
+                />
+                {!!uploads.length && (
+                  <div className="upload-files">
+                    {uploads.map((file, i) => (
+                      <span className="meta-pill" key={i}>
+                        <span>{file.name}</span>
+                        <IconButton
+                          label={`Remove ${file.name}`}
+                          variant="ghost"
+                          onClick={() =>
+                            setUploads((files) =>
+                              files.filter((_, index) => index !== i),
+                            )
+                          }
+                        >
+                          <X size={15} />
+                        </IconButton>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <span
+                id={uploadId + "-help"}
+                className="small"
+                role={error ? "alert" : undefined}
+              >
+                {error ||
+                  `PDF, Word or photos, up to ${materialLimits.files} files. Only pages on your topic are used.`}
+              </span>
             </div>
-            <span role={error ? "alert" : undefined}>
-              {error ||
-                `PDF, Word or photos, up to ${materialLimits.files} files. Only pages on your topic are used.`}
-            </span>
-          </label>
-        </div>
+          </div>
+        </details>
 
         {!!memories.length && (
           <fieldset className="choices ruled">

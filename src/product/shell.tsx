@@ -11,6 +11,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Settings,
+  Menu,
   LibraryBig,
   LogIn,
   TrendingUp,
@@ -49,6 +50,8 @@ export function useApp() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const [menu, setMenu] = useState(false);
+  useEffect(() => setMenu(false), [pathname]);
   const [session, setSession] = useState<Session>();
   const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState("");
@@ -113,7 +116,16 @@ export function Shell({ children }: { children: ReactNode }) {
         <Link href="/" className="mast-brand" aria-label="Colaminar home">
           <Wordmark />
         </Link>
-        <div className="mast-controls">
+        <IconButton
+          className="mast-toggle"
+          label="Account and appearance"
+          aria-expanded={menu}
+          aria-controls="mast-controls"
+          onClick={() => setMenu(!menu)}
+        >
+          {menu ? <X size={18} /> : <Menu size={18} />}
+        </IconButton>
+        <div className="mast-controls" id="mast-controls">
           <nav
             aria-label="Primary"
             className={glass("frosted") + " nav-pill"}

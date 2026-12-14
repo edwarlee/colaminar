@@ -15,7 +15,14 @@ export function NextProblem({ room, userId, act }: StageProps) {
   const last = room.index === room.plan.concepts.length - 1;
   const request = (kind: "Practice" | "Verification" | "Simpler") =>
     act({ op: "problem", kind, index: room.index, format });
-  if (!done) return <p className="small">Waiting for everyone to check in.</p>;
+  if (!done)
+    return (
+      <p className="small">
+        {room.check
+          ? "Waiting for the others to check in."
+          : "Choose how well you understand this concept to check in."}
+      </p>
+    );
   if (room.host !== userId)
     return (
       <p className="small">
@@ -30,51 +37,16 @@ export function NextProblem({ room, userId, act }: StageProps) {
           <h3>Let’s revisit this concept</h3>
           <p>
             {solo
-              ? "Try a different explanation or another example before moving on."
-              : "The group still has questions. Try a different approach before moving on."}
+              ? "Try the same idea in a simpler example."
+              : "Someone is still unsure. Try a simpler example together."}
           </p>
-          <div className="cl-row">
+          <div>
             <Button disabled={busy} onClick={() => request("Simpler")}>
               Try a simpler problem
             </Button>
-            <Button
-              disabled={busy}
-              variant="secondary"
-              onClick={() => act({ op: "revisit", method: "AI" })}
-            >
-              Explain differently
-            </Button>
-            {!solo && (
-              <Button
-                disabled={busy}
-                variant="secondary"
-                onClick={() => act({ op: "revisit", method: "Peer" })}
-              >
-                Ask a partner
-              </Button>
-            )}
           </div>
         </div>
       )}
-      <div className="group">
-        <FormatPicker value={format} onChange={setFormat} />
-        <div className="cl-row">
-          <Button
-            disabled={busy}
-            variant="secondary"
-            onClick={() => request("Practice")}
-          >
-            Another problem
-          </Button>
-          <Button
-            disabled={busy}
-            variant="secondary"
-            onClick={() => request("Verification")}
-          >
-            Verify understanding
-          </Button>
-        </div>
-      </div>
       <div>
         <Button
           variant={uncertain ? "ghost" : "primary"}
@@ -86,6 +58,58 @@ export function NextProblem({ room, userId, act }: StageProps) {
           {last ? "Finish and generate Memory" : "Next concept"}
         </Button>
       </div>
+      <details>
+        <summary>More practice options</summary>
+        <div className="stack">
+          {uncertain && (
+            <div className="cl-row">
+              <Button
+                disabled={busy}
+                variant="secondary"
+                onClick={() => act({ op: "revisit", method: "AI" })}
+              >
+                Explain differently
+              </Button>
+              {!solo && (
+                <Button
+                  disabled={busy}
+                  variant="secondary"
+                  onClick={() => act({ op: "revisit", method: "Peer" })}
+                >
+                  Ask a partner
+                </Button>
+              )}
+            </div>
+          )}
+          <FormatPicker value={format} onChange={setFormat} />
+          <div className="group">
+            <p className="small">Practice the same skill with a new problem.</p>
+            <div>
+              <Button
+                disabled={busy}
+                variant="secondary"
+                onClick={() => request("Practice")}
+              >
+                Another problem
+              </Button>
+            </div>
+          </div>
+          <div className="group">
+            <p className="small">
+              Check whether you can apply the idea in a different setting.
+            </p>
+            <div>
+              <Button
+                disabled={busy}
+                variant="secondary"
+                onClick={() => request("Verification")}
+              >
+                Verify understanding
+              </Button>
+            </div>
+          </div>
+        </div>
+      </details>
       {confirm && (
         <Dialog
           title={

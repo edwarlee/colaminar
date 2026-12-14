@@ -342,9 +342,6 @@
   align-items: center;
   gap: 8px;
 }
-.study .verdict[data-correct="true"] {
-  color: var(--success);
-}
 .study .verdict[data-correct="true"] path {
   stroke-dasharray: 26;
   animation: mark-answer var(--settle) var(--ease);

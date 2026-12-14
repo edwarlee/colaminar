@@ -415,7 +415,7 @@ export function VoiceBar({
           aria-pressed={transcribing}
         >
           <Captions size={18} />
-          {transcribing ? "Transcription on" : "Transcription off"}
+          <span>{transcribing ? "Transcription on" : "Transcription off"}</span>
         </Button>
       </div>
       {trailing && (

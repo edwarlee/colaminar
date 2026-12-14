@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MessagesSquare, Send, X } from "lucide-react";
-import { Button, IconButton } from "@/design/components";
+import { Button, IconButton, glass } from "@/design/components";
 import type { Message, RoomView } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
 import { useApp } from "../shell";
@@ -11,11 +11,22 @@ export function Conversation({
   room,
   send,
   close,
+  compact,
+  open,
 }: {
   room: RoomView;
   send: (text: string) => Promise<void>;
   close: () => void;
+  compact: boolean;
+  open: boolean;
 }) {
+  const sheet = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!el || !open) return;
+    el.showModal();
+    return () => el.close();
+  }, [compact, open]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const log = useRef<HTMLDivElement>(null),
@@ -29,7 +40,7 @@ export function Conversation({
   useEffect(() => {
     const el = log.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [feed.length, feed.at(-1)?.text]);
+  }, [feed.length, feed.at(-1)?.text, compact, open]);
   function author(message: Message) {
     return message.kind === "ai"
       ? config.ai
@@ -52,7 +63,7 @@ export function Conversation({
       setSending(false);
     }
   }
-  return (
+  const content = (
     <div className="chat-content">
       <div className="between">
         <h3 className="rail-title">
@@ -148,5 +159,24 @@ export function Conversation({
         </div>
       </div>
     </div>
+  );
+
+  return compact ? (
+    <dialog
+      ref={sheet}
+      className={glass("frosted") + " chat"}
+      aria-label="Conversation"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      {content}
+    </dialog>
+  ) : (
+    <aside className={glass("reading") + " chat"}>{content}</aside>
   );
 }

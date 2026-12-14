@@ -12,7 +12,7 @@ export function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className={glass("frosted") + " ds-panel"}>
+    <section className={glass("reading") + " ds-panel"}>
       <header>
         <h2>{title}</h2>
         {link && (

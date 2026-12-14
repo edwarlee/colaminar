@@ -45,50 +45,61 @@ export function Participants({
   const open =
     room.phase !== "COMPLETED" && room.phase !== "SYNTHESIZING_MEMORY";
   return (
-    <aside className={glass("frosted") + " people stack"}>
-      <h3 className="cl-row">
-        <Users size={18} /> Students ({room.members.length})
+    <aside className={glass("reading") + " people stack"}>
+      <h3 className="rail-title">
+        <Users size={16} />
+        Students ({room.members.length})
       </h3>
-      {room.members.map((member) => (
-        <div key={member.id} className="person">
-          <ParticipantAvatar member={member} />
-          <div>
-            <strong>
-              {member.name}
-              {member.id === userId ? " (you)" : ""}
-            </strong>
-            <p className="small">
-              {member.id === room.host ? "Host · " : ""}
-              {presence(member)}
-            </p>
-          </div>
-          {isHost && open && member.id !== userId && (
-            <IconButton
-              variant="ghost"
-              label={"Remove " + member.name}
-              disabled={busy}
-              onClick={() => {
-                if (
-                  confirm(
-                    `Remove ${member.name}? They won't be able to rejoin this room.`,
+      {room.members.map((member) => {
+        const state = presence(member);
+        return (
+          <div
+            key={member.id}
+            className="person"
+            data-speaking={state === "Speaking" ? "true" : undefined}
+          >
+            <ParticipantAvatar member={member} />
+            <div className="group">
+              <strong>
+                {member.name}
+                {member.id === userId ? " (you)" : ""}
+              </strong>
+              <p className="small person-status">
+                {member.id === room.host && (
+                  <span className="host-tag">Host</span>
+                )}
+                <span>{state}</span>
+              </p>
+            </div>
+            {isHost && open && member.id !== userId && (
+              <IconButton
+                variant="ghost"
+                label={"Remove " + member.name}
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    confirm(
+                      `Remove ${member.name}? They won't be able to rejoin this room.`,
+                    )
                   )
-                )
-                  void manage({ op: "remove", user: member.id });
-              }}
-            >
-              <UserX size={18} />
-            </IconButton>
-          )}
-        </div>
-      ))}
+                    void manage({ op: "remove", user: member.id });
+                }}
+              >
+                <UserX size={17} />
+              </IconButton>
+            )}
+          </div>
+        );
+      })}
       {isHost && open && (
         <Button
           variant="secondary"
+          className="room-lock-btn"
           disabled={busy}
           aria-pressed={room.locked}
           onClick={() => void manage({ op: "lock", locked: !room.locked })}
         >
-          {room.locked ? <Lock size={18} /> : <LockOpen size={18} />}
+          {room.locked ? <Lock size={16} /> : <LockOpen size={16} />}
           {room.locked
             ? "Room closed to new students"
             : "Close room to new students"}

@@ -1,19 +1,13 @@
-import { AnswerChoices } from "./AnswerChoices";
 import { useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
+import { AnswerChoices } from "./AnswerChoices";
 import { Agenda, FormatPicker } from "./Agenda";
 import { NextProblem } from "./NextProblem";
 import { PersonalFeedback } from "./PersonalFeedback";
 import { Progress } from "../Progress";
-import { roomTiming } from "@/lib/config/limits";
-import type { Format } from "@/lib/contracts";
+import { roomTiming, textLimits } from "@/lib/config/limits";
+import type { Format, Phase, RoomView } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
-import {
-  ArrowRight,
-  BookOpen,
-  LockKeyhole,
-  MessagesSquare,
-  ListChecks,
-} from "lucide-react";
 import {
   Button,
   Confidence,
@@ -21,8 +15,6 @@ import {
   Facilitator,
   PrivateAnswer,
 } from "@/design/components";
-import { phaseLabels, type RoomView } from "@/lib/contracts";
-import { textLimits } from "@/lib/config/limits";
 import type { StudyCommand } from "@/lib/room-commands";
 import { useApp } from "../shell";
 import { MathText } from "../math";
@@ -33,6 +25,43 @@ export type StageProps = {
   userId: string;
   act: (command: StudyCommand) => Promise<boolean>;
 };
+
+const studyBeats: readonly { phase: Phase; label: string }[] = [
+  { phase: "CONCEPT_INTRO", label: "Concept" },
+  { phase: "DIAGNOSTIC_SUBMIT", label: "Private" },
+  { phase: "PEER_EXPLAIN", label: "Explain" },
+  { phase: "COMPREHENSION_CHECK", label: "Check-in" },
+];
+
+function PhaseRail({ current }: { current: Phase }) {
+  const activeIndex = studyBeats.findIndex((b) => b.phase === current);
+  if (activeIndex < 0) return null;
+  return (
+    <ul className="phase-rail" aria-label="Study loop progress">
+      {studyBeats.map((beat, index) => {
+        const state =
+          index < activeIndex
+            ? "done"
+            : index === activeIndex
+              ? "active"
+              : "upcoming";
+        return (
+          <li
+            key={beat.phase}
+            className="phase-step"
+            data-state={state}
+            aria-current={state === "active" ? "step" : undefined}
+          >
+            <span className="phase-step-num" aria-hidden>
+              {state === "done" ? <Check size={11} /> : index + 1}
+            </span>
+            <span>{beat.label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function StudyStage(props: StageProps) {
   const { room, userId } = props;
@@ -70,9 +99,11 @@ export function StudyStage(props: StageProps) {
         </h2>
         <p role="status">Part of this problem is missing.</p>
         {isHost ? (
-          <Button disabled={busy} onClick={regenerate}>
-            Regenerate problem
-          </Button>
+          <div>
+            <Button disabled={busy} onClick={regenerate}>
+              Regenerate problem
+            </Button>
+          </div>
         ) : (
           <p className="small">
             Waiting for the host to regenerate the problem.
@@ -80,26 +111,22 @@ export function StudyStage(props: StageProps) {
         )}
       </>
     );
-  const PhaseIcon = {
-    CONCEPT_INTRO: BookOpen,
-    DIAGNOSTIC_SUBMIT: LockKeyhole,
-    PEER_EXPLAIN: MessagesSquare,
-    COMPREHENSION_CHECK: ListChecks,
-  }[room.phase];
   return (
     <>
-      {room.phase === "CONCEPT_INTRO" && <div className="phase-light" aria-hidden />}
-      <div className="group phase-heading">
-        <p className="small between">
-          <span>
-            {room.plan.mode ?? "Learn"} · {concept.practice ?? "Problem"}{" "}
-            {room.index + 1} of {room.plan.concepts.length}
-          </span>
-          <span className="phase-label">
-            <PhaseIcon size={16} aria-hidden />
-            {phaseLabels[room.phase]}
-          </span>
-        </p>
+      {room.phase === "CONCEPT_INTRO" && (
+        <div className="phase-light" aria-hidden />
+      )}
+      <div className="stage-top phase-heading">
+        <div className="stage-bar">
+          <PhaseRail current={room.phase} />
+          <div className="stage-badges">
+            <span className="meta-pill">{room.plan.mode ?? "Learn"}</span>
+            <span className="meta-pill">
+              {concept.practice ?? "Problem"} {room.index + 1} of{" "}
+              {room.plan.concepts.length}
+            </span>
+          </div>
+        </div>
         <div className="phase-track" aria-hidden>
           {room.plan.concepts.map((_, i) => (
             <span
@@ -131,23 +158,27 @@ export function StudyStage(props: StageProps) {
           <AnswerChoices options={concept.options} />
         )}
       {room.phase === "CONCEPT_INTRO" && (
-        <div className="group">
+        <div className="stack">
           {isHost && (
             <details>
               <summary>Change problem</summary>
               <div className="group">
                 <FormatPicker value={format} onChange={setFormat} />
-                <Button
-                  disabled={busy}
-                  variant="secondary"
-                  onClick={regenerate}
-                >
-                  Regenerate problem
-                </Button>
+                <div>
+                  <Button
+                    disabled={busy}
+                    variant="secondary"
+                    onClick={regenerate}
+                  >
+                    Regenerate problem
+                  </Button>
+                </div>
               </div>
             </details>
           )}
-          <HostAction {...props} title="Open private answers" />
+          <div>
+            <HostAction {...props} title="Open private answers" />
+          </div>
         </div>
       )}
       {room.phase === "DIAGNOSTIC_SUBMIT" && <PrivateSubmission {...props} />}
@@ -173,7 +204,7 @@ function HostAction({
   return (
     <Button disabled={busy} onClick={() => act({ op })}>
       {title}
-      <ArrowRight size={18} />
+      <ArrowRight size={17} />
     </Button>
   );
 }
@@ -202,14 +233,16 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
             />
           )}
           <Confidence value={level} onChange={setLevel} />
-          <Button
-            disabled={busy || !level || !answer.trim()}
-            onClick={() =>
-              level !== null && act({ op: "answer", level, answer })
-            }
-          >
-            {busy ? "Saving your answer…" : "Submit privately"}
-          </Button>
+          <div>
+            <Button
+              disabled={busy || !level || !answer.trim()}
+              onClick={() =>
+                level !== null && act({ op: "answer", level, answer })
+              }
+            >
+              {busy ? "Saving your answer…" : "Submit privately"}
+            </Button>
+          </div>
         </>
       ) : (
         <p role="status">
@@ -218,7 +251,7 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
             : "Your answer is in. Waiting for the rest of the group."}
         </p>
       )}
-      <div className="between">
+      <div className="between ruled">
         <span className="small">
           {room.submitted}/{room.members.length} submitted
         </span>
@@ -251,11 +284,15 @@ function PeerExplanation({ room, userId, act }: StageProps) {
         </Button>
       </div>
     ) : null;
+  const partnerNames = room.spotlight.partners
+    .map((id) => room.members.find((m) => m.id === id)?.name)
+    .filter(Boolean);
+
   return (
-    <>
-      <div className="cl-row ruled speaker-cue">
+    <section className="spotlight-panel" aria-label="Peer explanation spotlight">
+      <div className="spotlight-head speaker-cue">
         {speaker && <ParticipantAvatar member={speaker} />}
-        <div>
+        <div className="group">
           <h2>
             {solo
               ? "Another explanation"
@@ -265,20 +302,19 @@ function PeerExplanation({ room, userId, act }: StageProps) {
                   : speaker.name + "’s turn"
                 : "Work it out together"}
           </h2>
-          <p className="small">
-            {room.spotlight.partners
-              .map((id) => room.members.find((m) => m.id === id)?.name)
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+          {!!partnerNames.length && (
+            <p className="small">With {partnerNames.join(", ")}</p>
+          )}
         </div>
       </div>
-      {config.ai && <Facilitator />}
-      <p>
-        <MathText text={room.spotlight.cue} />
-      </p>
+      <div className="spotlight-cue">
+        {config.ai && <Facilitator />}
+        <p>
+          <MathText text={room.spotlight.cue} />
+        </p>
+      </div>
       {!!room.spotlight.misconceptions.length && (
-        <div className="group">
+        <div className="spotlight-clarify">
           <h3>Points to clarify</h3>
           {room.spotlight.misconceptions.map((s, i) => (
             <p key={i}>
@@ -287,14 +323,14 @@ function PeerExplanation({ room, userId, act }: StageProps) {
           ))}
         </div>
       )}
-      <div>
-        {(isHost || speaker?.id === userId) && (
+      {(isHost || speaker?.id === userId) && (
+        <div>
           <Button disabled={busy} onClick={() => act({ op: "ready" })}>
             Ready for check
           </Button>
-        )}
-      </div>
-    </>
+        </div>
+      )}
+    </section>
   );
 }
 

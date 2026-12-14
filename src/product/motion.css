@@ -137,7 +137,8 @@
 }
 .study .navlink {
   transition:
-    color var(--press),
+    background-color var(--press) var(--ease),
+    color var(--press) var(--ease),
     transform var(--reveal) var(--ease);
 }
 .study .navlink:active {

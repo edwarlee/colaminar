@@ -98,12 +98,14 @@ export function Auth() {
   if (me && !me.guest && !needsPassword)
     return (
       <Page title={"Welcome, " + me.name}>
-        <Link className="cl-button cl-primary" href={destination()}>
-          Open Memory
-        </Link>
-        <Button variant="secondary" onClick={() => run(logout)}>
-          Sign out
-        </Button>
+        <div className="cl-row">
+          <Link className="cl-button cl-primary" href={destination()}>
+            Open Memory
+          </Link>
+          <Button variant="secondary" onClick={() => run(logout)}>
+            Sign out
+          </Button>
+        </div>
       </Page>
     );
   return (

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Menu, Settings2 } from "lucide-react";
-import { useAppearance, Wallpaper } from "@/design/appearance";
+import { useAppearance, Wallpaper, specularProps } from "@/design/appearance";
 import {
   Dialog,
   IconButton,
@@ -92,7 +92,12 @@ export function Showcase() {
     <>
       <Wallpaper paused={page === "Study tools"} />
       <div className="ds-layout">
-        <aside className={glass("frosted") + " ds-sidebar"}>{nav}</aside>
+        <aside
+          className={glass("frosted") + " ds-sidebar"}
+          {...specularProps()}
+        >
+          {nav}
+        </aside>
         {menu && (
           <Dialog title="Design system" onDismiss={() => setMenu(false)}>
             {nav}
@@ -109,7 +114,7 @@ export function Showcase() {
               <h1 tabIndex={-1} ref={heading}>
                 {page === "Overview" ? "Design system" : page}
               </h1>
-              {page === "Overview" && <span>v1.0</span>}
+              {page === "Overview" && <span>v2.0</span>}
             </div>
             <AppearanceControls />
           </header>

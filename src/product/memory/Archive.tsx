@@ -33,13 +33,15 @@ export function Archive() {
     return (
       <Page title="Memory">
         <p>Save your sessions and pick up where you left off.</p>
-        {me ? (
-          <Claim />
-        ) : (
-          <Link className="cl-button cl-primary" href="/auth">
-            Sign in
-          </Link>
-        )}
+        <div>
+          {me ? (
+            <Claim />
+          ) : (
+            <Link className="cl-button cl-primary" href="/auth">
+              Sign in
+            </Link>
+          )}
+        </div>
       </Page>
     );
   const rows = memories?.filter(
@@ -68,9 +70,9 @@ export function Archive() {
   return (
     <Page title="Memory" wide>
       <div className="between">
-        <p>Your study sessions and what to revisit.</p>
+        <p className="small">Your study sessions and what to revisit.</p>
         <Link className="cl-button cl-primary" href="/rooms/new">
-          <Plus size={18} />
+          <Plus size={17} />
           Create a room
         </Link>
       </div>
@@ -82,7 +84,7 @@ export function Archive() {
           </div>
         </div>
       ) : !memories ? (
-        <p>Loading Memories…</p>
+        <p className="small">Loading Memories…</p>
       ) : !memories.length ? (
         <p>Finish your first session to see your notes here.</p>
       ) : (
@@ -118,22 +120,37 @@ export function Archive() {
             </label>
           </div>
           {!rows?.length && <p>No sessions match these filters.</p>}
-          {rows?.map(({ id, summary: memory, date }) => (
-            <Link
-              className="between ruled entry"
-              key={id}
-              href={"/memory/" + id}
-            >
-              <div className="group">
-                <h2>{memory.session_title}</h2>
-                <p className="small">
-                  {new Date(date).toLocaleDateString()} ·{" "}
-                  {memory.subject_tags.join(" · ") || memory.subject}
-                </p>
-              </div>
-              <ArrowUpRight size={20} />
-            </Link>
-          ))}
+          <div>
+            {rows?.map(({ id, summary: memory, date }) => {
+              const tags = memory.subject_tags.length
+                ? memory.subject_tags.slice(0, 3)
+                : memory.subject
+                  ? [memory.subject]
+                  : [];
+              return (
+                <Link
+                  className="archive-entry entry"
+                  key={id}
+                  href={"/memory/" + id}
+                >
+                  <div className="group">
+                    <h2>{memory.session_title}</h2>
+                    <div className="archive-entry-meta">
+                      <time className="small" dateTime={date}>
+                        {new Date(date).toLocaleDateString()}
+                      </time>
+                      {tags.map((tag) => (
+                        <span className="meta-pill" key={tag}>
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <ArrowUpRight size={19} />
+                </Link>
+              );
+            })}
+          </div>
         </>
       )}
     </Page>

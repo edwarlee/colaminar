@@ -42,6 +42,7 @@
       "version": "7",
       "when": 1797205642061,
       "tag": "0005_security_hardening",
+      "breakpoints": true
     }
   ]
 }

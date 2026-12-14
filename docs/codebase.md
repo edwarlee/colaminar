@@ -65,6 +65,10 @@ The fast model outlines the agenda. The reasoning model generates one problem at
 
 Room creation and lobby edits schedule the first blank problem at the current index, without assuming mastery. The lobby version and both model IDs are part of the cache key. Starting or explicitly preparing the matching item can reuse it. Opening private answers schedules `prepareNext` after the response. A unique row per room in `prepared_problems` claims the next blank agenda item. Only verified output is stored and it stays outside the shared plan. After readiness checks, `preparedNext` matches the model, target index and generation inputs, including full mastery. It waits for a matching unfinished job within the 30-second budget and falls back on demand if the worker fails or expires. Transitioning into a problem or ending the session clears the row in the same transaction. A late worker can only update its own matching row.
 
+## Session Memory
+
+[Session finalization](../src/modules/session-engine/phases.ts) reads the most recent 80 human and AI messages, pairing events, submissions and discussion summaries. Final voice summarization shares 15 seconds across remaining groups before falling back to counted activity. [Synthesis](../src/modules/memory/synthesize.ts) sends up to 1,000 characters per chat message, uses anonymous labels, and requests worked answers only for questions without saved keys. It only requests peer notes for assigned explainers. The Memory model has a separate configurable ID, low reasoning effort on DeepSeek Flash and a shared deadline across attempts that grows with the number of concepts and students up to 45 seconds. See [model setup](setup.md#nebius-token-factory).
+
 ## Safe places to tweak
 
 - **Limits and timing** live in [limits.ts](../src/lib/config/limits.ts). Upload caps in `materialLimits` apply in the browser. The server enforces the OCR image and page caps. When increasing room capacity, check the available avatar tones. The UI, storage and infrastructure have separate constraints.

@@ -4,7 +4,7 @@ import { prompts } from "@/lib/ai/prompts";
 import { structured } from "@/lib/ai/models";
 import { z } from "zod";
 import type { StudyCommand } from "@/lib/room-commands";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
   rooms,
@@ -33,7 +33,7 @@ import {
 } from "./store";
 import { keysForPlan } from "./answer-keys";
 import { startReview } from "./review";
-import { synthesizeMemory } from "../memory/synthesize";
+import { memoryChatLimit, synthesizeMemory } from "../memory/synthesize";
 import { prepareNext, preparedNext } from "./preparation";
 import { discussionInsights, later, summarizeDiscussion } from "./discussion";
 
@@ -270,12 +270,19 @@ export async function finishSession(
     const chat = await db
       .select()
       .from(messages)
-      .where(eq(messages.room, generating.id))
-      .orderBy(messages.created);
+      .where(
+        and(
+          eq(messages.room, generating.id),
+          inArray(messages.kind, ["human", "ai"]),
+        ),
+      )
+      .orderBy(desc(messages.created))
+      .limit(memoryChatLimit);
+    chat.reverse();
     const log = await db
       .select()
       .from(events)
-      .where(eq(events.room, generating.id))
+      .where(and(eq(events.room, generating.id), eq(events.type, "pair")))
       .orderBy(events.id);
     // Condense the remaining speech so Memory reads notes instead of transcripts.
     await summarizeDiscussion(db, generating.id, true);

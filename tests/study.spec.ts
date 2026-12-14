@@ -212,6 +212,8 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   await expect(host.getByText("Your progress")).toBeVisible();
   for (const page of [host, student])
     await expect(page.getByText("Your discussion")).toBeVisible();
+  await expect(host.locator(".memory-header")).toBeVisible();
+  await expect(host.locator(".memory-header .study-lens")).toHaveCount(0);
   const id = host.url().split("/").at(-1)!;
   const [record] = await (await call(host, "memory/" + id)).json();
   expect(record.summary.participant_profiles).toHaveLength(1);

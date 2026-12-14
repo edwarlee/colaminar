@@ -37,3 +37,20 @@ test("render structured notes without interpreting embedded HTML or loading imag
   assert.match(html, /href="https:\/\/example.com"/);
   assert.doesNotMatch(html, /<img|class="katex"/);
 });
+
+test("repair archived integral placeholders in rendered and copied math only", () => {
+  const html = renderRichText(
+    "$[integral]_C F[dot]dr = [integral]_a^b F(r(t))[dot]r'(t)[dt]$",
+  );
+  assert.doesNotMatch(html, /\[(integral|dot|dt)\]|math-fallback/);
+  assert.ok(
+    html.includes(
+      'data-tex="\\int _C F\\cdot dr = \\int _a^b F(r(t))\\cdot r\'(t)\\,dt"',
+    ),
+  );
+  assert.match(
+    renderRichText("ordinary [integral] and $[dt]$"),
+    /ordinary \[integral\]/,
+  );
+  assert.match(renderRichText("$[dt]$"), /data-tex="\[dt\]"/);
+});

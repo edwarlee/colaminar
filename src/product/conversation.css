@@ -77,6 +77,11 @@
   scrollbar-width: thin;
   padding-block: 0.12em;
 }
+/* Inline glyph overhang can produce a tiny scrollbar through the next line. */
+.memory-panel .formula-wrap:not(.block-math) .math-scroll {
+  scrollbar-width: none;
+  padding-inline: 0.1em;
+}
 .formula-wrap {
   position: relative;
 }

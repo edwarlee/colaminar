@@ -544,3 +544,65 @@ test("route verification, grading and hints independently", async (t) => {
   assert.equal(calls[0].reasoning_effort, "low");
   assert.equal(calls[0].max_tokens, 3200);
 });
+
+test("Memory uses the fast solver and requests worked answers only for unkeyed questions", async (t) => {
+  const { synthesizeMemory } = await import("@/modules/memory/synthesize");
+  const { keysForPlan } = await import("@/modules/session-engine/answer-keys");
+  const original = process.env.NEBIUS_REASONING_MODEL;
+  t.after(() => {
+    process.env.NEBIUS_REASONING_MODEL = original;
+  });
+  process.env.NEBIUS_REASONING_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+  const first = {
+    name: "Speed",
+    difficulty: "easy",
+    intro: "",
+    question: "Speed for 2 m in 1 s?",
+    options: ["1", "2", "3", "4"],
+  };
+  const second = { ...first, question: "Define speed.", options: [] };
+  const plan = {
+    subject: "Physics",
+    subject_tags: [],
+    concepts: [first, second],
+  };
+  const key = {
+    answer: "2",
+    explanation: "Distance divided by time.",
+    hint: "Private hint",
+  };
+  const answerKeys = keysForPlan(plan, {}, { concept: first, key });
+  const note = {
+    key_takeaway: "Speed measures distance per time",
+    misconceptions_resolved: [],
+  };
+  const calls = mockProvider(t, [
+    JSON.stringify({
+      concepts: {
+        c1: note,
+        c2: { ...note, ideal_answer: "Distance per unit time." },
+      },
+      students: {
+        s1: { strengths: [], weaknesses: [], recommended_next_topics: [] },
+      },
+    }),
+  ]);
+  const result = await synthesizeMemory(
+    { plan, answerKeys, idx: 1, title: "Motion" },
+    [{ user: "student-id" }],
+    [],
+    [],
+    [],
+  );
+  assert.equal(result.qa_pairs[0].ideal_answer, "2\nDistance divided by time.");
+  assert.equal(result.qa_pairs[1].ideal_answer, "Distance per unit time.");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].model, process.env.NEBIUS_REASONING_MODEL + "-fast");
+  assert.equal(calls[0].reasoning_effort, "low");
+  assert.equal(calls[0].max_tokens, 3100);
+  const prompt = calls[0].messages.at(-1)!.content;
+  assert.doesNotMatch(prompt, /Private hint|student-id/);
+  const guide = prompt.split("Fill these fields with actual values:").at(-1)!;
+  assert.equal(guide.match(/ideal_answer/g)?.length, 1);
+  assert.doesNotMatch(guide, /peer_explanation/);
+});

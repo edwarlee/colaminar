@@ -122,14 +122,6 @@
     transparent
   );
 }
-.study .memory-header .study-lens {
-  width: 76px;
-}
-.study .memory-header .study-lens :is(i, span) {
-  animation-iteration-count: 1;
-  animation-duration: 1.4s;
-  animation-fill-mode: both;
-}
 @media (max-width: 680px) {
   .study-lens {
     width: 76px;

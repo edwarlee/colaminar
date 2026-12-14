@@ -8,11 +8,14 @@ import { prompts } from "./prompts";
 
 type ModelTier = "fast" | "reasoning";
 const flash = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-type Stage = "draft" | "verify" | "grade" | "plan" | "hint";
+type Stage =
+  "draft" | "verify" | "grade" | "plan" | "hint" | "memory" | "discussion";
 export function modelId(tier: ModelTier, stage?: Stage) {
   const base = process.env.NEBIUS_REASONING_MODEL?.trim();
   const fast = process.env.NEBIUS_FAST_MODEL?.trim();
   const solver = base === flash ? flash + "-fast" : base;
+  if (stage === "memory")
+    return process.env.NEBIUS_MEMORY_MODEL?.trim() || solver!;
   if (stage === "verify")
     return process.env.NEBIUS_VERIFY_MODEL?.trim() || solver!;
   if (stage === "grade")
@@ -29,6 +32,8 @@ function model(tier: ModelTier, stage?: Stage) {
 }
 
 const budgets = {
+  memory: { tokens: 9600, ms: 45000 },
+  discussion: { tokens: 2600, ms: 15000 },
   draft: { tokens: 800, ms: 10000 },
   verify: { tokens: 1500, ms: 15000 },
   grade: { tokens: 3200, ms: 24000 },
@@ -46,6 +51,7 @@ export async function structured<T>(
     signal?: AbortSignal;
     temperature?: number;
     stage?: Stage;
+    outputLimit?: number;
   } = {},
 ): Promise<T> {
   if (!config.ai) {
@@ -64,9 +70,9 @@ export async function structured<T>(
     "\nGenerate a JSON object with actual values." +
     "\nInput: " +
     JSON.stringify(data);
-  // DeepSeek's constrained draft decoder can emit huge whitespace runs before the key.
-  // Describe the exact fields instead. Both paths still require Zod and a blind solve.
-  let native = !(deepseek && stage === "draft");
+  // Avoid runaway whitespace and damaged LaTeX in constrained DeepSeek output.
+  // Supply a field guide instead and validate both paths with the same schema.
+  let native = !(deepseek && (stage === "draft" || stage === "memory"));
   let repair = "";
   const overall =
     options.signal ?? AbortSignal.timeout(budget ? 30000 : 110000);
@@ -79,7 +85,7 @@ export async function structured<T>(
     try {
       const { text, finishReason, usage } = await generateText({
         model: selected,
-        maxOutputTokens: budget?.tokens,
+        maxOutputTokens: options.outputLimit ?? budget?.tokens,
         temperature: options.temperature,
         system: prompts.system,
         prompt: prompt + (native ? "" : format.retryGuide) + repair,
@@ -94,7 +100,9 @@ export async function structured<T>(
                 },
               }),
             ...(deepseek &&
-              (stage === "verify" || stage === "grade") && {
+              (stage === "verify" ||
+                stage === "grade" ||
+                stage === "memory") && {
                 reasoningEffort: "low",
               }),
           },

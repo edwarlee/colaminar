@@ -14,6 +14,7 @@ import { answerKey } from "../session-engine/answer-keys";
 import { mastery } from "../session-engine/facilitator";
 
 // Ask only for prose. The server already knows the IDs, questions, pairings and scores.
+export const memoryChatLimit = 80;
 const fields = memorySchema.shape;
 const review = fields.qa_pairs.element
   .pick({
@@ -53,8 +54,22 @@ export async function synthesizeMemory(
   // The aliases exist only for this call. Never assign a private profile by output order.
   const aliases = new Map(members.map(({ user }, i) => [user, "s" + (i + 1)]));
   const student = (id: string | null) => (id ? aliases.get(id) : undefined);
+  // Omit fields we already have or cannot use, including the key's private hint.
+  const keys = concepts.map((_, idx) => answerKey({ ...room, idx }));
+  const reviews: Record<
+    string,
+    z.ZodType<
+      Omit<z.infer<typeof review>, "ideal_answer"> & { ideal_answer?: string }
+    >
+  > = {};
+  for (const [i, concept] of concepts.entries()) {
+    const shape = keys[i] ? review.omit({ ideal_answer: true }) : review;
+    reviews[concept.concept_id] = pairs.get(i)?.explainer
+      ? shape
+      : shape.omit({ peer_explanation: true });
+  }
   const schema = z.object({
-    concepts: z.record(z.enum(concepts.map((c) => c.concept_id)), review),
+    concepts: z.object(reviews),
     students: z.record(z.enum([...aliases.values()]), profile),
   });
   const generated = await structured(
@@ -63,7 +78,16 @@ export async function synthesizeMemory(
     {
       title: room.title,
       subject: room.plan.subject,
-      concepts,
+      concepts: concepts.map(
+        ({ concept_id, name, question, options, group_mastery_score }, i) => ({
+          concept_id,
+          name,
+          question,
+          group_mastery_score,
+          options: keys[i] ? undefined : options,
+          gradedAnswer: keys[i]?.answer,
+        }),
+      ),
       students: [...aliases.values()],
       // Students the host removed have no label and stay out of the Memory.
       submissions: rows
@@ -76,6 +100,7 @@ export async function synthesizeMemory(
           check,
           takeaway,
           evaluation: evaluation && {
+            verdict: evaluation.feedback?.verdict,
             understood_points: evaluation.understood_points,
             misconceptions: evaluation.misconceptions,
             mastery_estimate: evaluation.mastery_estimate,
@@ -84,11 +109,16 @@ export async function synthesizeMemory(
         })),
       // Older rooms stored speech as messages. Spoken discussion now arrives condensed.
       chat: chat
-        .filter((m) => m.kind !== "voice")
+        .filter(
+          (m) =>
+            (m.kind === "human" || m.kind === "ai") &&
+            (!m.author || aliases.has(m.author)),
+        )
+        .slice(-memoryChatLimit)
         .map(({ author, kind, text }) => ({
           author: student(author),
           kind,
-          text,
+          text: text.slice(0, 1000),
         })),
       discussion: discussion.map(({ idx, summary }) => ({
         concept_id: concepts[idx]?.concept_id,
@@ -161,6 +191,18 @@ export async function synthesizeMemory(
         }),
       ),
     }),
+    "reasoning",
+    {
+      stage: "memory",
+      temperature: 0.2,
+      outputLimit: Math.min(
+        9600,
+        2200 + concepts.length * 330 + members.length * 240,
+      ),
+      signal: AbortSignal.timeout(
+        Math.min(45000, 14000 + concepts.length * 1800 + members.length * 1200),
+      ),
+    },
   );
 
   return memorySchema.parse({
@@ -175,11 +217,7 @@ export async function synthesizeMemory(
     qa_pairs: concepts.flatMap(({ concept_id, question }, idx) => {
       if (!question.trim()) return [];
       // The completed Memory should agree with the grade students received.
-      const key = answerKey({
-        plan: room.plan,
-        answerKeys: room.answerKeys,
-        idx,
-      });
+      const key = keys[idx];
       const review = generated.concepts[concept_id];
       return [
         {

@@ -261,15 +261,6 @@
 .study [aria-label="Understanding"] {
   animation: focus-work var(--reveal) var(--ease);
 }
-.study .log > article:last-child {
-  animation: message-in var(--reveal) var(--ease);
-}
-@keyframes message-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   @supports (interpolate-size: allow-keywords) {
     :root:not([data-still="true"]) .study details::details-content {

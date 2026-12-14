@@ -1,4 +1,4 @@
-import { MathText } from "../math";
+import { RichText } from "../math";
 
 export function ObservationList({
   title,
@@ -17,7 +17,7 @@ export function ObservationList({
         <ul>
           {items.map((s, i) => (
             <li key={i}>
-              <MathText text={s} />
+              <RichText text={s} />
             </li>
           ))}
         </ul>

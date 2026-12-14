@@ -135,6 +135,8 @@ export const messages = pgTable(
       onDelete: "cascade",
     }),
     kind: text("sender_type").notNull(),
+    replyTo: uuid("reply_to"),
+    streaming: boolean("streaming").notNull().default(false),
     text: text("content").notNull(),
     created: time(),
   },

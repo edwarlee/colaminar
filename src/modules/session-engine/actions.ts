@@ -93,7 +93,7 @@ export async function runRoomCommand(
         later(() => summarizeDiscussion(db, room.id));
       break;
     case "chat":
-      await sendChat(db, room, me.id, command.text);
+      await sendChat(db, room, me.id, command.text, command.replyTo);
       break;
     case "nudge":
       await maybeNudge(db, room);

@@ -49,10 +49,11 @@ export async function postMessage(
   kind: string,
   text: string,
   author: string | null = null,
+  replyTo?: string,
 ) {
   const [row] = await db
     .insert(messages)
-    .values({ room: room.id, kind, text, author })
+    .values({ room: room.id, kind, text, author, replyTo })
     .returning();
   await recordEvent(db, room, kind, author, { text });
   return row.id;

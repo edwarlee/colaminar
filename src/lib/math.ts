@@ -2,10 +2,10 @@ import type { Concept } from "./contracts";
 
 // Validation and rendering must agree about where a formula starts and ends.
 // Match whole formulas so the space between "$x$ $y$" isn't an empty one.
+export const formula =
+  /(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$((?:[^$\n]|\n(?=(?:abla|eq|u)\b))*?)(?<!\\)\$(?![0-9])|(?<!\\)\\\[([\s\S]*?)(?<!\\)\\\]|(?<!\\)\\\(([\s\S]*?)(?<!\\)\\\)/g;
 export function splitMath(text: string) {
   const parts: (string | { tex: string; display: boolean })[] = [];
-  const formula =
-    /(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$((?:[^$\n]|\n(?=(?:abla|eq|u)\b))*?)(?<!\\)\$(?![0-9])|(?<!\\)\\\[([\s\S]*?)(?<!\\)\\\]|(?<!\\)\\\(([\s\S]*?)(?<!\\)\\\)/g;
   let start = 0;
   for (const match of text.matchAll(formula)) {
     if (match.index > start) parts.push(text.slice(start, match.index));

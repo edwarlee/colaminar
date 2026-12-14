@@ -59,6 +59,9 @@ export async function roomSnapshot(
     await db
       .select({
         id: messages.id,
+        created: messages.created,
+        replyTo: messages.replyTo,
+        streaming: messages.streaming,
         kind: messages.kind,
         author: messages.author,
         text: messages.text,
@@ -109,7 +112,10 @@ export async function roomSnapshot(
       voice: m.voice,
     })),
     // Spoken lines are stored separately and only reach the AI. Older rooms kept them as messages.
-    messages: feed.filter((m) => m.kind !== "voice"),
+    // Do not leave a crashed stream spinning past the generation timeout.
+    messages: feed
+      .filter((m) => !m.streaming || Date.now() - m.created.getTime() < 90000)
+      .map((m) => ({ ...m, created: m.created.toISOString() })),
     submitted: rows.filter((row) => row.hasAnswer).length,
     answered: !!ownResponse?.hasAnswer,
     personal: own?.answer

@@ -48,7 +48,7 @@ async function discussionContext(db: DB, room: StudyRoom) {
     })),
   };
 }
-async function streamReply(db: DB, room: StudyRoom) {
+async function streamReply(db: DB, room: StudyRoom, quoted?: string) {
   if (activeStreams.has(room.id))
     throw new Problem(
       "Wait for the current AI response to finish before asking again.",
@@ -62,11 +62,11 @@ async function streamReply(db: DB, room: StudyRoom) {
     const history = await discussionContext(db, room);
     const [row] = await db
       .insert(messages)
-      .values({ room: room.id, kind: "ai", text: "…" })
+      .values({ room: room.id, kind: "ai", text: "…", streaming: true })
       .returning();
     rowId = row.id;
     for await (const part of reply(
-      history,
+      { ...history, replying_to: quoted },
       room.plan.concepts[room.idx]?.name ?? room.title,
     )) {
       text += part;
@@ -84,7 +84,10 @@ async function streamReply(db: DB, room: StudyRoom) {
       await db.delete(messages).where(eq(messages.id, row.id));
       return;
     }
-    await db.update(messages).set({ text }).where(eq(messages.id, row.id));
+    await db
+      .update(messages)
+      .set({ text, streaming: false })
+      .where(eq(messages.id, row.id));
     await recordEvent(db, room, "ai", null, { text });
   } catch {
     if (rowId) {
@@ -102,6 +105,7 @@ export async function sendChat(
   room: StudyRoom,
   userId: string,
   text: string,
+  replyTo?: string,
 ) {
   if (
     /@ai\b/i.test(text) &&
@@ -109,8 +113,26 @@ export async function sendChat(
     ["LOBBY", "CONCEPT_INTRO", "DIAGNOSTIC_SUBMIT"].includes(room.phase)
   )
     throw new Problem("AI hints open after everyone submits in Exam mode.");
-  await postMessage(db, room, "human", text, userId);
-  if (/@ai\b/i.test(text)) await streamReply(db, room);
+  let quoted: string | undefined;
+  if (replyTo) {
+    const [target] = await db
+      .select({ text: messages.text, kind: messages.kind })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.id, replyTo),
+          eq(messages.room, room.id),
+          eq(messages.streaming, false),
+        ),
+      );
+    if (!target || !["human", "ai"].includes(target.kind))
+      throw new Problem(
+        "That message is unavailable. Remove the reply and try again.",
+      );
+    quoted = target.text;
+  }
+  await postMessage(db, room, "human", text, userId, replyTo);
+  if (/@ai\b/i.test(text)) await streamReply(db, room, quoted);
 }
 
 // Every browser sends the heartbeat. Only the first successful update can request a nudge.

@@ -43,6 +43,13 @@
       "when": 1797205642061,
       "tag": "0005_security_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797254376160,
+      "tag": "0006_conversation_replies",
+      "breakpoints": true
     }
   ]
 }

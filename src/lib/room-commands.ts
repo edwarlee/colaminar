@@ -40,7 +40,11 @@ export const roomCommand = z.discriminatedUnion("op", [
     check: choices,
     takeaway: z.string().trim().max(textLimits.takeaway),
   }),
-  z.object({ op: z.literal("chat"), text: messageText }),
+  z.object({
+    op: z.literal("chat"),
+    text: messageText,
+    replyTo: z.uuid().optional(),
+  }),
   z.object({ op: z.literal("nudge") }),
   z.object({ op: z.literal("voice-token") }),
   z.object({

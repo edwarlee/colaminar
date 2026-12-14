@@ -18,7 +18,7 @@ const samples = [
     id: "clear",
     name: "Clear",
     usage: "Floating docks and entry",
-    desc: "Floating functional Liquid Glass for compact voice docks, Home entry consoles and short controls over the sculptural laminar backdrop.",
+    desc: "Floating functional Liquid Glass for compact voice docks, Home entry consoles and short controls over the soft diffused backdrop.",
     colors: ["#16dbff", "#4564ff"],
   },
   {
@@ -417,8 +417,8 @@ export function Foundation({ page, copy }: { page: Page; copy: CopyText }) {
         <p>
           Buttons respond in 120 ms. Dialogs and reveals settle in 240 ms;
           segmented thumbs, switches and phase reveals settle on a 360 ms
-          critically damped spring. The sculptural laminar backdrop drifts
-          slowly over 64 seconds and pauses during private work.
+          critically damped spring. The soft diffused backdrop drifts slowly
+          over 70 seconds and pauses during private work.
         </p>
       </Panel>
     );

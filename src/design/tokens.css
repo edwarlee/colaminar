@@ -126,14 +126,8 @@
     inset 0 0 0 1px var(--reading-rim),
     var(--depth-reading);
 
-  /* Sculptural laminar artwork calibration */
-  --art-filter: saturate(1.04) brightness(1.03);
-  --wall-veil: radial-gradient(
-    ellipse 78% 68% at 24% 18%,
-    light-dark(#f2f7ffd9, #04091ac7) 0%,
-    light-dark(#e6f0ff73, #060d2470) 56%,
-    light-dark(#e6f0ff00, #050a1c42) 100%
-  );
+  /* Soft diffused atmospheric wallpaper filter */
+  --wall-filter: none;
 
   --aurora-sweep: linear-gradient(
     140deg,
@@ -181,13 +175,11 @@
   color-scheme: dark;
   --bright-clear: 1.12;
   --bright-frosted: 1.08;
-  --art-filter: saturate(1.08) brightness(0.92);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="Light"]) {
     --bright-clear: 1.12;
     --bright-frosted: 1.08;
-    --art-filter: saturate(1.08) brightness(0.92);
   }
 }
 
@@ -222,22 +214,8 @@
     light-dark(#fbfefffa, #0f2035f7) 0%,
     light-dark(#f1f8fcf5, #0a1626f5) 100%
   );
-  --art-filter: hue-rotate(-18deg) saturate(1.18) brightness(0.99);
-  --wall-veil: radial-gradient(
-    ellipse 80% 70% at 22% 18%,
-    light-dark(#ebf8ffde, #020e1cd4) 0%,
-    light-dark(#d6f0fa7a, #04182b78) 58%,
-    light-dark(#073a5e14, #020b1855) 100%
-  );
+  --wall-filter: hue-rotate(-20deg) saturate(1.25) brightness(0.93);
   --sweep: linear-gradient(135deg, #42e8f8, #0074c4, #032163);
-}
-:root[data-mode="Dark"][data-theme="Abyss"] {
-  --art-filter: hue-rotate(-20deg) saturate(1.24) brightness(0.88);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode="Light"])[data-theme="Abyss"] {
-    --art-filter: hue-rotate(-20deg) saturate(1.24) brightness(0.88);
-  }
 }
 
 [data-theme="Iris"] {
@@ -266,22 +244,8 @@
     light-dark(#fdfcfffa, #1b1739f7) 0%,
     light-dark(#f5f2fcf5, #131029f5) 100%
   );
-  --art-filter: hue-rotate(36deg) saturate(0.95) brightness(1.03);
-  --wall-veil: radial-gradient(
-    ellipse 78% 68% at 24% 18%,
-    light-dark(#f6f3ffe0, #0c0821d4) 0%,
-    light-dark(#ebe6ff78, #140d3375) 58%,
-    light-dark(#ebe6ff00, #09061a52) 100%
-  );
+  --wall-filter: hue-rotate(43deg);
   --sweep: linear-gradient(135deg, #c6d2ff, #8752f8, #e7a6ff);
-}
-:root[data-mode="Dark"][data-theme="Iris"] {
-  --art-filter: hue-rotate(38deg) saturate(1.06) brightness(0.9);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode="Light"])[data-theme="Iris"] {
-    --art-filter: hue-rotate(38deg) saturate(1.06) brightness(0.9);
-  }
 }
 
 [data-theme="Dawn"] {
@@ -310,22 +274,8 @@
     light-dark(#fffdfefa, #271729f7) 0%,
     light-dark(#fbf3f6f5, #1d1120f5) 100%
   );
-  --art-filter: hue-rotate(132deg) saturate(0.84) brightness(1.04);
-  --wall-veil: radial-gradient(
-    ellipse 78% 70% at 24% 18%,
-    light-dark(#fff5f7e3, #1a0b19d6) 0%,
-    light-dark(#fce9ed7d, #2410247a) 56%,
-    light-dark(#f8d8c224, #14081459) 100%
-  );
+  --wall-filter: hue-rotate(132deg) saturate(0.94);
   --sweep: linear-gradient(135deg, #ffc16e, #f98c84, #ca4d8d);
-}
-:root[data-mode="Dark"][data-theme="Dawn"] {
-  --art-filter: hue-rotate(128deg) saturate(0.92) brightness(0.88);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode="Light"])[data-theme="Dawn"] {
-    --art-filter: hue-rotate(128deg) saturate(0.92) brightness(0.88);
-  }
 }
 
 [data-theme="Glacier"] {
@@ -354,22 +304,8 @@
     light-dark(#fffffffa, #162232f7) 0%,
     light-dark(#f3f7fbf5, #101926f5) 100%
   );
-  --art-filter: hue-rotate(-10deg) saturate(0.42) brightness(1.08);
-  --wall-veil: radial-gradient(
-    ellipse 80% 70% at 24% 18%,
-    light-dark(#f5f9fde3, #0a1420d9) 0%,
-    light-dark(#e6eff785, #101d2e80) 58%,
-    light-dark(#e6eff700, #08101a5c) 100%
-  );
+  --wall-filter: hue-rotate(-14deg) saturate(0.45) brightness(1.12);
   --sweep: linear-gradient(135deg, #f8fcff, #a3d7f8, #5b8fc4);
-}
-:root[data-mode="Dark"][data-theme="Glacier"] {
-  --art-filter: hue-rotate(-12deg) saturate(0.46) brightness(0.92);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode="Light"])[data-theme="Glacier"] {
-    --art-filter: hue-rotate(-12deg) saturate(0.46) brightness(0.92);
-  }
 }
 
 [data-theme="Monochrome"] {
@@ -403,22 +339,8 @@
     light-dark(#fffffffa, #181c25f7) 0%,
     light-dark(#f5f6f8f5, #12151cf5) 100%
   );
-  --art-filter: grayscale(1) contrast(1.04) brightness(1.06);
-  --wall-veil: radial-gradient(
-    ellipse 80% 72% at 24% 18%,
-    light-dark(#f6f7f9e3, #0b0d12db) 0%,
-    light-dark(#e9ebef85, #12151d82) 58%,
-    light-dark(#e9ebef00, #080a0e66) 100%
-  );
+  --wall-filter: grayscale(1);
   --sweep: linear-gradient(135deg, #fafafa, #9498a3, #2d313d);
-}
-:root[data-mode="Dark"][data-theme="Monochrome"] {
-  --art-filter: grayscale(1) contrast(1.08) brightness(0.84);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode="Light"])[data-theme="Monochrome"] {
-    --art-filter: grayscale(1) contrast(1.08) brightness(0.84);
-  }
 }
 
 /* Base resets & themed browser surfaces */
@@ -506,63 +428,77 @@ svg.lucide {
   stroke-width: 1.75;
 }
 
-/* Sculptural laminar optical wallpaper (day.webp / night.webp + atmospheric veil) */
+/* Soft diffused atmospheric wallpaper */
 .cl-wall {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   background: var(--canvas);
+  filter: var(--wall-filter);
   pointer-events: none;
 }
-.cl-wall-art {
+.cl-wall::before {
+  content: "";
   position: absolute;
-  inset: -6%;
-  width: 112%;
-  height: 112%;
-  background: url("/design/day.webp") center / cover no-repeat;
-  filter: var(--art-filter);
-  transform-origin: center;
-  animation: cl-drift 64s ease-in-out infinite alternate;
-  will-change: transform;
+  inset: -10%;
+  background:
+    radial-gradient(
+      ellipse 42% 72% at 91% 30%,
+      light-dark(#ffc5ef, #492079),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 58% 60% at 16% 88%,
+      light-dark(#a6adff, #202865),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 65% 54% at 60% 83%,
+      light-dark(#9cebf6, #063d57),
+      transparent
+    ),
+    linear-gradient(
+      130deg,
+      light-dark(#e4f6ff, #081630),
+      light-dark(#adc5ff, #181548)
+    );
+  animation: cl-drift 70s ease-in-out infinite alternate;
 }
-:root[data-mode="Dark"] .cl-wall-art {
-  background-image: url("/design/night.webp");
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode="Light"]) .cl-wall-art {
-    background-image: url("/design/night.webp");
-  }
-}
-.cl-wall-veil {
+/* Diffuse the entire field before compositing the glass. No hard rims. */
+.cl-wall svg {
   position: absolute;
-  inset: 0;
-  background: var(--wall-veil);
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  filter: blur(clamp(22px, 3.65vmin, 72px));
+  animation: cl-drift 70s ease-in-out infinite alternate-reverse;
 }
-.cl-wall[data-paused="true"] .cl-wall-art {
+.cl-wall[data-paused="true"]::before,
+.cl-wall[data-paused="true"] svg {
   animation-play-state: paused;
 }
 @keyframes cl-drift {
   from {
-    transform: translate3d(-1.4%, 1%, 0) scale(1.02);
+    transform: translate(-2%, 2%) rotate(-2deg);
   }
   to {
-    transform: translate3d(1.4%, -1.2%, 0) scale(1.06);
+    transform: translate(2%, -2%) rotate(2deg) scale(1.05);
   }
 }
 
-/* Single pre-painted optical ambient light responding gently to pointer movement */
+/* Move a single pre-painted highlight behind the glass. */
 .cl-light {
   position: absolute;
   pointer-events: none;
   opacity: 0;
-  width: 58vmin;
-  height: 58vmin;
-  left: -29vmin;
-  top: -29vmin;
+  width: 64vmin;
+  height: 64vmin;
+  left: -32vmin;
+  top: -32vmin;
   background: radial-gradient(
     closest-side,
-    light-dark(#ffffff80, #74ecff2e),
+    light-dark(#fff9, #74ecff40),
     transparent
   );
   transition:

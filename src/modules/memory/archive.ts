@@ -1,6 +1,7 @@
 import { and, eq, inArray, desc } from "drizzle-orm";
 import type { DB } from "@/db";
-import { memories, links, insights } from "@/db/schema";
+import { answerKey } from "../session-engine/answer-keys";
+import { memories, links, insights, answers, rooms } from "@/db/schema";
 import { Problem, type Profile, type RecordView } from "@/lib/contracts";
 
 // The stored summary spans the group. Return only the requesting student's profile.
@@ -52,4 +53,40 @@ export async function archive(
     },
     discussion,
   }));
+}
+
+// Keep submitted answers out of archive listings, shared summaries and future prompts.
+export async function memoryDetail(db: DB, me: Profile, id: string) {
+  const [record] = await archive(db, me, [id]);
+  const rows = await db
+    .select({
+      plan: rooms.plan,
+      answerKeys: rooms.answerKeys,
+      idx: answers.idx,
+      answer: answers.answer,
+      evaluation: answers.evaluation,
+    })
+    .from(memories)
+    .innerJoin(rooms, eq(memories.room, rooms.id))
+    .innerJoin(
+      answers,
+      and(eq(answers.room, rooms.id), eq(answers.user, me.id)),
+    )
+    .where(eq(memories.id, id));
+  const reviews: NonNullable<RecordView["reviews"]> = {};
+  for (const row of rows) {
+    const { idx, answer, evaluation } = row;
+    const concept = row.plan.concepts[idx];
+    if (!concept || !answer || !evaluation?.feedback) continue;
+    const key = answerKey(row);
+    reviews["c" + (idx + 1)] = {
+      question: concept.question,
+      answer,
+      verdict: evaluation.feedback.verdict,
+      options: key ? concept.options : undefined,
+      correctAnswer: key?.answer,
+      revision: evaluation.revision,
+    };
+  }
+  return [{ ...record, reviews }];
 }

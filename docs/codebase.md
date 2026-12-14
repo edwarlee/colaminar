@@ -67,6 +67,8 @@ Room creation and lobby edits schedule the first blank problem at the current in
 
 ## Session Memory
 
+[Memory detail](../src/modules/memory/archive.ts) checks archive access before loading the viewer’s graded submissions and revisions. These are separate from the shared summary and excluded from archive listings and continuation prompts. The live room exposes the correct option only alongside personal feedback during review. Group mastery measures check-ins independently of grades.
+
 [Session finalization](../src/modules/session-engine/phases.ts) reads the most recent 80 human and AI messages, pairing events, submissions and discussion summaries. Final voice summarization shares 15 seconds across remaining groups before falling back to counted activity. [Synthesis](../src/modules/memory/synthesize.ts) sends up to 1,000 characters per chat message, uses anonymous labels, and requests worked answers only for questions without saved keys. It only requests peer notes for assigned explainers. The Memory model has a separate configurable ID, low reasoning effort on DeepSeek Flash and a shared deadline across attempts that grows with the number of concepts and students up to 45 seconds. See [model setup](setup.md#nebius-token-factory).
 
 ## Safe places to tweak

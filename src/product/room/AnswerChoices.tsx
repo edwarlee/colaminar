@@ -1,15 +1,28 @@
+import { Check, X } from "lucide-react";
 import { MathText } from "../math";
 
 export function AnswerChoices({
   options,
   value,
+  correctAnswer,
   onSelect,
 }: {
   options: string[];
   value?: string;
+  correctAnswer?: string;
   onSelect?: (value: string) => void;
 }) {
   const rows = options.map((option, i) => {
+    const selected = value === option;
+    const result =
+      !onSelect && correctAnswer
+        ? option === correctAnswer
+          ? "Correct"
+          : selected
+            ? "Incorrect"
+            : undefined
+        : undefined;
+    const Mark = result === "Correct" ? Check : X;
     const content = (
       <>
         <span className="choice-letter">{String.fromCharCode(65 + i)}</span>
@@ -29,7 +42,19 @@ export function AnswerChoices({
         {content}
       </label>
     ) : (
-      <li key={i}>{content}</li>
+      <li key={i} data-result={result}>
+        {content}
+        {result && (
+          <strong className="choice-mark">
+            <Mark size={16} aria-hidden />
+            {selected
+              ? result === "Correct"
+                ? "Your answer is correct"
+                : "Your answer is incorrect"
+              : "Correct answer"}
+          </strong>
+        )}
+      </li>
     );
   });
   return onSelect ? (

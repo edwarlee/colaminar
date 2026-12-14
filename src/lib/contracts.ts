@@ -190,7 +190,16 @@ export type Config = {
   // Transcription runs in the browser. The server only names the engine and the model host.
   speech: { engine: "moonshine" | "simulated"; models: string };
 };
+export type AnswerReview = {
+  question: string;
+  answer: string;
+  verdict: Feedback["verdict"];
+  options?: string[];
+  correctAnswer?: string;
+  revision?: PersonalWork["revision"];
+};
 export type RecordView = {
+  reviews?: Record<string, AnswerReview>;
   id: string;
   date: string;
   summary: Memory;
@@ -228,7 +237,7 @@ export type RoomView = {
   messages: Message[];
   submitted: number;
   answered: boolean;
-  personal?: PersonalWork & { answer: string };
+  personal?: PersonalWork & { answer: string; correctAnswer?: string };
   spotlight: Omit<Pairing, "evaluations"> | null;
   check: CheckIn | null;
   takeaway: string;

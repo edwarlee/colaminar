@@ -183,8 +183,7 @@
   height: 100%;
   background: var(--sweep);
 }
-[data-phase="CONCEPT_INTRO"] .phase-track [data-step="current"]::before,
-.study .memory-meter > span {
+[data-phase="CONCEPT_INTRO"] .phase-track [data-step="current"]::before {
   transform-origin: left;
   animation: draw-progress 600ms var(--ease);
 }

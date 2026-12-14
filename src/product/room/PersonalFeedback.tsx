@@ -1,11 +1,6 @@
 import { useState } from "react";
-import {
-  Check,
-  PencilLine,
-  RefreshCw,
-  CircleDashed,
-  LockKeyhole,
-} from "lucide-react";
+import { Verdict } from "../Verdict";
+import { LockKeyhole } from "lucide-react";
 import { Button, Field } from "@/design/components";
 import type { Feedback } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
@@ -15,21 +10,9 @@ import { useApp } from "../shell";
 import type { StageProps } from "./StudyStage";
 
 function Result({ value }: { value: Feedback }) {
-  const Mark = {
-    Correct: Check,
-    Incorrect: RefreshCw,
-    "Partially correct": CircleDashed,
-    "Self-review": PencilLine,
-  }[value.verdict];
   return (
-    <div className="group">
-      <strong
-        className="feedback-verdict verdict"
-        data-correct={value.verdict === "Correct"}
-      >
-        <Mark aria-hidden size={17} />
-        {value.verdict}
-      </strong>
+    <div className="group review-result" data-result={value.verdict}>
+      <Verdict verdict={value.verdict} />
       <RichText text={value.reason} />
       <RichText className="small" text={value.hint} />
     </div>

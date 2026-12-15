@@ -12,6 +12,7 @@ import { Button, IconButton, glass, tones } from "@/design/components";
 import type { Message, RoomView } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
 import { useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { MathText, RichText } from "../math";
 import { ReadingSheet, ResizeChat } from "./ConversationFrame";
 
@@ -73,14 +74,17 @@ export function Conversation({
   close,
   compact,
   open,
+  hidden = false,
 }: {
   room: RoomView;
   send: (text: string, replyTo?: string) => Promise<void>;
   close: () => void;
   compact: boolean;
   open: boolean;
+  hidden?: boolean;
 }) {
   const { config, me } = useApp();
+  const { m } = useI18n();
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState("");
@@ -97,7 +101,7 @@ export function Conversation({
   const last = useRef<string | undefined>(undefined);
   const anchor = useRef<{ id: string; offset: number } | null>(null);
   const modal = compact || expanded;
-  const visible = !compact || open;
+  const visible = compact ? open : !hidden;
   const feed = room.messages;
   const latest = feed.at(-1);
   const streaming = feed.some((m) => m.streaming);
@@ -115,10 +119,10 @@ export function Conversation({
     [rosterKey],
   );
   const byId = useMemo(() => new Map(feed.map((m) => [m.id, m])), [feed]);
-  function author(m: Message) {
-    if (m.kind === "ai")
-      return config.ai ? "AI facilitator" : "Practice facilitator";
-    return members.get(m.author ?? "")?.name ?? "Student";
+  function author(msg: Message) {
+    if (msg.kind === "ai")
+      return config.ai ? m.chat.aiFacilitator : m.chat.practiceFacilitator;
+    return members.get(msg.author ?? "")?.name ?? m.chat.student;
   }
   function bottom() {
     const el = log.current;
@@ -220,11 +224,7 @@ export function Conversation({
     } catch (error) {
       setDraft((current) => current || text);
       setReply((current) => current ?? parent);
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Message failed. Please try again.",
-      );
+      setError(error instanceof Error ? error.message : m.chat.sendFailed);
     } finally {
       setSending(false);
     }
@@ -232,35 +232,35 @@ export function Conversation({
   const entries = useMemo(
     () =>
       visible &&
-      feed.map((m, i) => {
-        const id = "msg-" + m.id;
-        if (m.kind === "system")
+      feed.map((msg, i) => {
+        const id = "msg-" + msg.id;
+        if (msg.kind === "system")
           return (
-            <p id={id} className="chat-system" key={m.id}>
-              {m.text}
+            <p id={id} className="chat-system" key={msg.id}>
+              {msg.text}
             </p>
           );
         const prev = feed[i - 1];
-        const ai = m.kind === "ai";
+        const ai = msg.kind === "ai";
         const grouped =
           !ai &&
-          !m.replyTo &&
-          m.author &&
-          m.author === prev?.author &&
-          Date.parse(m.created) - Date.parse(prev.created) < 180000;
-        const member = members.get(m.author ?? "");
-        const target = m.replyTo ? byId.get(m.replyTo) : undefined;
-        const name = author(m);
+          !msg.replyTo &&
+          msg.author &&
+          msg.author === prev?.author &&
+          Date.parse(msg.created) - Date.parse(prev.created) < 180000;
+        const member = members.get(msg.author ?? "");
+        const target = msg.replyTo ? byId.get(msg.replyTo) : undefined;
+        const name = author(msg);
         return (
           <article
             id={id}
-            key={m.id}
+            key={msg.id}
             tabIndex={-1}
             aria-label={name}
             className="chat-entry"
             data-grouped={!!grouped}
             data-ai={ai}
-            data-streaming={m.streaming}
+            data-streaming={msg.streaming}
           >
             {!grouped && (
               <header>
@@ -277,20 +277,20 @@ export function Conversation({
                 )}
                 <strong>
                   {name}
-                  {me?.id === m.author && " (you)"}
+                  {me?.id === msg.author && m.chat.you}
                 </strong>
-                <time dateTime={m.created}>
-                  {clock.format(new Date(m.created))}
+                <time dateTime={msg.created}>
+                  {clock.format(new Date(msg.created))}
                 </time>
               </header>
             )}
-            {m.replyTo && (
+            {msg.replyTo && (
               <button
                 type="button"
                 className="quoted"
                 disabled={!target}
                 onClick={() => {
-                  const entry = document.getElementById("msg-" + m.replyTo);
+                  const entry = document.getElementById("msg-" + msg.replyTo);
                   if (entry && log.current) {
                     entry.focus({ preventScroll: true });
                     log.current.scrollTop +=
@@ -306,24 +306,24 @@ export function Conversation({
                     <b>{author(target)}</b> {preview(target)}
                   </span>
                 ) : (
-                  "Earlier message unavailable"
+                  m.chat.earlierUnavailable
                 )}
               </button>
             )}
-            {m.streaming && m.text === "…" ? (
+            {msg.streaming && msg.text === "…" ? (
               <span className="thinking" role="status">
-                Thinking…
+                {m.chat.thinking}
               </span>
             ) : (
-              <RichText text={m.text} streaming={m.streaming} />
+              <RichText text={msg.text} streaming={msg.streaming} />
             )}
-            {!m.streaming && (
+            {!msg.streaming && (
               <IconButton
                 className="reply-action"
                 variant="ghost"
-                label={"Reply to " + name}
+                label={m.chat.replyTo(name)}
                 onClick={() => {
-                  setReply(m);
+                  setReply(msg);
                   composer.current?.focus();
                 }}
               >
@@ -333,9 +333,10 @@ export function Conversation({
           </article>
         );
       }),
-    [visible, feed, me?.id, members, byId, config.ai],
+    [visible, feed, me?.id, members, byId, config.ai, m],
   );
   if (!visible) return null;
+  const soloRoom = !!room.plan.solo;
   const content = (
     <div
       className="chat-content"
@@ -343,16 +344,20 @@ export function Conversation({
       data-asking={asking}
     >
       <header className="notebook-head">
-        <h3>Conversation</h3>
+        <h3>{m.chat.title}</h3>
         {modal ? (
-          <IconButton variant="ghost" label="Close conversation" data-close>
+          <IconButton
+            variant="ghost"
+            label={m.chat.closeConversation}
+            data-close
+          >
             <X size={19} />
           </IconButton>
         ) : (
           <IconButton
             ref={trigger}
             variant="ghost"
-            label="Expand conversation"
+            label={m.chat.expandConversation}
             onClick={() => {
               savePosition();
               setExpanded(true);
@@ -369,18 +374,20 @@ export function Conversation({
       <div
         className="log"
         role="log"
-        aria-label="Group messages"
+        aria-label={m.chat.groupMessages}
         tabIndex={0}
         ref={log}
         onScroll={remember}
       >
         {!feed.length && (
           <div className="empty-chat">
-            <p>What’s on your mind?</p>
+            <p>{m.chat.emptyTitle}</p>
             <span>
               {examLocked
-                ? "AI hints open after everyone submits."
-                : "Share a thought with your group or ask @AI for a hint."}
+                ? m.chat.emptyExam
+                : soloRoom
+                  ? m.chat.emptySolo
+                  : m.chat.emptyLearn}
             </span>
           </div>
         )}
@@ -390,7 +397,7 @@ export function Conversation({
         {away && (
           <Button className="latest" variant="secondary" onClick={bottom}>
             <ArrowDown size={14} />
-            {unread ? unread + " new" : "Latest"}
+            {unread ? m.chat.newCount(unread) : m.chat.latest}
           </Button>
         )}
         <form
@@ -408,7 +415,7 @@ export function Conversation({
               </span>
               <IconButton
                 variant="ghost"
-                label="Cancel reply"
+                label={m.chat.cancelReply}
                 onClick={() => {
                   setReply(undefined);
                   composer.current?.focus();
@@ -424,16 +431,16 @@ export function Conversation({
             </p>
           )}
           {examLocked && asking && (
-            <p className="small">
-              Remove @AI to send a group message before submission.
-            </p>
+            <p className="small">{m.chat.examRemoveAi}</p>
           )}
           <textarea
-            aria-label="Message"
+            aria-label={m.chat.messageLabel}
             ref={composer}
             value={draft}
             rows={1}
-            placeholder="Message the group"
+            placeholder={
+              soloRoom ? m.chat.placeholderSolo : m.chat.placeholderGroup
+            }
             maxLength={textLimits.message}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -462,12 +469,12 @@ export function Conversation({
               }}
             >
               <span className="cl-orb" aria-hidden />
-              {examLocked ? "Hints after submission" : "Ask AI"}
+              {examLocked ? m.chat.hintsAfterSubmit : m.chat.askAi}
             </Button>
             <IconButton
               type="submit"
               variant="primary"
-              label="Send message"
+              label={m.chat.sendMessage}
               disabled={blocked}
             >
               <ArrowUp size={19} />
@@ -492,7 +499,7 @@ export function Conversation({
       {content}
     </ReadingSheet>
   ) : (
-    <aside className={glass("reading") + " chat"} aria-label="Conversation">
+    <aside className={glass("reading") + " chat"} aria-label={m.chat.title}>
       <ResizeChat />
       {content}
     </aside>

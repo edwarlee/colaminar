@@ -9,13 +9,16 @@ import {
   MessagesSquare,
   Users,
   ChevronDown,
+  PanelLeft,
+  PanelRight,
 } from "lucide-react";
 import { Button, Dialog, Field, IconButton, glass } from "@/design/components";
 import { specularProps } from "@/design/appearance";
-import { phaseLabels, type Profile } from "@/lib/contracts";
+import type { Profile } from "@/lib/contracts";
 import { ROOM_CODE, textLimits } from "@/lib/config/limits";
 import { api, guest } from "../client";
 import { Page, useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { Participants } from "./Participants";
 import { VoiceControls } from "./VoiceControls";
 import { Progress } from "../Progress";
@@ -29,12 +32,13 @@ export function StudyRoom() {
   const code = (raw ?? "").toUpperCase();
   const validCode = ROOM_CODE.test(code);
   const { me, busy, run, setMe } = useApp();
+  const { m } = useI18n();
   const [user, setJoinedUser] = useState<Profile | null>(null);
   async function join(name?: string) {
-    if (!validCode) throw Error("Enter a six-character room code.");
+    if (!validCode) throw Error(m.room.errCode);
     const trimmed = name?.trim();
     if (!me) {
-      if (!trimmed) throw Error("Enter your display name.");
+      if (!trimmed) throw Error(m.room.errName);
       await guest(trimmed);
     }
     await joinRoom(code);
@@ -48,18 +52,18 @@ export function StudyRoom() {
   }, [me, code, validCode]);
   if (!validCode)
     return (
-      <Page title="Room not found">
-        <p>Room codes are six letters or numbers.</p>
+      <Page title={m.room.notFound}>
+        <p>{m.room.notFoundDesc}</p>
         <div>
           <Link className="cl-button cl-secondary" href="/">
-            Back to home
+            {m.room.backHome}
           </Link>
         </div>
       </Page>
     );
   if (user) return <Workspace code={code} me={user} />;
   return (
-    <Page title={"Join " + code}>
+    <Page title={m.room.joinTitle(code)}>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -71,7 +75,7 @@ export function StudyRoom() {
         {!me && (
           <Field
             name="name"
-            label="Display name"
+            label={m.create.displayName}
             required
             pattern=".*\S.*"
             maxLength={textLimits.displayName}
@@ -79,10 +83,10 @@ export function StudyRoom() {
         )}
         <div className="cl-row">
           <Button disabled={busy} type="submit">
-            {busy ? "Joining…" : "Join room"}
+            {busy ? m.room.joining : m.room.joinRoom}
           </Button>
           <Link className="cl-button cl-ghost" href="/">
-            Back to home
+            {m.room.backHome}
           </Link>
         </div>
       </form>
@@ -90,7 +94,7 @@ export function StudyRoom() {
   );
 }
 
-function Elapsed({ started }: { started: number }) {
+function Elapsed({ started, label }: { started: number; label: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
@@ -100,11 +104,7 @@ function Elapsed({ started }: { started: number }) {
   const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
   if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
   return (
-    <span
-      className="meta-pill elapsed"
-      role="timer"
-      aria-label="Session elapsed time"
-    >
+    <span className="meta-pill elapsed" role="timer" aria-label={label}>
       <Timer size={14} aria-hidden />
       {parts.map((n) => String(n).padStart(2, "0")).join(":")}
     </span>
@@ -113,6 +113,7 @@ function Elapsed({ started }: { started: number }) {
 
 function Workspace({ code, me }: { code: string; me: Profile }) {
   const { run, notify, busy } = useApp();
+  const { m } = useI18n();
   const { room, disconnected, act, sendChat, manage, progress } = useRoom(
     code,
     me.id,
@@ -122,8 +123,20 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
   const [chat, setChatOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [peopleHidden, setPeopleHidden] = useState(false);
+  const [chatHidden, setChatHidden] = useState(false);
+  const soloInit = useRef<string | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [unread, setUnread] = useState(0);
+  // In individual (solo) mode, start with sidebars hidden for a focused layout.
+  useEffect(() => {
+    if (!room || soloInit.current === room.id) return;
+    soloInit.current = room.id;
+    if (room.plan.solo) {
+      setPeopleHidden(true);
+      setChatHidden(true);
+    }
+  }, [room]);
   // Reserve the actual dock height as speech controls wrap and model status changes.
   useEffect(() => {
     const toolbar = dock.current;
@@ -149,6 +162,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
+  const chatVisible = compact ? chat : !chatHidden;
   useEffect(() => {
     if (!room) return;
     const incoming = room.messages.filter(
@@ -158,7 +172,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         message.text !== "…",
     );
     const id = incoming.at(-1)?.id ?? null;
-    if (!compact || chat) setUnread(0);
+    if (chatVisible) setUnread(0);
     else if (
       id &&
       lastMessage.current !== undefined &&
@@ -170,13 +184,13 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       setUnread((n) => n + incoming.length - previous - 1);
     }
     lastMessage.current = id;
-  }, [room, compact, chat, me.id]);
+  }, [room, chatVisible, me.id]);
   if (!room)
     return (
-      <Page title="Joining room…">
+      <Page title={m.room.joiningRoom}>
         <div>
           <Link className="cl-button cl-ghost" href="/">
-            Return home
+            {m.room.returnHome}
           </Link>
         </div>
       </Page>
@@ -184,7 +198,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
   const copy = (s: string) =>
     run(async () => {
       await navigator.clipboard.writeText(s);
-      notify("Copied to clipboard");
+      notify(m.room.copied);
     });
   const tags = (
     room.plan.subject_tags.length ? room.plan.subject_tags : [room.plan.subject]
@@ -194,8 +208,11 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         tag && tag.trim().toLowerCase() !== room.title.trim().toLowerCase(),
     )
     .slice(0, 3);
-  const collapsible = compact && room.phase !== "LOBBY";
+  const soloRoom = !!room.plan.solo;
+  const collapsible = compact && room.phase !== "LOBBY" && !soloRoom;
   const showControls = !collapsible || expanded;
+  const showPeople = !soloRoom && showControls && (compact || !peopleHidden);
+  const showChatDesktop = !compact && !chatHidden;
   const speaker = room.members.find((member) => member.voice === "speaking");
   return (
     <main className="workspace stack">
@@ -206,11 +223,21 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         <div className="room-head-info">
           <h1>{room.title}</h1>
           <div className="room-head-meta">
-            {room.plan.startedAt && <Elapsed started={room.plan.startedAt} />}
+            {room.plan.startedAt && (
+              <Elapsed
+                started={room.plan.startedAt}
+                label={m.room.elapsedLabel}
+              />
+            )}
             {showControls && (
               <span className="meta-pill meta-pill-accent">
-                {phaseLabels[room.phase]}
+                {soloRoom && room.phase === "DIAGNOSTIC_SUBMIT"
+                  ? m.stage.answerStep
+                  : m.phases[room.phase]}
               </span>
+            )}
+            {soloRoom && (
+              <span className="meta-pill">{m.room.individualBadge}</span>
             )}
             {collapsible && (
               <Button
@@ -219,8 +246,8 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                 aria-expanded={expanded}
                 onClick={() => setExpanded(!expanded)}
               >
-                <Users size={16} /> Room ({room.members.length})
-                {speaker && ` · ${speaker.name} speaking`}{" "}
+                <Users size={16} /> {m.room.roomCount(room.members.length)}
+                {speaker && m.room.speakingSuffix(speaker.name)}{" "}
                 <ChevronDown size={15} />
               </Button>
             )}
@@ -234,22 +261,59 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         </div>
         {showControls && (
           <div className="cl-row room-head-actions">
-            <Button
-              variant="secondary"
-              className="code-pill"
-              aria-label={"Copy room code " + room.code}
-              onClick={() => copy(room.code)}
-            >
-              <Copy size={15} />
-              {room.code}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => copy(location.origin + "/rooms/" + room.code)}
-            >
-              <Link2 size={15} />
-              Invite
-            </Button>
+            {!soloRoom && (
+              <>
+                <Button
+                  variant="secondary"
+                  className="code-pill"
+                  aria-label={m.room.copyCode(room.code)}
+                  onClick={() => copy(room.code)}
+                >
+                  <Copy size={15} />
+                  {room.code}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => copy(location.origin + "/rooms/" + room.code)}
+                >
+                  <Link2 size={15} />
+                  {m.room.invite}
+                </Button>
+              </>
+            )}
+            {!compact && !soloRoom && (
+              <Button
+                variant="ghost"
+                className="sidebar-toggle"
+                aria-pressed={!peopleHidden}
+                aria-label={
+                  peopleHidden ? m.room.showStudents : m.room.hideStudents
+                }
+                title={peopleHidden ? m.room.showStudents : m.room.hideStudents}
+                onClick={() => setPeopleHidden((v) => !v)}
+              >
+                <PanelLeft size={16} />
+                {m.room.students}
+              </Button>
+            )}
+            {!compact && (
+              <Button
+                variant="ghost"
+                className="sidebar-toggle"
+                aria-pressed={!chatHidden}
+                aria-label={chatHidden ? m.room.showChat : m.room.hideChat}
+                title={chatHidden ? m.room.showChat : m.room.hideChat}
+                onClick={() => setChatHidden((v) => !v)}
+              >
+                <PanelRight size={16} />
+                {soloRoom ? m.room.aiChat : m.room.chat}
+                {chatHidden && unread > 0 && (
+                  <span className="unread-dot" aria-hidden>
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
+              </Button>
+            )}
             {me.id === room.host &&
               room.phase !== "LOBBY" &&
               room.phase !== "SYNTHESIZING_MEMORY" && (
@@ -258,7 +322,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                   disabled={busy}
                   onClick={() => setEnding(true)}
                 >
-                  End session
+                  {m.room.endSession}
                 </Button>
               )}
           </div>
@@ -266,11 +330,15 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       </section>
       {disconnected && (
         <p role="alert" className={glass("frosted") + " issue"}>
-          Reconnecting to your room…
+          {m.room.reconnecting}
         </p>
       )}
-      <div className="work-grid">
-        {showControls && (
+      <div
+        className="work-grid"
+        data-people={showPeople ? "visible" : "hidden"}
+        data-chat={showChatDesktop ? "visible" : "hidden"}
+      >
+        {showPeople && (
           <Participants room={room} userId={me.id} manage={manage} />
         )}
         <div className="center stack">
@@ -291,47 +359,45 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
               />
             )}
           </section>
-          <div ref={dock} className="toolbar">
-            {room.phase !== "SYNTHESIZING_MEMORY" && (
-              <VoiceControls view={room} user={me.id} />
-            )}
-            {compact && (
-              <div className="mobile-chat">
-                <IconButton
-                  label="Conversation"
-                  aria-haspopup="dialog"
-                  aria-expanded={chat}
-                  aria-description={unread ? "New messages" : undefined}
-                  onClick={() => setChatOpen(true)}
-                >
-                  <MessagesSquare size={19} />
-                  {unread > 0 && (
-                    <span className="unread-dot" aria-hidden>
-                      {unread > 99 ? "99+" : unread}
-                    </span>
-                  )}
-                </IconButton>
-              </div>
-            )}
-          </div>
+          {(!soloRoom || compact) && (
+            <div ref={dock} className="toolbar">
+              {!soloRoom && room.phase !== "SYNTHESIZING_MEMORY" && (
+                <VoiceControls view={room} user={me.id} />
+              )}
+              {compact && (
+                <div className="mobile-chat">
+                  <IconButton
+                    label={m.room.conversation}
+                    aria-haspopup="dialog"
+                    aria-expanded={chat}
+                    aria-description={unread ? m.room.newMessages : undefined}
+                    onClick={() => setChatOpen(true)}
+                  >
+                    <MessagesSquare size={19} />
+                    {unread > 0 && (
+                      <span className="unread-dot" aria-hidden>
+                        {unread > 99 ? "99+" : unread}
+                      </span>
+                    )}
+                  </IconButton>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <Conversation
           room={room}
           send={sendChat}
           compact={compact}
           open={chat}
+          hidden={chatHidden}
           close={() => setChatOpen(false)}
         />
       </div>
       {ending && (
-        <Dialog title="End this session?" onDismiss={() => setEnding(false)}>
-          <p>
-            Everyone will move to the session Memory. You can start a new room
-            from it later.
-          </p>
-          {pendingEdit && (
-            <p>Finish saving your check-in before ending the session.</p>
-          )}
+        <Dialog title={m.room.endDialogTitle} onDismiss={() => setEnding(false)}>
+          <p>{soloRoom ? m.room.endDialogSolo : m.room.endDialogGroup}</p>
+          {pendingEdit && <p>{m.room.endDialogPending}</p>}
           <div className="cl-row">
             <Button
               variant="danger"
@@ -341,10 +407,10 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                 void act({ op: "end" });
               }}
             >
-              End and generate Memory
+              {m.room.endConfirm}
             </Button>
             <Button variant="secondary" onClick={() => setEnding(false)}>
-              Keep studying
+              {m.room.keepStudying}
             </Button>
           </div>
         </Dialog>

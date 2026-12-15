@@ -59,6 +59,7 @@ export type Concept = z.infer<typeof agendaItem> & {
 };
 export type Plan = Omit<z.infer<ReturnType<typeof planSchema>>, "concepts"> & {
   mode?: Mode;
+  solo?: boolean;
   startedAt?: number;
   concepts: Concept[];
   pending?: { label: string; started: number };

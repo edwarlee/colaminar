@@ -4,10 +4,12 @@ import Link from "next/link";
 import { Button, Field, Segmented } from "@/design/components";
 import { textLimits } from "@/lib/config/limits";
 import { Page, useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { api, supabase, logout } from "../client";
 
 export function Auth() {
   const { config, me, busy, run } = useApp();
+  const { m } = useI18n();
   const [mode, setMode] = useState<"Sign in" | "Sign up">(
     me?.guest ? "Sign up" : "Sign in",
   );
@@ -18,9 +20,9 @@ export function Auth() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.has("error") || location.hash.includes("error="))
-      setMessage("Sign-in was interrupted. Try again.");
+      setMessage(m.auth.interrupted);
     if (me && !me.guest && params.has("finish")) setNeedsPassword(true);
-  }, [me]);
+  }, [me, m.auth.interrupted]);
   function memoryParam() {
     const id = new URLSearchParams(location.search).get("memory");
     return id && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
@@ -70,9 +72,7 @@ export function Auth() {
           },
         );
         if (error) throw error;
-        setMessage(
-          "Open the confirmation email in this browser to finish setting your password.",
-        );
+        setMessage(m.auth.confirmEmail);
         return;
       } else {
         const result = signup
@@ -87,7 +87,7 @@ export function Auth() {
           : await auth.signInWithPassword({ email, password });
         if (result.error) throw result.error;
         if (!result.data.session) {
-          setMessage("Check your email to confirm the account.");
+          setMessage(m.auth.checkEmail);
           return;
         }
       }
@@ -97,13 +97,13 @@ export function Auth() {
 
   if (me && !me.guest && !needsPassword)
     return (
-      <Page title={"Welcome, " + me.name}>
+      <Page title={m.auth.welcome(me.name)}>
         <div className="cl-row">
           <Link className="cl-button cl-primary" href={destination()}>
-            Open Memory
+            {m.auth.openMemory}
           </Link>
           <Button variant="secondary" onClick={() => run(logout)}>
-            Sign out
+            {m.auth.signOut}
           </Button>
         </div>
       </Page>
@@ -112,20 +112,23 @@ export function Auth() {
     <Page
       title={
         needsPassword
-          ? "Set a password"
+          ? m.auth.setPassword
           : claim
-            ? "Claim your session"
+            ? m.auth.claimSession
             : signup
-              ? "Create an account"
-              : "Sign in"
+              ? m.auth.createAccount
+              : m.auth.signIn
       }
     >
       {!needsPassword && (
         <div>
           <Segmented
-            label="Account action"
+            label={m.auth.accountAction}
             value={mode}
-            options={[{ value: "Sign in" }, { value: "Sign up" }]}
+            options={[
+              { value: "Sign in", label: m.auth.signIn },
+              { value: "Sign up", label: m.auth.signUp },
+            ]}
             onChange={(v) => {
               setMode(v);
               setMessage("");
@@ -133,24 +136,12 @@ export function Auth() {
           />
         </div>
       )}
-      {claim && (
-        <p>Keep this guest profile and its study history when you sign up.</p>
-      )}
-      {me?.guest && !signup && (
-        <p>
-          Signing in to an existing account leaves your guest history behind.
-          Choose Sign up to keep it.
-        </p>
-      )}
-      {!config.cloud && (
-        <p className="small">
-          Local account on this computer. Use a test email and password. Google
-          sign-in requires Supabase.
-        </p>
-      )}
+      {claim && <p>{m.auth.claimHint}</p>}
+      {me?.guest && !signup && <p>{m.auth.guestSignInWarn}</p>}
+      {!config.cloud && <p className="small">{m.auth.localHint}</p>}
       {config.cloud && !needsPassword && (
         <Button variant="secondary" onClick={() => run(signInWithGoogle)}>
-          Continue with Google
+          {m.auth.continueGoogle}
         </Button>
       )}
       <form
@@ -164,7 +155,7 @@ export function Auth() {
         {signup && !claim && !needsPassword && (
           <Field
             name="name"
-            label="Display name"
+            label={m.auth.displayName}
             required
             maxLength={textLimits.displayName}
           />
@@ -172,7 +163,7 @@ export function Auth() {
         {!needsPassword && (
           <Field
             name="email"
-            label="Email"
+            label={m.auth.email}
             type="email"
             autoComplete="email"
             required
@@ -181,19 +172,25 @@ export function Auth() {
         {(!claim || !config.cloud || needsPassword) && (
           <Field
             name="password"
-            label="Password"
+            label={m.auth.password}
             type="password"
             autoComplete={
               signup || needsPassword ? "new-password" : "current-password"
             }
             minLength={8}
             required
-            hint="At least 8 characters."
+            hint={m.auth.passwordHint}
           />
         )}
         {message && <p role="status">{message}</p>}
         <Button disabled={busy} type="submit">
-          {needsPassword ? "Save password" : claim ? "Claim account" : mode}
+          {needsPassword
+            ? m.auth.savePassword
+            : claim
+              ? m.auth.claimAccount
+              : signup
+                ? m.auth.signUp
+                : m.auth.signIn}
         </Button>
       </form>
     </Page>

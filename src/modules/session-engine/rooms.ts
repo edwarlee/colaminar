@@ -27,6 +27,8 @@ import { ejectVoice } from "../voice-tokens";
 import { later } from "./discussion";
 import { prepareNext } from "./preparation";
 import { buildPlan } from "./facilitator";
+import { makeProblem } from "./problems";
+import { keysForPlan } from "./answer-keys";
 import { currentConcept, membership, recordEvent, staleRoom } from "./store";
 
 // The browser sends the text of the pages that match the topic. Uploaded files never reach the server.
@@ -61,6 +63,7 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   source += material.text;
   const mode = modes.parse(form.get("mode") ?? "Learn");
   const format = formats.parse(form.get("format") ?? "Auto");
+  const solo = form.get("solo") === "1" || form.get("solo") === "true";
   // The host's browser language picks the speech model. Unsupported languages use English.
   const language = languageFor(String(form.get("language") ?? ""));
   const problemCount = z.coerce
@@ -76,10 +79,23 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
     mode,
     problemCount,
   );
-  const plan = {
+  const plan: typeof agenda = {
     ...agenda,
+    ...(solo ? { solo: true, startedAt: Date.now() } : {}),
     concepts: agenda.concepts.map((item) => ({ ...item, format })),
   };
+  // Individual mode skips the lobby and lands directly on the first problem.
+  const firstProblem = solo
+    ? await makeProblem(
+        { plan, title, source, spotlight: null },
+        0,
+        format,
+      )
+    : undefined;
+  if (firstProblem) plan.concepts[0] = firstProblem.concept;
+  const answerKeys = firstProblem
+    ? keysForPlan(plan, {}, firstProblem)
+    : {};
   // Avoid ambiguous characters in invite codes.
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const nextCode = () =>
@@ -105,6 +121,9 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
             parents,
             materials: material.summary,
             plan,
+            answerKeys,
+            phase: solo ? "DIAGNOSTIC_SUBMIT" : "LOBBY",
+            locked: solo,
             host: me.id,
             code,
             language,
@@ -120,7 +139,10 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
         await recordEvent(tx, room, "create", me.id);
         return room;
       });
-      later(() => prepareNext(db, created), "First question preparation");
+      later(
+        () => prepareNext(db, created),
+        solo ? "Question preparation" : "First question preparation",
+      );
       return { code };
     } catch (error) {
       const pgCode =

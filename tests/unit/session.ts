@@ -5,6 +5,7 @@ import { Problem, type Plan } from "@/lib/contracts";
 import { roomCommand } from "@/lib/room-commands";
 import { nextStep } from "@/modules/session-engine/phases";
 import { mastery } from "@/modules/session-engine/facilitator";
+import { messages, resolveLocale } from "@/lib/i18n";
 
 const plan: Plan = {
   subject: "Physics",
@@ -40,6 +41,22 @@ test("a concept keeps its index through the check, then advances or finishes", (
     phase: "SYNTHESIZING_MEMORY",
     idx: 2,
   });
+});
+
+test("solo mode advances directly to the next diagnostic problem and resolves locales", () => {
+  const soloPlan: Plan = { ...plan, solo: true };
+  assert.deepEqual(
+    nextStep({ plan: soloPlan, phase: "COMPREHENSION_CHECK", idx: 0 }),
+    { phase: "DIAGNOSTIC_SUBMIT", idx: 1 },
+  );
+  assert.deepEqual(
+    nextStep({ plan: soloPlan, phase: "COMPREHENSION_CHECK", idx: 2 }),
+    { phase: "SYNTHESIZING_MEMORY", idx: 2 },
+  );
+  assert.equal(resolveLocale("de-DE"), "de");
+  assert.equal(resolveLocale("en-US"), "en");
+  assert.equal(resolveLocale(null), "en");
+  assert.deepEqual(Object.keys(messages.en), Object.keys(messages.de));
 });
 
 test("ordinary advancement stops once Memory generation begins", () => {

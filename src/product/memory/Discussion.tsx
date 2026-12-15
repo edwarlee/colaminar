@@ -1,43 +1,32 @@
 import { LockKeyhole } from "lucide-react";
 import type { DiscussionInsight } from "@/lib/contracts";
 import { glass } from "@/design/components";
+import type { Messages } from "@/lib/i18n";
+import { messages } from "@/lib/i18n";
+import { useI18n } from "../i18n";
 import { MathText, RichText } from "../math";
 
-export const graspLabels: Record<
-  DiscussionInsight["concepts"][number]["grasp"],
-  string
-> = {
-  "not shown": "No spoken evidence",
-  struggling: "Still struggling",
-  partial: "Partly understood",
-  solid: "Understood",
-};
-const taskLabels: Record<
-  DiscussionInsight["concepts"][number]["task"],
-  string
-> = {
-  unclear: "Task understanding unclear",
-  no: "Task misread",
-  partly: "Task partly understood",
-  yes: "Task understood",
-};
+export const graspLabels = messages.en.memory.grasp;
 
 export function speakingTime(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   return minutes ? `${minutes} min ${seconds % 60} s` : `${seconds} s`;
 }
 
-export function participationSummary(p: DiscussionInsight["participation"]) {
+export function participationSummary(
+  p: DiscussionInsight["participation"],
+  t: Messages["memory"] = messages.en.memory,
+) {
   return [
     p.share === null
-      ? "No speech recorded"
-      : `${Math.round(p.share * 100)}% of the group's speaking time`,
-    `${p.turns} ${p.turns === 1 ? "turn" : "turns"}`,
+      ? t.noSpeechRecorded
+      : t.shareOfGroup(Math.round(p.share * 100)),
+    t.turnsCount(p.turns),
     ...(p.transcribed
       ? [
-          `${p.explanations} explained`,
-          `${p.questions} asked`,
-          `${p.responses} replied`,
+          t.explainedCount(p.explanations),
+          t.askedCount(p.questions),
+          t.repliedCount(p.responses),
         ]
       : []),
   ].join(" · ");
@@ -57,6 +46,7 @@ export function DiscussionInsightView({
 }: {
   insight: DiscussionInsight;
 }) {
+  const { m } = useI18n();
   const { participation } = insight;
   const sharePercent =
     participation.share === null ? null : Math.round(participation.share * 100);
@@ -66,10 +56,10 @@ export function DiscussionInsightView({
       aria-labelledby="memory-discussion-heading"
     >
       <div className="between">
-        <h2 id="memory-discussion-heading">Your discussion</h2>
+        <h2 id="memory-discussion-heading">{m.memory.yourDiscussion}</h2>
         <span className="meta-pill memory-private">
-          <LockKeyhole size={13} />
-          Private to you
+          <LockKeyhole size={13} aria-hidden />
+          {m.memory.privateToYou}
         </span>
       </div>
 
@@ -79,18 +69,20 @@ export function DiscussionInsightView({
             <span className="memory-stat-value">
               {speakingTime(participation.spoken_seconds)}
             </span>
-            <span className="small">Spoken</span>
+            <span className="small">{m.memory.statSpoken}</span>
           </div>
           <div className="memory-stat">
             <span className="memory-stat-value">
               {sharePercent === null ? "—" : `${sharePercent}%`}
             </span>
-            <span className="small">Group share</span>
+            <span className="small">{m.memory.statGroupShare}</span>
           </div>
           <div className="memory-stat">
             <span className="memory-stat-value">{participation.turns}</span>
             <span className="small">
-              {participation.turns === 1 ? "Turn" : "Turns"}
+              {participation.turns === 1
+                ? m.memory.statTurn
+                : m.memory.statTurns}
             </span>
           </div>
           {participation.transcribed && (
@@ -99,19 +91,19 @@ export function DiscussionInsightView({
                 <span className="memory-stat-value">
                   {participation.explanations}
                 </span>
-                <span className="small">Explained</span>
+                <span className="small">{m.memory.statExplained}</span>
               </div>
               <div className="memory-stat">
                 <span className="memory-stat-value">
                   {participation.questions}
                 </span>
-                <span className="small">Asked</span>
+                <span className="small">{m.memory.statAsked}</span>
               </div>
               <div className="memory-stat">
                 <span className="memory-stat-value">
                   {participation.responses}
                 </span>
-                <span className="small">Replied</span>
+                <span className="small">{m.memory.statReplied}</span>
               </div>
             </>
           )}
@@ -128,9 +120,9 @@ export function DiscussionInsightView({
                   <MathText text={concept.name} />
                 </h3>
                 <span className="small">
-                  {graspLabels[concept.grasp]}
+                  {m.memory.grasp[concept.grasp]}
                   {concept.task !== "unclear"
-                    ? ` — ${taskLabels[concept.task]}`
+                    ? ` — ${m.memory.task[concept.task]}`
                     : ""}
                 </span>
               </div>
@@ -149,8 +141,8 @@ export function DiscussionInsightView({
       ) : (
         <p className="small">
           {participation.transcribed
-            ? "No clear spoken notes were recorded for individual concepts."
-            : "Turn on transcription in your next session for spoken notes on your understanding."}
+            ? m.memory.noSpokenNotes
+            : m.memory.turnOnTranscription}
         </p>
       )}
     </section>

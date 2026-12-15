@@ -54,3 +54,56 @@ test("repair archived integral placeholders in rendered and copied math only", (
   );
   assert.match(renderRichText("$[dt]$"), /data-tex="\[dt\]"/);
 });
+
+test("multi-line matrices, bare environments, and trailing line breaks render cleanly", () => {
+  const multilineMatrix = [
+    "Consider:",
+    "",
+    "$$",
+    "A = \\begin{pmatrix}",
+    "1 & -2 \\\\",
+    "-3 & 4 \\\\",
+    "\\end{pmatrix}",
+    "$$",
+    "",
+    "\\[",
+    "\\begin{bmatrix}",
+    "a & b \\\\",
+    "",
+    "c & d",
+    "\\end{bmatrix}",
+    "\\]",
+    "",
+    "\\begin{vmatrix}",
+    "1 & 0 \\\\",
+    "0 & 1",
+    "\\end{vmatrix}",
+  ].join("\n");
+  const html = renderRichText(multilineMatrix);
+  assert.equal(html.match(/class="katex-display"/g)?.length, 3);
+  assert.equal(html.match(/class="mtable"/g)?.length, 3);
+  assert.doesNotMatch(html, /math-fallback/);
+  assert.doesNotMatch(html, /<ul>/);
+
+  // Inline multi-line matrix and trailing \\ before $$
+  const inlineMatrix = renderRichText(
+    "Matrix $\\begin{pmatrix}\n1 & 2 \\\\\n3 & 4\n\\end{pmatrix}$ and $$a \\\\ b \\\\$$",
+  );
+  assert.equal(inlineMatrix.match(/class="katex"/g)?.length, 2);
+  assert.doesNotMatch(inlineMatrix, /math-fallback/);
+
+  // Display-only align environment inside inline delimiters still renders
+  const aligned = renderRichText(
+    "$\\begin{align*} x &= 1 \\\\ y &= 2 \\end{align*}$",
+  );
+  assert.match(aligned, /class="katex-display"/);
+  assert.doesNotMatch(aligned, /math-fallback/);
+
+  // Streaming unclosed multi-line matrix block doesn't leak raw LaTeX
+  const streaming = renderRichText(
+    "$$\n\\begin{pmatrix}\n1 & 2 \\\\",
+    false,
+    true,
+  );
+  assert.equal(streaming.trim(), "<p>…</p>");
+});

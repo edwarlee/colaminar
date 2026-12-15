@@ -26,18 +26,19 @@ import {
 import type { RecordView } from "@/lib/contracts";
 import { api, guest } from "./client";
 import { Page, useApp } from "./shell";
+import { useI18n } from "./i18n";
+import type { Messages } from "@/lib/i18n";
 import { acceptedMaterial, kindOf } from "./material/extract";
 import { prepareMaterial } from "./material/prepare";
 
-function checkUploads(files: File[]) {
+function checkUploads(files: File[], c: Messages["create"]) {
   if (files.length > materialLimits.files)
-    return `Choose up to ${materialLimits.files} files.`;
+    return c.errMaxFiles(materialLimits.files);
   for (const file of files) {
-    if (!kindOf(file))
-      return `${file.name} isn't a PDF, Word (.docx) or image file.`;
-    if (file.size === 0) return `${file.name} is empty.`;
+    if (!kindOf(file)) return c.errFileType(file.name);
+    if (file.size === 0) return c.errFileEmpty(file.name);
     if (file.size > materialLimits.fileMb * 1024 * 1024)
-      return `${file.name} is larger than ${materialLimits.fileMb} MB.`;
+      return c.errFileSize(file.name, materialLimits.fileMb);
   }
   return "";
 }
@@ -47,26 +48,24 @@ export function Home() {
   const [error, setError] = useState("");
   const codeId = useId();
   const { me } = useApp();
+  const { m } = useI18n();
 
   return (
     <main className="home-stage">
       <section className="home-hero">
         <Lens />
-        <h1>Study together.</h1>
-        <p className="home-lead">
-          Bring a question, compare your reasoning and teach each other. Keep
-          what you learn in a shared session Memory.
-        </p>
+        <h1>{m.home.heading}</h1>
+        <p className="home-lead">{m.home.lead}</p>
       </section>
 
       <section
         className={glass("clear") + " entry-console"}
-        aria-label="Start or join a study room"
+        aria-label={m.home.consoleLabel}
         {...specularProps()}
       >
         <Link className="cl-button cl-primary entry-create" href="/rooms/new">
           <Plus size={18} />
-          Create a room
+          {m.home.createRoom}
         </Link>
 
         <span className="entry-divider" aria-hidden />
@@ -75,16 +74,14 @@ export function Home() {
           className="entry-join"
           onSubmit={(e) => {
             e.preventDefault();
-            if (/[^A-Z0-9]/.test(code))
-              return setError("Use only letters A–Z and numbers 0–9.");
-            if (!ROOM_CODE.test(code))
-              return setError("Enter all six letters or numbers.");
+            if (/[^A-Z0-9]/.test(code)) return setError(m.home.errChars);
+            if (!ROOM_CODE.test(code)) return setError(m.home.errLength);
             location.assign("/rooms/" + code);
           }}
         >
           <div className="entry-code-field">
             <label htmlFor={codeId} className="entry-code-label">
-              Room code
+              {m.home.roomCode}
             </label>
             <input
               id={codeId}
@@ -107,7 +104,7 @@ export function Home() {
             />
           </div>
           <Button variant="secondary" type="submit" className="entry-join-btn">
-            Join room
+            {m.home.joinRoom}
             <ArrowRight size={17} />
           </Button>
           {error && (
@@ -126,7 +123,7 @@ export function Home() {
             {...specularProps()}
           >
             <BookOpen size={17} />
-            Your Memories
+            {m.home.yourMemories}
             <ArrowRight size={15} />
           </Link>
         </div>
@@ -137,6 +134,8 @@ export function Home() {
 
 export function NewRoom() {
   const { me, busy, run, fail, config } = useApp();
+  const { locale, m } = useI18n();
+  const [sessionType, setSessionType] = useState<"Group" | "Solo">("Group");
   const [mode, setMode] = useState<Mode>("Learn");
   const [format, setFormat] = useState<Format>("Auto");
   const [preparing, setPreparing] = useState("");
@@ -144,16 +143,19 @@ export function NewRoom() {
   const [selected, setSelected] = useState("");
   const [uploads, setUploads] = useState<File[]>([]);
   const uploadId = useId();
-  const error = checkUploads(uploads);
+  const error = checkUploads(uploads, m.create);
+  const solo = sessionType === "Solo";
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("solo") === "1") setSessionType("Solo");
     if (me && !me.guest) {
-      setSelected(new URLSearchParams(location.search).get("from") ?? "");
+      setSelected(params.get("from") ?? "");
       api<RecordView[]>("memory").then(setMemories).catch(fail);
     }
   }, [me]);
 
   return (
-    <Page title="Create a room">
+    <Page title={solo ? m.create.titleSolo : m.create.titleGroup}>
       {preparing && <Progress large label={preparing} />}
       <form
         className="stack"
@@ -161,7 +163,7 @@ export function NewRoom() {
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
-          data.set("language", navigator.language);
+          data.set("language", locale);
           // Files stay in the browser. Only the text of matching pages is sent.
           if (error) {
             e.currentTarget.querySelector("details")?.setAttribute("open", "");
@@ -169,7 +171,7 @@ export function NewRoom() {
             return;
           }
           void run(async () => {
-            setPreparing("Building your agenda");
+            setPreparing(m.create.buildingAgenda);
             try {
               if (!me) await guest(String(data.get("name")).trim());
               if (uploads.length) {
@@ -180,7 +182,7 @@ export function NewRoom() {
                   setPreparing,
                 );
                 data.set("material", JSON.stringify(material));
-                setPreparing("Building your agenda");
+                setPreparing(m.create.buildingAgenda);
               }
               const { code } = await api<{ code: string }>("rooms", data);
               location.assign("/rooms/" + code);
@@ -195,8 +197,8 @@ export function NewRoom() {
           {!me && (
             <Field
               name="name"
-              label="Display name"
-              placeholder="Your name"
+              label={m.create.displayName}
+              placeholder={m.create.displayNamePlaceholder}
               required
               maxLength={textLimits.displayName}
               pattern=".*\S.*"
@@ -204,8 +206,8 @@ export function NewRoom() {
           )}
           <Field
             name="topic"
-            label="What do you want to study?"
-            placeholder="e.g. Conservation of angular momentum"
+            label={m.create.topicLabel}
+            placeholder={m.create.topicPlaceholder}
             required
             maxLength={textLimits.topic}
             pattern=".*\S.*"
@@ -214,19 +216,44 @@ export function NewRoom() {
 
         <div className="form-section ruled stack">
           <div className="group">
-            <span className="field-title">Study mode</span>
+            <span className="field-title">{m.create.whoLabel}</span>
+            <div>
+              <Segmented<"Group" | "Solo">
+                label={m.create.whoLabel}
+                value={sessionType}
+                options={[
+                  { value: "Group", label: m.create.group },
+                  { value: "Solo", label: m.create.individual },
+                ]}
+                onChange={setSessionType}
+              />
+            </div>
+            <p className="small">
+              {solo ? m.create.whoSoloDesc : m.create.whoGroupDesc}
+            </p>
+            <input type="hidden" name="solo" value={solo ? "1" : "0"} />
+          </div>
+          <div className="group">
+            <span className="field-title">{m.create.modeLabel}</span>
             <div>
               <Segmented<Mode>
-                label="Study mode"
+                label={m.create.modeLabel}
                 value={mode}
-                options={[{ value: "Learn" }, { value: "Exam" }]}
+                options={[
+                  { value: "Learn", label: m.modes.Learn },
+                  { value: "Exam", label: m.modes.Exam },
+                ]}
                 onChange={setMode}
               />
             </div>
             <p className="small">
               {mode === "Learn"
-                ? "Explore concepts together with guided hints."
-                : "Work independently. AI hints unlock after everyone submits."}
+                ? solo
+                  ? m.create.modeLearnSolo
+                  : m.create.modeLearnGroup
+                : solo
+                  ? m.create.modeExamSolo
+                  : m.create.modeExamGroup}
             </p>
             <input type="hidden" name="mode" value={mode} />
           </div>
@@ -234,7 +261,7 @@ export function NewRoom() {
             <FormatPicker value={format} onChange={setFormat} />
             <input type="hidden" name="format" value={format} />
             <Field
-              label="Number of problems"
+              label={m.create.problemCount}
               name="problemCount"
               type="number"
               min={1}
@@ -247,21 +274,22 @@ export function NewRoom() {
 
         <details className="materials-picker ruled">
           <summary>
-            Add study materials{uploads.length ? ` (${uploads.length})` : ""}
+            {m.create.addMaterials}
+            {uploads.length ? ` (${uploads.length})` : ""}
           </summary>
           <div className="form-section stack">
             <label className="cl-field">
-              Notes or syllabus (optional)
+              {m.create.notesLabel}
               <textarea
                 className="cl-input"
                 name="notes"
-                placeholder="Paste an exercise, lecture notes or a reading list"
+                placeholder={m.create.notesPlaceholder}
                 maxLength={textLimits.notes}
               />
             </label>
             <div className="cl-field upload-field">
               <label htmlFor={uploadId} className="cl-private-label">
-                <FileText size={16} /> Scripts and worksheets (optional)
+                <FileText size={16} /> {m.create.scriptsLabel}
               </label>
               <div className="upload-well">
                 <Upload size={18} className="upload-icon" aria-hidden />
@@ -285,7 +313,7 @@ export function NewRoom() {
                       <span className="meta-pill" key={i}>
                         <span>{file.name}</span>
                         <IconButton
-                          label={`Remove ${file.name}`}
+                          label={m.create.removeFile(file.name)}
                           variant="ghost"
                           onClick={() =>
                             setUploads((files) =>
@@ -305,8 +333,7 @@ export function NewRoom() {
                 className="small"
                 role={error ? "alert" : undefined}
               >
-                {error ||
-                  `PDF, Word or photos, up to ${materialLimits.files} files. Only pages on your topic are used.`}
+                {error || m.create.uploadHelp(materialLimits.files)}
               </span>
             </div>
           </div>
@@ -314,16 +341,16 @@ export function NewRoom() {
 
         {!!memories.length && (
           <fieldset className="choices ruled">
-            <legend>Continue from past Memory</legend>
-            {memories.map((m) => (
-              <label key={m.id} className="choice-check">
+            <legend>{m.create.continueMemory}</legend>
+            {memories.map((mem) => (
+              <label key={mem.id} className="choice-check">
                 <input
                   type="checkbox"
                   name="memory"
-                  value={m.id}
-                  defaultChecked={selected === m.id}
+                  value={mem.id}
+                  defaultChecked={selected === mem.id}
                 />
-                <span>{m.summary.session_title}</span>
+                <span>{mem.summary.session_title}</span>
               </label>
             ))}
           </fieldset>
@@ -331,10 +358,16 @@ export function NewRoom() {
 
         <div className="between form-footer ruled">
           <span className="small">
-            Private room, up to {MAX_PARTICIPANTS} students
+            {solo ? m.create.leadSolo : m.create.leadGroup(MAX_PARTICIPANTS)}
           </span>
           <Button type="submit" disabled={busy}>
-            {busy ? "Building agenda…" : "Create room"}
+            {busy
+              ? solo
+                ? m.create.submittingSolo
+                : m.create.submittingGroup
+              : solo
+                ? m.create.submitSolo
+                : m.create.submitGroup}
             <ArrowRight size={17} />
           </Button>
         </div>

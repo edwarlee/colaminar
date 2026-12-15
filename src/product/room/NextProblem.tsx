@@ -3,10 +3,12 @@ import { Button, Dialog } from "@/design/components";
 import type { Format } from "@/lib/contracts";
 import { FormatPicker } from "./Agenda";
 import { useApp } from "../shell";
+import { useI18n } from "../i18n";
 import type { StageProps } from "./StudyStage";
 
 export function NextProblem({ room, userId, act }: StageProps) {
   const { busy } = useApp();
+  const { m } = useI18n();
   const [confirm, setConfirm] = useState(false);
   const [format, setFormat] = useState<Format>("Auto");
   const solo = room.members.length === 1;
@@ -18,31 +20,27 @@ export function NextProblem({ room, userId, act }: StageProps) {
   if (!done)
     return (
       <p className="small">
-        {room.check
-          ? "Waiting for the others to check in."
-          : "Choose how well you understand this concept to check in."}
+        {room.check ? m.nextProblem.waitingOthers : m.nextProblem.chooseCheckIn}
       </p>
     );
   if (room.host !== userId)
     return (
       <p className="small">
-        {uncertain ? "The group could use another example. " : ""}Waiting for
-        the host to continue.
+        {uncertain ? m.nextProblem.groupCouldUseExample : ""}
+        {m.nextProblem.waitingHost}
       </p>
     );
   return (
     <section className="stack ruled">
       {uncertain && (
         <div className="group">
-          <h3>Let’s revisit this concept</h3>
+          <h3>{m.nextProblem.revisitTitle}</h3>
           <p>
-            {solo
-              ? "Try the same idea in a simpler example."
-              : "Someone is still unsure. Try a simpler example together."}
+            {solo ? m.nextProblem.revisitSolo : m.nextProblem.revisitGroup}
           </p>
           <div>
             <Button disabled={busy} onClick={() => request("Simpler")}>
-              Try a simpler problem
+              {m.nextProblem.trySimpler}
             </Button>
           </div>
         </div>
@@ -55,11 +53,11 @@ export function NextProblem({ room, userId, act }: StageProps) {
             uncertain ? setConfirm(true) : act({ op: "advance" })
           }
         >
-          {last ? "Finish and generate Memory" : "Next concept"}
+          {last ? m.nextProblem.finishMemory : m.nextProblem.nextConcept}
         </Button>
       </div>
       <details>
-        <summary>More practice options</summary>
+        <summary>{m.nextProblem.morePractice}</summary>
         <div className="stack">
           {uncertain && (
             <div className="cl-row">
@@ -68,7 +66,7 @@ export function NextProblem({ room, userId, act }: StageProps) {
                 variant="secondary"
                 onClick={() => act({ op: "revisit", method: "AI" })}
               >
-                Explain differently
+                {m.nextProblem.explainDifferently}
               </Button>
               {!solo && (
                 <Button
@@ -76,35 +74,33 @@ export function NextProblem({ room, userId, act }: StageProps) {
                   variant="secondary"
                   onClick={() => act({ op: "revisit", method: "Peer" })}
                 >
-                  Ask a partner
+                  {m.nextProblem.askPartner}
                 </Button>
               )}
             </div>
           )}
           <FormatPicker value={format} onChange={setFormat} />
           <div className="group">
-            <p className="small">Practice the same skill with a new problem.</p>
+            <p className="small">{m.nextProblem.practiceHint}</p>
             <div>
               <Button
                 disabled={busy}
                 variant="secondary"
                 onClick={() => request("Practice")}
               >
-                Another problem
+                {m.nextProblem.anotherProblem}
               </Button>
             </div>
           </div>
           <div className="group">
-            <p className="small">
-              Check whether you can apply the idea in a different setting.
-            </p>
+            <p className="small">{m.nextProblem.verifyHint}</p>
             <div>
               <Button
                 disabled={busy}
                 variant="secondary"
                 onClick={() => request("Verification")}
               >
-                Verify understanding
+                {m.nextProblem.verifyUnderstanding}
               </Button>
             </div>
           </div>
@@ -114,18 +110,16 @@ export function NextProblem({ room, userId, act }: StageProps) {
         <Dialog
           title={
             last
-              ? "Finish with open questions?"
-              : "Move on with open questions?"
+              ? m.nextProblem.confirmFinishTitle
+              : m.nextProblem.confirmMoveTitle
           }
           onDismiss={() => setConfirm(false)}
         >
-          <p>
-            {solo
-              ? "You can stay on this concept and practice before moving on."
-              : "Someone still needs help. You can stay on this concept and practice together."}
-          </p>
+          <p>{solo ? m.nextProblem.confirmSolo : m.nextProblem.confirmGroup}</p>
           <div className="cl-row">
-            <Button onClick={() => setConfirm(false)}>Keep practicing</Button>
+            <Button onClick={() => setConfirm(false)}>
+              {m.nextProblem.keepPracticing}
+            </Button>
             <Button
               variant="secondary"
               onClick={() => {
@@ -133,7 +127,7 @@ export function NextProblem({ room, userId, act }: StageProps) {
                 void act({ op: "advance", override: true });
               }}
             >
-              Continue anyway
+              {m.nextProblem.continueAnyway}
             </Button>
           </div>
         </Dialog>

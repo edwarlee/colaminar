@@ -53,7 +53,10 @@ export function nextStep(room: Pick<StudyRoom, "phase" | "idx" | "plan">) {
     case "COMPREHENSION_CHECK":
       if (idx + 1 === room.plan.concepts.length)
         return { phase: "SYNTHESIZING_MEMORY", idx } as const;
-      return { phase: "CONCEPT_INTRO", idx: idx + 1 } as const;
+      return {
+        phase: room.plan.solo ? "DIAGNOSTIC_SUBMIT" : "CONCEPT_INTRO",
+        idx: idx + 1,
+      } as const;
     case "SYNTHESIZING_MEMORY":
     case "COMPLETED":
       return staleRoom();
@@ -62,8 +65,13 @@ export function nextStep(room: Pick<StudyRoom, "phase" | "idx" | "plan">) {
 
 export async function advancePhase(db: DB, room: StudyRoom, override = false) {
   const next = nextStep(room);
+  const openingNextProblem =
+    next.phase === "CONCEPT_INTRO" ||
+    (next.phase === "DIAGNOSTIC_SUBMIT" &&
+      room.phase === "COMPREHENSION_CHECK");
   if (
     next.phase === "DIAGNOSTIC_SUBMIT" &&
+    !openingNextProblem &&
     !hasUsableProblem(room.plan.concepts[next.idx])
   )
     throw new Problem(
@@ -72,9 +80,10 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
   if (next.phase === "SYNTHESIZING_MEMORY")
     return finishSession(db, room, true, override);
   if (next.phase === "REVIEW") return startReview(db, room);
-  if (next.phase === "CONCEPT_INTRO") {
+  if (openingNextProblem) {
     let score: number | undefined;
-    return withGeneration(
+    let updated: StudyRoom | undefined;
+    await withGeneration(
       db,
       room,
       "Preparing the next problem",
@@ -97,7 +106,7 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
             )));
         if (generated) plan.concepts[next.idx] = generated.concept;
         if (room.phase === "LOBBY") plan.startedAt = Date.now();
-        await db.transaction((tx) =>
+        updated = await db.transaction((tx) =>
           transition(tx, active, next.phase, {
             answerKeys: keysForPlan(plan, active.answerKeys, generated),
             idx: next.idx,
@@ -111,6 +120,9 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
           score = await readiness(tx, room, override);
       },
     );
+    if (updated?.phase === "DIAGNOSTIC_SUBMIT")
+      later(() => prepareNext(db, updated!), "Question preparation");
+    return;
   }
   const updated = await db.transaction((tx) =>
     transition(tx, room, next.phase),
@@ -224,12 +236,21 @@ export async function changeAgenda(
         plan.concepts.splice(room.idx + 1, 0, generated.concept);
       }
       const updated = await db.transaction((tx) =>
-        transition(tx, active, replace ? room.phase : "CONCEPT_INTRO", {
-          plan,
-          answerKeys: keysForPlan(plan, active.answerKeys, generated),
-          idx: replace ? room.idx : room.idx + 1,
-          spotlight: null,
-        }),
+        transition(
+          tx,
+          active,
+          replace
+            ? room.phase
+            : active.plan.solo
+              ? "DIAGNOSTIC_SUBMIT"
+              : "CONCEPT_INTRO",
+          {
+            plan,
+            answerKeys: keysForPlan(plan, active.answerKeys, generated),
+            idx: replace ? room.idx : room.idx + 1,
+            spotlight: null,
+          },
+        ),
       );
       if (updated.phase === "LOBBY")
         later(() => prepareNext(db, updated), "First question preparation");

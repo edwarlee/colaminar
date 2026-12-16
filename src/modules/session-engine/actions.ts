@@ -87,8 +87,9 @@ export async function runRoomCommand(
       await applyStudyCommand(db, room, me.id, command, body.version);
       // A new concept closes the previous discussion. Summarize it without delaying the room.
       if (
-        (command.op === "advance" && room.phase === "COMPREHENSION_CHECK") ||
-        (command.op === "problem" && command.kind !== "Replace")
+        !room.plan.solo &&
+        ((command.op === "advance" && room.phase === "COMPREHENSION_CHECK") ||
+          (command.op === "problem" && command.kind !== "Replace"))
       )
         later(() => summarizeDiscussion(db, room.id));
       break;
@@ -96,23 +97,32 @@ export async function runRoomCommand(
       await sendChat(db, room, me.id, command.text, command.replyTo);
       break;
     case "nudge":
+      if (room.plan.solo) break;
       await maybeNudge(db, room);
       break;
     case "voice-token":
+      if (room.plan.solo)
+        throw new Problem("Voice is disabled in individual mode.", 400);
       return voiceToken(room.id, me);
     case "stt":
+      if (room.plan.solo)
+        throw new Problem("Transcription is disabled in individual mode.", 400);
       return enableTranscription(db, participant);
     case "remove":
     case "lock":
       await moderate(db, room, me.id, command);
       break;
     case "language":
+      if (room.plan.solo)
+        throw new Problem("Voice is disabled in individual mode.", 400);
       await changeLanguage(db, room, me.id, command.language);
       break;
     case "voice":
     case "signal":
     case "stop-stt":
     case "utterance":
+      if (room.plan.solo)
+        throw new Problem("Voice and transcription are disabled in individual mode.", 400);
       await updateVoice(db, room, participant, command);
       break;
     default:

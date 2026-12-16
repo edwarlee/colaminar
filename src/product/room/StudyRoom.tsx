@@ -112,7 +112,7 @@ function Elapsed({ started, label }: { started: number; label: string }) {
 }
 
 function Workspace({ code, me }: { code: string; me: Profile }) {
-  const { run, notify, busy } = useApp();
+  const { run, notify, busy, pause } = useApp();
   const { m } = useI18n();
   const { room, disconnected, act, sendChat, manage, progress } = useRoom(
     code,
@@ -128,7 +128,8 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
   const soloInit = useRef<string | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [unread, setUnread] = useState(0);
-  // In individual (solo) mode, start with sidebars hidden for a focused layout.
+  // In individual (solo) mode, start with sidebars hidden and pause wallpaper motion for calm focus.
+  const isSolo = !!room?.plan.solo;
   useEffect(() => {
     if (!room || soloInit.current === room.id) return;
     soloInit.current = room.id;
@@ -137,6 +138,11 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       setChatHidden(true);
     }
   }, [room]);
+  useEffect(() => {
+    if (!isSolo) return;
+    pause(true);
+    return () => pause(false);
+  }, [isSolo, pause]);
   // Reserve the actual dock height as speech controls wrap and model status changes.
   useEffect(() => {
     const toolbar = dock.current;
@@ -215,10 +221,17 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
   const showChatDesktop = !compact && !chatHidden;
   const speaker = room.members.find((member) => member.voice === "speaking");
   return (
-    <main className="workspace stack">
+    <main
+      className="workspace stack"
+      data-solo={soloRoom ? "true" : undefined}
+      data-chat-open={showChatDesktop ? "true" : "false"}
+    >
       <section
-        className={glass("frosted") + " room-head between"}
-        {...specularProps()}
+        className={
+          (soloRoom ? "solo-head" : glass("frosted") + " room-head") +
+          " between"
+        }
+        {...(soloRoom ? {} : specularProps())}
       >
         <div className="room-head-info">
           <h1>{room.title}</h1>
@@ -229,15 +242,10 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                 label={m.room.elapsedLabel}
               />
             )}
-            {showControls && (
+            {!soloRoom && showControls && (
               <span className="meta-pill meta-pill-accent">
-                {soloRoom && room.phase === "DIAGNOSTIC_SUBMIT"
-                  ? m.stage.answerStep
-                  : m.phases[room.phase]}
+                {m.phases[room.phase]}
               </span>
-            )}
-            {soloRoom && (
-              <span className="meta-pill">{m.room.individualBadge}</span>
             )}
             {collapsible && (
               <Button
@@ -251,7 +259,8 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                 <ChevronDown size={15} />
               </Button>
             )}
-            {showControls &&
+            {!soloRoom &&
+              showControls &&
               tags.map((tag) => (
                 <span className="meta-pill" key={tag}>
                   {tag}

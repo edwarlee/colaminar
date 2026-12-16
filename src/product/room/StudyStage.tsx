@@ -139,13 +139,9 @@ export function StudyStage(props: CheckProps) {
         <div className="phase-light" aria-hidden />
       )}
       <div className="stage-top phase-heading">
-        <div className="stage-bar">
-          <PhaseRail room={room} />
-          <div className="stage-badges">
-            <span className="meta-pill">
-              {m.modes[room.plan.mode ?? "Learn"]}
-            </span>
-            <span className="meta-pill">
+        {room.plan.solo ? (
+          <div className="stage-bar solo-stage-bar">
+            <span className="small">
               {m.stage.problemOf(
                 m.stage.problemKind[kindKey] ?? kindKey,
                 room.index + 1,
@@ -153,7 +149,23 @@ export function StudyStage(props: CheckProps) {
               )}
             </span>
           </div>
-        </div>
+        ) : (
+          <div className="stage-bar">
+            <PhaseRail room={room} />
+            <div className="stage-badges">
+              <span className="meta-pill">
+                {m.modes[room.plan.mode ?? "Learn"]}
+              </span>
+              <span className="meta-pill">
+                {m.stage.problemOf(
+                  m.stage.problemKind[kindKey] ?? kindKey,
+                  room.index + 1,
+                  room.plan.concepts.length,
+                )}
+              </span>
+            </div>
+          </div>
+        )}
         <div className="phase-track" aria-hidden>
           {room.plan.concepts.map((_, i) => (
             <span

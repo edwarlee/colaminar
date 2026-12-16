@@ -62,7 +62,7 @@ const en = {
     titleSolo: "Start a solo session",
     leadGroup: (max: number) => `Private room, up to ${max} students.`,
     leadSolo:
-      "Just you — no lobby, voice or invite code. Jump straight into the first problem.",
+      "Minimalist focus mode — no lobby, voice, transcription or sidebars.",
     displayName: "Display name",
     displayNamePlaceholder: "Your name",
     topicLabel: "What do you want to study?",
@@ -70,7 +70,8 @@ const en = {
     whoLabel: "Who is studying?",
     whoGroupDesc:
       "Study live with peers via chat, voice and peer explanations.",
-    whoSoloDesc: "Simpler solo workspace with sidebars hidden by default.",
+    whoSoloDesc:
+      "Distraction-free focus mode without voice, transcription or sidebars.",
     group: "Group",
     individual: "Individual",
     modeLabel: "Study mode",
@@ -551,7 +552,7 @@ const de: Messages = {
     titleSolo: "Einzelsession starten",
     leadGroup: (max: number) => `Privater Raum für bis zu ${max} Lernende.`,
     leadSolo:
-      "Nur für dich – ohne Lobby, Sprachchat oder Einladungscode. Starte direkt mit der ersten Aufgabe.",
+      "Minimalistischer Fokus-Modus – ohne Lobby, Sprachchat, Transkription und Seitenleisten.",
     displayName: "Anzeigename",
     displayNamePlaceholder: "Dein Name",
     topicLabel: "Was möchtest du lernen?",
@@ -560,7 +561,7 @@ const de: Messages = {
     whoGroupDesc:
       "Lerne live in der Gruppe mit Chat, Sprachchat und Peer-Erklärungen.",
     whoSoloDesc:
-      "Einfacher Einzelmodus mit standardmäßig ausgeblendeten Seitenleisten.",
+      "Minimalistischer Fokus-Modus ohne Sprachchat, Transkription und Seitenleisten.",
     group: "Gruppe",
     individual: "Allein",
     modeLabel: "Lernmodus",

@@ -10,7 +10,7 @@ import { identity, localAuth } from "@/modules/identity";
 import { archive, memoryDetail } from "@/modules/memory/archive";
 import { updateAccount, eraseAccount } from "@/modules/account";
 import { createRoom, joinRoom } from "@/modules/session-engine/rooms";
-import { usageFor } from "@/modules/session-engine/activity";
+import { siteUsage, usageFor } from "@/modules/session-engine/activity";
 import { runRoomCommand } from "@/modules/session-engine/actions";
 import { readPages, selectMaterial } from "@/modules/material";
 export const maxDuration = 150;
@@ -119,6 +119,10 @@ async function handle(req: Request, ctx: Context) {
     if (me.guest) throw new Problem("Unavailable.", 404);
     await eraseAccount(db, me);
     return {};
+  }
+  if (route === "usage" && code === "site" && segments.length === 2) {
+    rateLimit("usage:site:" + clientIp(req), 30, 60_000);
+    return siteUsage(await database());
   }
   if (route === "config" && segments.length === 1) return config;
   const db = await database(),

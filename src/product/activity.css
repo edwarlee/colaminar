@@ -219,3 +219,18 @@
     grid-template-columns: 1fr;
   }
 }
+
+.activity-log .activity-tokens time {
+  font-size: 12px;
+}
+.activity-log .usage-stats {
+  gap: 8px 12px;
+}
+@media (max-width: 520px) {
+  .usage-stats > div {
+    flex-basis: 44%;
+  }
+  .usage-hero .usage-stats > div:last-child {
+    flex-basis: 100%;
+  }
+}

@@ -797,6 +797,7 @@ test("AI activity shows response measurements in a compact German room", async (
           model: "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
           ms: 1234,
           input: 587,
+          thinking: null,
           output: null,
           at: Date.now(),
         },
@@ -833,6 +834,9 @@ test("AI usage page totals session tokens and shows models and tasks", async ({
 }) => {
   await page.goto("/");
   expect((await call(page, "usage")).status()).toBe(401);
+  await page.getByRole("link", { name: "View AI usage" }).click();
+  await expect(page.getByText("No AI responses recorded yet.")).toBeVisible();
+  expect((await call(page, "usage/site")).ok()).toBeTruthy();
   await call(page, "auth", { action: "guest", name: "Guest" });
   await page.goto("/usage");
   await expect(page.getByText("No AI responses recorded yet.")).toBeVisible();
@@ -841,6 +845,8 @@ test("AI usage page totals session tokens and shows models and tasks", async ({
     input: 1123,
     output: 523,
     tokens: 1646,
+    thinking: 97,
+    thinkingReports: 2,
     partial: false,
   };
   await page.route("**/api/usage", (route) =>
@@ -853,14 +859,18 @@ test("AI usage page totals session tokens and shows models and tasks", async ({
       },
     }),
   );
-  await button(page, "Refresh usage").click();
+  await button(page, "My sessions").click();
   await expect(page.locator(".usage-total strong")).toHaveText("1,646");
   await expect(page.locator(".usage-stats dd")).toHaveText([
     "1,123",
     "523",
+    "97",
     "3",
     "2",
   ]);
+  await expect(
+    page.getByText(/Thinking counts available for 2 of 3/),
+  ).toBeVisible();
   await expect(page.getByText("Session planning")).toBeVisible();
   await expect(
     page.getByText("Qwen/Qwen3-30B-A3B-Instruct-2507"),

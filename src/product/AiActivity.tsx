@@ -108,7 +108,7 @@ function ActivityLog({ code, history }: Source) {
       ) : null}
       {!!calls?.length && (
         <ol className={glass("clear") + " activity-calls"} {...specularProps()}>
-          {calls.map(({ stage, model, ms, input, output, at }, i) => (
+          {calls.map(({ stage, model, ms, input, output, thinking, at }, i) => (
             <li key={at + "-" + i}>
               <div className="activity-line">
                 <strong>{copy.stages[stage]}</strong>
@@ -124,6 +124,9 @@ function ActivityLog({ code, history }: Source) {
                 </span>
                 <span>
                   {copy.output} <b>{count(output)}</b>
+                </span>
+                <span>
+                  {copy.thinking} <b>{count(thinking ?? null)}</b>
                 </span>
                 <time dateTime={new Date(at).toISOString()}>
                   {time.format(at)}

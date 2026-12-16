@@ -287,6 +287,14 @@
   max-width: 48ch;
 }
 
+.study .home-usage {
+  border-radius: var(--round);
+  color: var(--active);
+  font-weight: 600;
+  min-height: 44px;
+  margin-top: 4px;
+}
+
 /* Single gleaming Clear Liquid Glass Entry Console */
 .study .entry-console {
   width: min(100%, 780px);

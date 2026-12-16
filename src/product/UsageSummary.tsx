@@ -52,6 +52,10 @@ export function UsageSummary({
           <dd>{count(usage.output)}</dd>
         </div>
         <div>
+          <dt>{copy.thinking}</dt>
+          <dd>{count(usage.thinking)}</dd>
+        </div>
+        <div>
           <dt>{copy.requests}</dt>
           <dd>{count(usage.requests)}</dd>
         </div>
@@ -62,6 +66,13 @@ export function UsageSummary({
           </div>
         )}
       </dl>
+      {usage.requests > 0 && (
+        <p className="small">
+          {copy.included}{" "}
+          {usage.thinkingReports < usage.requests &&
+            copy.coverage(usage.thinkingReports, usage.requests)}
+        </p>
+      )}
       {usage.partial && <p className="small">{copy.partial}</p>}
     </div>
   );

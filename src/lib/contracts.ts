@@ -215,6 +215,7 @@ export const aiCall = z.object({
   ms: z.number().int().nonnegative(),
   input: z.number().int().nonnegative().nullable(),
   output: z.number().int().nonnegative().nullable(),
+  thinking: z.number().int().nonnegative().nullish(),
   at: z.number().int().nonnegative(),
 });
 export type AiCall = z.infer<typeof aiCall>;

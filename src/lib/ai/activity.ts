@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { z } from "zod";
 import type { AiCall } from "../contracts";
 
 // Each operation (including work scheduled after the response) owns its buffer.
@@ -8,18 +9,29 @@ export function collectCalls<T>(buffer: AiCall[], task: () => Promise<T>) {
   return calls.run(buffer, task);
 }
 
+// The SDK normalizes an omitted reasoning count to zero. Preserve the difference.
+const providerUsage = z.object({
+  completion_tokens_details: z.object({
+    reasoning_tokens: z.number().int().nonnegative(),
+  }),
+});
+
 export function recordCall(
   stage: AiCall["stage"],
   model: string,
   started: number,
-  usage: { inputTokens?: number; outputTokens?: number },
+  usage: { inputTokens?: number; outputTokens?: number; raw?: unknown },
 ) {
+  const details = providerUsage.safeParse(usage.raw);
   calls.getStore()?.push({
     stage,
     model,
     ms: Math.max(0, Math.round(performance.now() - started)),
     input: usage.inputTokens ?? null,
     output: usage.outputTokens ?? null,
+    thinking: details.success
+      ? details.data.completion_tokens_details.reasoning_tokens
+      : null,
     at: Date.now(),
   });
 }

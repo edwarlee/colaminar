@@ -340,7 +340,7 @@ async function verify() {
   const [archived] = await archive(db, { ...student, guest: false }, [
     memory.id,
   ]);
-  const { trackCalls, usageFor } =
+  const { trackCalls, usageFor, siteUsage } =
     await import("../src/modules/session-engine/activity");
   const { recordCall } = await import("../src/lib/ai/activity");
   const { runRoomCommand } =
@@ -354,6 +354,12 @@ async function verify() {
           await Promise.resolve();
           recordCall("hint", "private-" + i, performance.now(), {
             inputTokens: 0,
+            ...(i === 0
+              ? {
+                  outputTokens: 20,
+                  raw: { completion_tokens_details: { reasoning_tokens: 12 } },
+                }
+              : {}),
           });
         },
         id,
@@ -390,6 +396,8 @@ async function verify() {
     input: 2,
     output: 2,
     tokens: 4,
+    thinking: null,
+    thinkingReports: 0,
     partial: true,
   });
   assert.deepEqual(
@@ -397,6 +405,25 @@ async function verify() {
     ["fast", "private-1"],
   );
   assert.equal((await usageFor(db, crypto.randomUUID())).total.requests, 0);
+  const site = await siteUsage(db);
+  assert.equal(site.total.requests, 3);
+  assert.equal(site.sessions, 1);
+  assert.equal(site.total.tokens, 24);
+  assert.equal(site.total.thinking, 12);
+  assert.equal(site.total.thinkingReports, 1);
+  assert.equal(
+    site.models.find((m) => m.model === "private-0")?.usage.thinking,
+    12,
+  );
+  assert.equal(site.models.length, 3);
+  assert.equal(
+    site.tasks.reduce((n, t) => n + t.requests, 0),
+    3,
+  );
+  assert.ok(
+    !JSON.stringify(site).includes(r.id) &&
+      !ids.some((id) => JSON.stringify(site).includes(id)),
+  );
   assert.equal(archived.discussion?.concepts[0].grasp, "partial");
   assert.doesNotMatch(JSON.stringify(archived), /solid/);
   // Classmates' permanent user IDs are masked in archived peer_explanations.

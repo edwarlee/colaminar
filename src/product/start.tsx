@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Plus, FileText, BookOpen, Upload, X } from "lucide-react";
+import { Activity, ArrowRight, Plus, FileText, BookOpen, Upload, X } from "lucide-react";
 import { useState, useEffect, useId } from "react";
 import { Lens } from "./Lens";
 import { Progress } from "./Progress";
@@ -56,6 +56,11 @@ export function Home() {
         <Lens />
         <h1>{m.home.heading}</h1>
         <p className="home-lead">{m.home.lead}</p>
+        <Link href="/usage" className={glass("frosted") + " cl-button home-usage"} {...specularProps()}>
+          <Activity size={18} aria-hidden />
+          {m.activity.view}
+          <ArrowRight size={16} aria-hidden />
+        </Link>
       </section>
 
       <section

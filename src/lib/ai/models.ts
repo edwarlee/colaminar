@@ -234,8 +234,8 @@ export async function* reply(context: unknown, topic: string) {
   const start = performance.now();
   const result = streamText({
     model: selected,
-    onFinish({ totalUsage }) {
-      recordCall("hint", selected.modelId, start, totalUsage);
+    onEnd({ usage }) {
+      recordCall("hint", selected.modelId, start, usage);
     },
     maxOutputTokens: budgets.hint.tokens,
     system: prompts.system,

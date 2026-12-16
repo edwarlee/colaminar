@@ -1,6 +1,6 @@
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { DB } from "@/db";
-import { summarizeCalls, type UsageReport } from "@/lib/usage";
+import { usageTotals, type UsageReport } from "@/lib/usage";
 import {
   events,
   links,
@@ -80,34 +80,58 @@ export async function usageFor(db: DB, viewer: string): Promise<UsageReport> {
     .from(links)
     .innerJoin(memories, eq(memories.id, links.memory))
     .where(eq(links.user, viewer));
+  return aggregateUsage(
+    db,
+    and(
+      visibleCalls(viewer),
+      or(inArray(events.room, joined), inArray(events.room, saved)),
+    ),
+  );
+}
+
+// Public report: group in PostgreSQL so no user, room or individual request leaves the database.
+export function siteUsage(db: DB) {
+  return aggregateUsage(db, eq(events.type, "model_call"));
+}
+
+async function aggregateUsage(
+  db: DB,
+  filter: ReturnType<typeof and>,
+): Promise<UsageReport> {
+  const model = sql<string | null>`${events.payload}->>'model'`;
+  const stage = sql<AiCall["stage"] | null>`${events.payload}->>'stage'`;
   const rows = await db
-    .select({ room: events.room, payload: events.payload })
+    .select({
+      model,
+      stage,
+      sessions: sql<number>`count(distinct ${events.room})::int`,
+      requests: sql<number>`count(*)::int`,
+      input: sql<
+        number | null
+      >`sum((${events.payload}->>'input')::bigint)`.mapWith(Number),
+      output: sql<
+        number | null
+      >`sum((${events.payload}->>'output')::bigint)`.mapWith(Number),
+      thinking: sql<
+        number | null
+      >`sum((${events.payload}->>'thinking')::bigint)`.mapWith(Number),
+      thinkingReports: sql<number>`count(${events.payload}->>'thinking')::int`,
+      partial: sql<boolean>`count(${events.payload}->>'input') < count(*) or count(${events.payload}->>'output') < count(*)`,
+    })
     .from(events)
-    .where(
-      and(
-        visibleCalls(viewer),
-        or(inArray(events.room, joined), inArray(events.room, saved)),
-      ),
-    );
-  const sessions = new Set<string>();
-  const calls: AiCall[] = [];
-  for (const row of rows) {
-    const call = aiCall.safeParse(row.payload);
-    if (!call.success) continue;
-    sessions.add(row.room);
-    calls.push(call.data);
+    .where(filter)
+    .groupBy(sql`grouping sets ((), (${model}), (${stage}))`);
+  const models: UsageReport["models"] = [];
+  const tasks: UsageReport["tasks"] = [];
+  let summary;
+  for (const { model, stage, sessions, ...counts } of rows) {
+    if (model) models.push({ model, usage: usageTotals(counts) });
+    else if (stage) tasks.push({ stage, requests: counts.requests });
+    else summary = { sessions, total: usageTotals(counts) };
   }
-  const models = Array.from(
-    Map.groupBy(calls, (call) => call.model),
-    ([model, group]) => ({ model, usage: summarizeCalls(group) }),
-  );
-  const tasks = Array.from(
-    Map.groupBy(calls, (call) => call.stage),
-    ([stage, group]) => ({ stage, requests: group.length }),
-  );
+  if (!summary) throw new Error("Missing usage totals");
   return {
-    total: summarizeCalls(calls),
-    sessions: sessions.size,
+    ...summary,
     models: models.sort(
       (a, b) => (b.usage.tokens ?? 0) - (a.usage.tokens ?? 0),
     ),

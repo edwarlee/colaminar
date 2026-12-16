@@ -88,7 +88,12 @@ test("prepare a private verified question during submission and consume it only 
       created: 1,
       model: "reasoning",
       object: "chat.completion",
-      usage: { prompt_tokens: 43, completion_tokens: 17, total_tokens: 60 },
+      usage: {
+        prompt_tokens: 43,
+        completion_tokens: 17,
+        total_tokens: 60,
+        completion_tokens_details: { reasoning_tokens: calls === 1 ? 0 : 12 },
+      },
       choices: [
         {
           index: 0,
@@ -121,6 +126,11 @@ test("prepare a private verified question during submission and consume it only 
     history.map((call) => call.stage),
     ["verify", "draft"],
   );
+  const { summarizeCalls } = await import("@/lib/usage");
+  const totals = summarizeCalls(history);
+  assert.equal(totals.thinking, 12);
+  assert.equal(totals.thinkingReports, 2);
+  assert.equal(totals.tokens, 120);
   for (const call of history) {
     assert.equal(call.model, "reasoning");
     assert.equal(call.input, 43);

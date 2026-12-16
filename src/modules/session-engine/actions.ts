@@ -1,3 +1,4 @@
+import { activityFor, trackCalls } from "./activity";
 import type { DB } from "@/db";
 import type { StudyRoom } from "@/db/schema";
 import { Problem, type Profile } from "@/lib/contracts";
@@ -72,6 +73,8 @@ export async function runRoomCommand(
   }
   const command = result.data;
   switch (command.op) {
+    case "activity":
+      return activityFor(db, room.id, me.id);
     case "view":
       return roomSnapshot(db, room, me, command.after);
     case "agenda":
@@ -84,7 +87,12 @@ export async function runRoomCommand(
     case "end":
     case "answer":
     case "check":
-      await applyStudyCommand(db, room, me.id, command, body.version);
+      await trackCalls(
+        db,
+        room,
+        () => applyStudyCommand(db, room, me.id, command, body.version),
+        command.op === "followup" || command.op === "revise" ? me.id : null,
+      );
       // A new concept closes the previous discussion. Summarize it without delaying the room.
       if (
         !room.plan.solo &&
@@ -94,11 +102,13 @@ export async function runRoomCommand(
         later(() => summarizeDiscussion(db, room.id));
       break;
     case "chat":
-      await sendChat(db, room, me.id, command.text, command.replyTo);
+      await trackCalls(db, room, () =>
+        sendChat(db, room, me.id, command.text, command.replyTo),
+      );
       break;
     case "nudge":
       if (room.plan.solo) break;
-      await maybeNudge(db, room);
+      await trackCalls(db, room, () => maybeNudge(db, room));
       break;
     case "voice-token":
       if (room.plan.solo)
@@ -122,7 +132,10 @@ export async function runRoomCommand(
     case "stop-stt":
     case "utterance":
       if (room.plan.solo)
-        throw new Problem("Voice and transcription are disabled in individual mode.", 400);
+        throw new Problem(
+          "Voice and transcription are disabled in individual mode.",
+          400,
+        );
       await updateVoice(db, room, participant, command);
       break;
     default:

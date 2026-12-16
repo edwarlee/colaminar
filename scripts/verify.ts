@@ -195,7 +195,8 @@ async function verify() {
     discussionInsights,
     forgetSpeaker,
   } = await import("../src/modules/session-engine/discussion");
-  const { archive } = await import("../src/modules/memory/archive");
+  const { archive, memoryDetail } =
+    await import("../src/modules/memory/archive");
   await db
     .update(participants)
     .set({ stt: true, voice: "live" })
@@ -339,6 +340,48 @@ async function verify() {
   const [archived] = await archive(db, { ...student, guest: false }, [
     memory.id,
   ]);
+  const { trackCalls } = await import("../src/modules/session-engine/activity");
+  const { recordCall } = await import("../src/lib/ai/activity");
+  const { runRoomCommand } =
+    await import("../src/modules/session-engine/actions");
+  await Promise.all(
+    ids.map((id, i) =>
+      trackCalls(
+        db,
+        reviewed,
+        async () => {
+          await Promise.resolve();
+          recordCall("hint", "private-" + i, performance.now(), {
+            inputTokens: 0,
+          });
+        },
+        id,
+      ),
+    ),
+  );
+  const live = await runRoomCommand(db, student, r.code, "activity", {});
+  assert.ok(Array.isArray(live));
+  assert.deepEqual(
+    live.map((call) => call.model),
+    ["private-1", "fast"],
+  );
+  assert.equal(live[0].output, null);
+  assert.equal(live[0].input, 0);
+  assert.equal(live[1].input, 2);
+  assert.equal(live[1].output, 2);
+  await assert.rejects(
+    runRoomCommand(
+      db,
+      { ...student, id: crypto.randomUUID() },
+      r.code,
+      "activity",
+      {},
+    ),
+    /Join the room/,
+  );
+  const [detail] = await memoryDetail(db, student, memory.id);
+  assert.deepEqual(detail.activity, live);
+  assert.equal(archived.activity, undefined);
   assert.equal(archived.discussion?.concepts[0].grasp, "partial");
   assert.doesNotMatch(JSON.stringify(archived), /solid/);
   // Classmates' permanent user IDs are masked in archived peer_explanations.

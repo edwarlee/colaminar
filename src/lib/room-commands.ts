@@ -7,6 +7,7 @@ import { speechLanguage } from "./speech";
 // The room hook adds the observed version to study actions before sending them.
 const messageText = z.string().trim().min(1).max(textLimits.message);
 export const roomCommand = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("activity") }),
   z.object({
     op: z.literal("view"),
     after: z.number().int().nonnegative().default(0),

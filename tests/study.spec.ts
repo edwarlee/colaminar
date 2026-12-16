@@ -631,6 +631,11 @@ test("solo multiple choice goes straight to feedback and check-in, even after an
   expect(record.reviews.c1.answer).toBe("Repeat the definition");
   expect(record.summary).not.toHaveProperty("reviews");
   await page.goto("/memory/" + completed.memoryId);
+  await button(page, "AI activity").click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "No AI responses recorded",
+  );
+  await page.keyboard.press("Escape");
   await page.locator(".memory-disclosure summary").first().click();
   await expect(
     page.locator('.answers [data-result="Incorrect"]'),
@@ -745,4 +750,53 @@ test("the home page shows the deployment and release in the footer", async ({
     await expect(release).toBeFocused();
     await page.unroute("**/api/config");
   }
+});
+
+test("AI activity shows response measurements in a compact German room", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/");
+  await call(page, "auth", { action: "guest", name: "Guest" });
+  const created = await page.request.post("/api/rooms", {
+    headers,
+    multipart: { topic: "Mechanics", solo: "1" },
+  });
+  const { code } = await created.json();
+  expect(
+    await (await call(page, "rooms/" + code + "/activity")).json(),
+  ).toEqual([]);
+  await page.route("**/rooms/*/activity", (route) =>
+    route.fulfill({
+      json: [
+        {
+          stage: "verify",
+          model: "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+          ms: 1234,
+          input: 587,
+          output: null,
+          at: Date.now(),
+        },
+      ],
+    }),
+  );
+  await page.evaluate(() => localStorage.setItem("colaminar.locale.v1", "de"));
+  await page.goto("/rooms/" + code);
+  const trigger = button(page, "KI-Aktivität");
+  await trigger.click();
+  const panel = page.getByRole("dialog", { name: "KI-Aktivität" });
+  await expect(panel).toContainText("Nebius Token Factory");
+  await expect(panel).toContainText("Antwortprüfung");
+  await expect(panel).toContainText(
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+  );
+  await expect(panel).toContainText("1.234 ms");
+  await expect(panel).toContainText("Eingabetokens 587");
+  await expect(panel).toContainText("Ausgabetokens —");
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
 });

@@ -1,3 +1,4 @@
+import { trackCalls } from "./activity";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { DB } from "@/db";
@@ -72,12 +73,14 @@ export async function prepareNext(db: DB, room: StudyRoom) {
   const match = matching(room.id, fingerprint);
   try {
     const index = targetIndex(room);
-    const generated = await makeProblem(
-      room,
-      index,
-      room.plan.concepts[index].format ?? "Auto",
-      undefined,
-      score,
+    const generated = await trackCalls(db, room, () =>
+      makeProblem(
+        room,
+        index,
+        room.plan.concepts[index].format ?? "Auto",
+        undefined,
+        score,
+      ),
     );
     // Update only the original claim. An intervening transition may have removed it.
     await db.update(preparedProblems).set({ generated }).where(match);

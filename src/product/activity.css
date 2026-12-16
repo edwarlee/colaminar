@@ -1,0 +1,110 @@
+.study .activity-trigger {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: var(--round);
+  font-size: var(--caption);
+  color: var(--active);
+  gap: 6px;
+}
+.cl-dialog:has(.activity-log) {
+  width: min(510px, calc(100vw - 24px));
+  --blur: 36px;
+  --sat: 185%;
+}
+.cl-dialog:has(.activity-log) > div {
+  padding: clamp(16px, 4vw, 26px);
+  gap: 10px;
+}
+@media (prefers-reduced-transparency: no-preference) {
+  :root:not([data-solid="true"]) .cl-dialog:has(.activity-log) > div {
+    background:
+      radial-gradient(ellipse 75% 42% at 0% 0%, #59dcff47, transparent),
+      radial-gradient(ellipse 65% 38% at 95% -6%, #ac87ff54, transparent),
+      linear-gradient(
+        124deg,
+        #ffffff17,
+        transparent 38%,
+        #ffffff0f 60%,
+        transparent
+      );
+  }
+}
+.activity-log {
+  display: grid;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.activity-provider,
+.activity-line,
+.activity-tokens,
+.activity-duration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.activity-provider {
+  color: var(--muted);
+  font-size: var(--label);
+}
+.activity-provider strong {
+  color: var(--ink);
+}
+.activity-lens {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  color: white;
+  background:
+    radial-gradient(ellipse 55% 28% at 40% 15%, #ffffffbd, transparent),
+    var(--sweep);
+  box-shadow:
+    inset 0 1px 3px #ffffffed,
+    inset 0 -3px 6px #23255942,
+    0 5px 16px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.activity-calls {
+  list-style: none;
+  padding: 0 clamp(12px, 3vw, 18px);
+  margin: 0;
+  border-radius: var(--radius-lg);
+  min-width: 0;
+  background-color: var(--surface);
+}
+.activity-calls li {
+  padding: 16px 0;
+  display: grid;
+  gap: 7px;
+  font-size: var(--label);
+}
+.activity-calls li + li {
+  border-top: 1px solid var(--line);
+}
+.activity-line {
+  justify-content: space-between;
+}
+.activity-duration {
+  color: var(--active);
+  white-space: nowrap;
+  font-weight: 600;
+  gap: 4px;
+}
+.activity-calls code {
+  font: 12px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.activity-tokens {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--caption);
+  color: var(--muted);
+}
+.activity-tokens b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.activity-tokens time {
+  margin-left: auto;
+}

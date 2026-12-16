@@ -1,5 +1,6 @@
 import { and, eq, inArray, desc } from "drizzle-orm";
 import type { DB } from "@/db";
+import { activityFor } from "../session-engine/activity";
 import { answerKey } from "../session-engine/answer-keys";
 import { memories, links, insights, answers, rooms } from "@/db/schema";
 import { Problem, type Profile, type RecordView } from "@/lib/contracts";
@@ -88,5 +89,10 @@ export async function memoryDetail(db: DB, me: Profile, id: string) {
       revision: evaluation.revision,
     };
   }
-  return [{ ...record, reviews }];
+  const [session] = await db
+    .select({ room: memories.room })
+    .from(memories)
+    .where(eq(memories.id, id));
+  const activity = session ? await activityFor(db, session.room, me.id) : [];
+  return [{ ...record, reviews, activity }];
 }

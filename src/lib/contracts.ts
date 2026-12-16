@@ -199,7 +199,27 @@ export type AnswerReview = {
   correctAnswer?: string;
   revision?: PersonalWork["revision"];
 };
+export const aiCall = z.object({
+  stage: z.enum([
+    "draft",
+    "verify",
+    "grade",
+    "plan",
+    "hint",
+    "memory",
+    "discussion",
+    "revisit",
+    "nudge",
+  ]),
+  model: z.string().min(1),
+  ms: z.number().int().nonnegative(),
+  input: z.number().int().nonnegative().nullable(),
+  output: z.number().int().nonnegative().nullable(),
+  at: z.number().int().nonnegative(),
+});
+export type AiCall = z.infer<typeof aiCall>;
 export type RecordView = {
+  activity?: AiCall[];
   reviews?: Record<string, AnswerReview>;
   id: string;
   date: string;

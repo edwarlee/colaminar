@@ -88,6 +88,7 @@ test("prepare a private verified question during submission and consume it only 
       created: 1,
       model: "reasoning",
       object: "chat.completion",
+      usage: { prompt_tokens: 43, completion_tokens: 17, total_tokens: 60 },
       choices: [
         {
           index: 0,
@@ -114,6 +115,22 @@ test("prepare a private verified question during submission and consume it only 
   release.resolve();
   const result = await preparedNext(db, checking, 1);
   assert.equal(result?.key?.answer, "56");
+  const { activityFor } = await import("@/modules/session-engine/activity");
+  const history = await activityFor(db, room.id, host.id);
+  assert.deepEqual(
+    history.map((call) => call.stage),
+    ["verify", "draft"],
+  );
+  for (const call of history) {
+    assert.equal(call.model, "reasoning");
+    assert.equal(call.input, 43);
+    assert.equal(call.output, 17);
+    assert.ok(call.ms >= 0);
+  }
+  assert.doesNotMatch(
+    JSON.stringify(history),
+    /Secret explanation|product|doubling/,
+  );
   assert.equal(await preparedNext(db, checking, 0.5), undefined);
   const changed = structuredClone(checking);
   changed.plan.concepts[1].difficulty = "hard";

@@ -21,6 +21,29 @@ export function resolveLocale(raw?: string | null): Locale {
 }
 
 const en = {
+  activity: {
+    title: "AI activity",
+    powered: "Powered by",
+    failed: "Couldn’t load AI activity.",
+    retry: "Retry",
+    loading: "Loading activity…",
+    empty: "No AI responses recorded for this session.",
+    input: "Input tokens",
+    output: "Output tokens",
+    duration: "Response time",
+    note: "Times measure each model response on the server. A dash means the provider didn’t report a token count.",
+    stages: {
+      plan: "Session planning",
+      draft: "Question generation",
+      verify: "Answer verification",
+      grade: "Answer review",
+      hint: "AI hint",
+      memory: "Session Memory",
+      discussion: "Discussion summary",
+      revisit: "New explanation",
+      nudge: "Discussion prompt",
+    },
+  },
   releases: {
     title: "Version history",
     entries: [
@@ -533,6 +556,29 @@ const en = {
 export type Messages = typeof en;
 
 const de: Messages = {
+  activity: {
+    title: "KI-Aktivität",
+    powered: "Unterstützt von",
+    failed: "Die KI-Aktivität konnte nicht geladen werden.",
+    retry: "Erneut versuchen",
+    loading: "Aktivität wird geladen…",
+    empty: "Für diese Sitzung wurden keine KI-Antworten aufgezeichnet.",
+    input: "Eingabetokens",
+    output: "Ausgabetokens",
+    duration: "Antwortzeit",
+    note: "Der Server misst die Antwortzeit pro Modellaufruf. Ein Strich bedeutet, dass der Anbieter keine Tokenanzahl gemeldet hat.",
+    stages: {
+      plan: "Sitzungsplanung",
+      draft: "Aufgabenerstellung",
+      verify: "Antwortprüfung",
+      grade: "Antwortbewertung",
+      hint: "KI-Hinweis",
+      memory: "Sitzungszusammenfassung",
+      discussion: "Gesprächszusammenfassung",
+      revisit: "Neue Erklärung",
+      nudge: "Gesprächsimpuls",
+    },
+  },
   releases: {
     title: "Versionsverlauf",
     entries: [

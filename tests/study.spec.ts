@@ -44,7 +44,30 @@ test("problem count, full-stage preparation, elapsed time and lettered choices",
   await expect(letters).toHaveText(["A", "B", "C", "D"]);
   await expect(page.getByText(/Preview only/)).toBeVisible();
   await expect(panel.locator(".phase-rail li")).toHaveCount(3);
-  await button(page, "Open private answers").click();
+  const open = button(page, "Open private answers");
+  const width = await open.evaluate((el) => getComputedStyle(el).width);
+  const opening = Promise.withResolvers<void>();
+  await page.route(
+    "**/rooms/*/advance",
+    async (route) => {
+      await opening.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await open.click();
+  await expect(open).toBeDisabled();
+  await expect(page.locator('button[aria-busy="true"]')).toHaveCount(1);
+  await expect(open).toHaveCSS("width", width);
+  const loader = open.locator(".cl-button-loader");
+  const animation = () =>
+    loader.evaluate((el) => getComputedStyle(el, "::after").animationName);
+  await expect(loader).toBeVisible();
+  expect(await animation()).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(animation).toBe("cl-loading");
+  opening.resolve();
+  await expect(loader).toHaveCount(0);
   await expect(letters).toHaveText(["A", "B", "C", "D"]);
   await page.getByLabel("Check a limiting case").check();
   await expect(
@@ -701,8 +724,25 @@ test("the home page shows the deployment and release in the footer", async ({
     });
     await page.goto("/");
     const release = page.getByRole("contentinfo").locator(".release");
-    await expect(release).toHaveText(new RegExp("^" + deployment + " v"));
+    await expect(release).toHaveText(deployment + " v1.1.0");
     await expect(release).toBeInViewport();
+    const german = deployment === "Production";
+    if (german) await button(page, "Deutsch").click();
+    await release.click();
+    const dialog = page.getByRole("dialog", {
+      name: german ? "Versionsverlauf" : "Version history",
+    });
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
+      "v1.1.0",
+      "v1.0.0",
+    ]);
+    const changes = dialog.getByRole("list").first().getByRole("listitem");
+    await expect(changes).toHaveCount(7);
+    await expect(changes.first()).toContainText(
+      german ? "Allein" : "Individual",
+    );
+    await page.keyboard.press("Escape");
+    await expect(release).toBeFocused();
     await page.unroute("**/api/config");
   }
 });

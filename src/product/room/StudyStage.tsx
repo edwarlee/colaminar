@@ -6,12 +6,11 @@ import { NextProblem } from "./NextProblem";
 import { PersonalFeedback } from "./PersonalFeedback";
 import { Progress } from "../Progress";
 import { roomTiming, textLimits } from "@/lib/config/limits";
-import {
-  phaseLabels,
-  type CheckIn,
-  type Format,
-  type Phase,
-  type RoomView,
+import type {
+  CheckIn,
+  Format,
+  Phase,
+  RoomView,
 } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import {
@@ -23,6 +22,7 @@ import {
 } from "@/design/components";
 import type { StudyCommand } from "@/lib/room-commands";
 import { useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { MathText, RichText } from "../math";
 import { ParticipantAvatar } from "./Participants";
 
@@ -40,16 +40,21 @@ const studyBeats: Phase[] = [
 ];
 
 function PhaseRail({ room }: { room: RoomView }) {
-  const steps = studyBeats.filter(
-    (phase) =>
+  const { m } = useI18n();
+  const soloRoom = !!room.plan.solo;
+  const steps = studyBeats.filter((phase) => {
+    if (soloRoom && phase === "CONCEPT_INTRO" && room.phase !== phase)
+      return false;
+    return (
       phase !== "PEER_EXPLAIN" ||
-      room.members.length > 1 ||
-      room.phase === phase,
-  );
+      (!soloRoom && room.members.length > 1) ||
+      room.phase === phase
+    );
+  });
   const activeIndex = steps.indexOf(room.phase);
   if (activeIndex < 0) return null;
   return (
-    <ul className="phase-rail" aria-label="Study loop progress">
+    <ul className="phase-rail" aria-label={m.stage.studyProgress}>
       {steps.map((beat, index) => {
         const state =
           index < activeIndex
@@ -67,7 +72,11 @@ function PhaseRail({ room }: { room: RoomView }) {
             <span className="phase-step-num" aria-hidden>
               {state === "done" ? <Check size={11} /> : index + 1}
             </span>
-            <span>{phaseLabels[beat]}</span>
+            <span>
+              {soloRoom && beat === "DIAGNOSTIC_SUBMIT"
+                ? m.stage.answerStep
+                : m.phases[beat]}
+            </span>
           </li>
         );
       })}
@@ -78,6 +87,7 @@ function PhaseRail({ room }: { room: RoomView }) {
 type CheckProps = StageProps & { onPendingEdit: (pending: boolean) => void };
 export function StudyStage(props: CheckProps) {
   const { room, userId } = props;
+  const { m } = useI18n();
   const isHost = room.host === userId;
   const concept = room.plan.concepts[room.index];
   const [format, setFormat] = useState<Format>(concept?.format ?? "Auto");
@@ -88,9 +98,9 @@ export function StudyStage(props: CheckProps) {
   if (room.phase === "SYNTHESIZING_MEMORY" || room.phase === "COMPLETED")
     return (
       <>
-        <Progress large label="Creating your session Memory" />
+        <Progress large label={m.stage.creatingMemory} />
         {room.retry && isHost && (
-          <HostAction {...props} title="Retry Memory" op="end" />
+          <HostAction {...props} title={m.stage.retryMemory} op="end" />
         )}
       </>
     );
@@ -110,36 +120,52 @@ export function StudyStage(props: CheckProps) {
         <h2>
           <MathText text={concept.name} />
         </h2>
-        <p role="status">Part of this problem is missing.</p>
+        <p role="status">{m.stage.missingProblem}</p>
         {isHost ? (
           <div>
             <Button disabled={busy} onClick={regenerate}>
-              Regenerate problem
+              {m.stage.regenerateProblem}
             </Button>
           </div>
         ) : (
-          <p className="small">
-            Waiting for the host to regenerate the problem.
-          </p>
+          <p className="small">{m.stage.waitingRegenerate}</p>
         )}
       </>
     );
+  const kindKey = concept.practice ?? "Problem";
   return (
     <>
       {room.phase === "CONCEPT_INTRO" && (
         <div className="phase-light" aria-hidden />
       )}
       <div className="stage-top phase-heading">
-        <div className="stage-bar">
-          <PhaseRail room={room} />
-          <div className="stage-badges">
-            <span className="meta-pill">{room.plan.mode ?? "Learn"}</span>
-            <span className="meta-pill">
-              {concept.practice ?? "Problem"} {room.index + 1} of{" "}
-              {room.plan.concepts.length}
+        {room.plan.solo ? (
+          <div className="stage-bar solo-stage-bar">
+            <span className="small">
+              {m.stage.problemOf(
+                m.stage.problemKind[kindKey] ?? kindKey,
+                room.index + 1,
+                room.plan.concepts.length,
+              )}
             </span>
           </div>
-        </div>
+        ) : (
+          <div className="stage-bar">
+            <PhaseRail room={room} />
+            <div className="stage-badges">
+              <span className="meta-pill">
+                {m.modes[room.plan.mode ?? "Learn"]}
+              </span>
+              <span className="meta-pill">
+                {m.stage.problemOf(
+                  m.stage.problemKind[kindKey] ?? kindKey,
+                  room.index + 1,
+                  room.plan.concepts.length,
+                )}
+              </span>
+            </div>
+          </div>
+        )}
         <div className="phase-track" aria-hidden>
           {room.plan.concepts.map((_, i) => (
             <span
@@ -158,15 +184,16 @@ export function StudyStage(props: CheckProps) {
           <MathText text={concept.name} />
         </h2>
       </div>
-      {room.phase === "CONCEPT_INTRO" && room.plan.mode !== "Exam" && (
-        <RichText text={concept.intro} />
-      )}
+      {(room.phase === "CONCEPT_INTRO" ||
+        (room.plan.solo && room.phase === "DIAGNOSTIC_SUBMIT")) &&
+        room.plan.mode !== "Exam" &&
+        concept.intro && <RichText text={concept.intro} />}
       <RichText className="question" text={concept.question} />
       {room.phase === "CONCEPT_INTRO" && (
         <div className="stack">
           {isHost && (
             <details>
-              <summary>Change problem</summary>
+              <summary>{m.stage.changeProblem}</summary>
               <div className="group">
                 <FormatPicker value={format} onChange={setFormat} />
                 <div>
@@ -175,14 +202,14 @@ export function StudyStage(props: CheckProps) {
                     variant="secondary"
                     onClick={regenerate}
                   >
-                    Regenerate problem
+                    {m.stage.regenerateProblem}
                   </Button>
                 </div>
               </div>
             </details>
           )}
           <div>
-            <HostAction {...props} title="Open private answers" />
+            <HostAction {...props} title={m.stage.openPrivateAnswers} />
           </div>
         </div>
       )}
@@ -190,9 +217,7 @@ export function StudyStage(props: CheckProps) {
         (room.phase !== "DIAGNOSTIC_SUBMIT" || room.answered) && (
           <div className="group">
             {room.phase === "CONCEPT_INTRO" && (
-              <p className="small">
-                Preview only. Choose your answer during the private step.
-              </p>
+              <p className="small">{m.stage.previewOnly}</p>
             )}
             <AnswerChoices
               options={concept.options}
@@ -219,8 +244,9 @@ function HostAction({
   op = "advance",
 }: StageProps & { title: string; op?: "advance" | "end" }) {
   const { busy } = useApp();
+  const { m } = useI18n();
   if (room.host !== userId)
-    return <p className="small">Waiting for the host to continue.</p>;
+    return <p className="small">{m.stage.waitingHost}</p>;
   return (
     <Button disabled={busy} onClick={() => act({ op })}>
       {title}
@@ -246,6 +272,7 @@ function readDraft(key: string): { answer: string; level: number | null } {
 
 function PrivateSubmission({ room, userId, act }: StageProps) {
   const { busy } = useApp();
+  const { m } = useI18n();
   const isHost = room.host === userId;
   const options = room.plan.concepts[room.index].options;
   const key = `colaminar:answer:${userId}:${room.id}:${room.index}:${room.version}`;
@@ -280,6 +307,8 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
             />
           ) : (
             <PrivateAnswer
+              label={room.plan.solo ? m.stage.yourAnswer : m.stage.privateAnswer}
+              hint={room.plan.solo ? "" : m.stage.privateHint}
               value={answer}
               maxLength={textLimits.answer}
               onChange={(e) => setDraft({ answer: e.target.value, level })}
@@ -287,11 +316,16 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
           )}
           <Confidence
             value={level}
+            labels={{
+              legend: m.stage.confidenceLegend,
+              low: m.stage.unsure,
+              high: m.stage.verySure,
+            }}
             onChange={(level) => setDraft({ answer, level })}
           />
           {answer.trim() && !level && (
             <p role="status" className="small">
-              Choose your confidence to submit.
+              {m.stage.chooseConfidence}
             </p>
           )}
           <div>
@@ -301,37 +335,46 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
                 level !== null && act({ op: "answer", level, answer })
               }
             >
-              {busy ? "Saving your answer…" : "Submit privately"}
+              {busy
+                ? m.stage.savingAnswer
+                : room.plan.solo
+                  ? m.stage.submitAnswer
+                  : m.stage.submitPrivately}
             </Button>
           </div>
         </>
       ) : (
         <p role="status">
           {room.submitted === room.members.length
-            ? "All answers saved."
-            : "Your answer is in. Waiting for the rest of the group."}
+            ? m.stage.allAnswersSaved
+            : m.stage.waitingGroupAnswers}
         </p>
       )}
-      <div className="between ruled">
-        <span className="small">
-          {room.submitted}/{room.members.length} submitted
-        </span>
-        {isHost && room.submitted === room.members.length && (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => act({ op: "advance" })}
-          >
-            Retry review
-          </Button>
-        )}
-      </div>
+      {(!room.plan.solo || (isHost && room.submitted === room.members.length)) && (
+        <div className="between ruled">
+          {!room.plan.solo && (
+            <span className="small">
+              {m.stage.submittedCount(room.submitted, room.members.length)}
+            </span>
+          )}
+          {isHost && room.submitted === room.members.length && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => act({ op: "advance" })}
+            >
+              {m.stage.retryReview}
+            </Button>
+          )}
+        </div>
+      )}
     </>
   );
 }
 
 function PeerExplanation({ room, userId, act }: StageProps) {
   const { busy, config } = useApp();
+  const { m } = useI18n();
   const isHost = room.host === userId;
   const solo = room.members.length === 1;
   const speaker = room.members.find(
@@ -341,43 +384,42 @@ function PeerExplanation({ room, userId, act }: StageProps) {
     return isHost ? (
       <div>
         <Button disabled={busy} onClick={() => act({ op: "ready" })}>
-          Ready for check
+          {m.stage.readyForCheck}
         </Button>
       </div>
     ) : null;
   const partnerNames = room.spotlight.partners
-    .map((id) => room.members.find((m) => m.id === id)?.name)
+    .map((id) => room.members.find((member) => member.id === id)?.name)
     .filter(Boolean);
 
   return (
-    <section
-      className="spotlight-panel"
-      aria-label="Peer explanation spotlight"
-    >
+    <section className="spotlight-panel" aria-label={m.stage.spotlightLabel}>
       <div className="spotlight-head speaker-cue">
         {speaker && <ParticipantAvatar member={speaker} />}
         <div className="group">
           <h2>
             {solo
-              ? "Another explanation"
+              ? m.stage.anotherExplanation
               : speaker
                 ? speaker.id === userId
-                  ? "Your turn to explain"
-                  : speaker.name + "’s turn"
-                : "Work it out together"}
+                  ? m.stage.yourTurnExplain
+                  : m.stage.othersTurnExplain(speaker.name)
+                : m.stage.workTogether}
           </h2>
           {!!partnerNames.length && (
-            <p className="small">With {partnerNames.join(", ")}</p>
+            <p className="small">
+              {m.stage.withPartners(partnerNames.join(", "))}
+            </p>
           )}
         </div>
       </div>
       <div className="spotlight-cue">
-        {config.ai && <Facilitator />}
+        {config.ai && <Facilitator label={m.chat.aiFacilitator} />}
         <RichText text={room.spotlight.cue} />
       </div>
       {!!room.spotlight.misconceptions.length && (
         <div className="spotlight-clarify">
-          <h3>Points to clarify</h3>
+          <h3>{m.stage.pointsToClarify}</h3>
           {room.spotlight.misconceptions.map((s, i) => (
             <RichText key={i} text={s} />
           ))}
@@ -386,7 +428,7 @@ function PeerExplanation({ room, userId, act }: StageProps) {
       {(isHost || speaker?.id === userId) && (
         <div>
           <Button disabled={busy} onClick={() => act({ op: "ready" })}>
-            Ready for check
+            {m.stage.readyForCheck}
           </Button>
         </div>
       )}
@@ -396,6 +438,7 @@ function PeerExplanation({ room, userId, act }: StageProps) {
 
 function UnderstandingCheck({ room, userId, act, onPendingEdit }: CheckProps) {
   const { busy } = useApp();
+  const { m } = useI18n();
   const [edit, setEdit] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<CheckIn | null>(null);
@@ -427,7 +470,7 @@ function UnderstandingCheck({ room, userId, act, onPendingEdit }: CheckProps) {
   return (
     <>
       <label className="cl-field">
-        Takeaway (optional)
+        {m.stage.takeawayLabel}
         <input
           className="cl-input"
           value={takeaway}
@@ -436,26 +479,37 @@ function UnderstandingCheck({ room, userId, act, onPendingEdit }: CheckProps) {
             setFailed(null);
           }}
           maxLength={textLimits.takeaway}
-          placeholder="One thing you learned"
+          placeholder={m.stage.takeawayPlaceholder}
         />
       </label>
-      <Comprehension value={room.check} disabled={busy} onChange={save} />
+      <Comprehension
+        value={room.check}
+        disabled={busy}
+        labels={{ group: m.stage.understandingLabel, choices: m.checkIns }}
+        onChange={save}
+      />
       <p className="small" role="status">
         {saving
-          ? "Saving check-in… · "
+          ? m.stage.savingCheckIn
           : failed
-            ? "Check-in not saved · "
+            ? m.stage.checkInNotSaved
             : room.check
               ? dirty
-                ? "Unsaved changes · "
-                : "Check-in saved · "
+                ? m.stage.unsavedChanges
+                : m.stage.checkInSaved
               : ""}
-        {room.checks}/{room.members.length} checked in
-        {room.checks > 0 && " · " + Math.round(room.mastery * 100) + "% got it"}
+        {!room.plan.solo && (
+          <>
+            {(saving || failed || room.check) && " · "}
+            {m.stage.checkedInCount(room.checks, room.members.length)}
+            {room.checks > 0 &&
+              " · " + m.stage.gotItPercent(Math.round(room.mastery * 100))}
+          </>
+        )}
       </p>
       {failed && (
         <Button onClick={() => save(failed)} disabled={busy}>
-          Retry saving
+          {m.stage.retrySaving}
         </Button>
       )}
       {!pending && <NextProblem room={room} userId={userId} act={act} />}

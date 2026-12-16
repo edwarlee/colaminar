@@ -34,6 +34,40 @@
   transition: transform var(--press) var(--ease);
 }
 
+.cl-button[aria-busy="true"] {
+  position: relative;
+  cursor: progress;
+  opacity: 1;
+}
+
+.cl-button-loader {
+  position: absolute;
+  bottom: 4px;
+  inset-inline: 25%;
+  height: 3px;
+  border-radius: var(--round);
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+.cl-button-loader::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  margin-inline: auto;
+  border-radius: inherit;
+  background: currentColor;
+  animation: cl-loading 0.8s ease-in-out infinite alternate;
+}
+@keyframes cl-loading {
+  from {
+    transform: translateX(-75%);
+  }
+  to {
+    transform: translateX(75%);
+  }
+}
+
 .cl-primary,
 .cl-confidence input:checked + span {
   background:

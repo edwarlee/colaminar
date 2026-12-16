@@ -1,34 +1,37 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Field, Toggle, Dialog } from "@/design/components";
+import { Button, Field, Toggle, Dialog, Segmented } from "@/design/components";
 import { useAppearance } from "@/design/appearance";
 import { textLimits } from "@/lib/config/limits";
+import { localeNames, locales, type Locale } from "@/lib/i18n";
 import { Page, useApp, Claim } from "../shell";
+import { useI18n } from "../i18n";
 import { api, logout } from "../client";
 
 export function Settings() {
   const { me, run, busy, notify, setMe } = useApp();
   const { prefs, update } = useAppearance();
+  const { locale, setLocale, m } = useI18n();
   const [consent, setConsent] = useState(me?.consent ?? false);
   const [dialog, setDialogOpen] = useState(false);
   if (!me || me.guest)
     return (
-      <Page title="Settings">
-        <p>Manage your profile and privacy preferences.</p>
+      <Page title={m.settings.title}>
+        <p>{m.settings.guestLead}</p>
         <div>
           {me ? (
             <Claim />
           ) : (
             <Link className="cl-button cl-primary" href="/auth">
-              Sign in
+              {m.nav.signIn}
             </Link>
           )}
         </div>
       </Page>
     );
   return (
-    <Page title="Settings">
+    <Page title={m.settings.title}>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -42,74 +45,82 @@ export function Settings() {
             };
             await api("account", payload);
             setMe({ ...me, ...payload });
-            notify("Settings saved");
+            notify(m.settings.saved);
           });
         }}
       >
         <div className="form-section stack">
           <Field
             name="name"
-            label="Display name"
+            label={m.settings.displayName}
             defaultValue={me.name}
             required
             maxLength={textLimits.displayName}
           />
           <Field
             name="university"
-            label="University (optional)"
+            label={m.settings.university}
             defaultValue={me.university}
             maxLength={textLimits.university}
           />
         </div>
         <section className="pref-group">
-          <h2>Appearance</h2>
+          <h2>{m.settings.languageSection}</h2>
+          <div className="between">
+            <span className="field-title">{m.settings.languageLabel}</span>
+            <Segmented<Locale>
+              label={m.settings.languageLabel}
+              value={locale}
+              options={locales.map((code) => ({
+                value: code,
+                label: localeNames[code],
+              }))}
+              onChange={setLocale}
+            />
+          </div>
+        </section>
+        <section className="pref-group">
+          <h2>{m.settings.appearanceSection}</h2>
           <Toggle
-            label="Reduce motion"
+            label={m.settings.reduceMotion}
             checked={prefs.still}
             onChange={(still) => update({ still })}
           />
           <Toggle
-            label="Reduce transparency"
+            label={m.settings.reduceTransparency}
             checked={prefs.solid}
             onChange={(solid) => update({ solid })}
           />
         </section>
         <section className="pref-group">
-          <h2>Privacy</h2>
+          <h2>{m.settings.privacySection}</h2>
           <Toggle
-            label="Allow use for AI training"
+            label={m.settings.aiTraining}
             checked={consent}
             onChange={setConsent}
           />
-          <p className="small">
-            Only sessions where everyone agrees are eligible. Exports replace
-            identities with temporary labels and omit free text. Memory works
-            either way.
-          </p>
+          <p className="small">{m.settings.aiTrainingDesc}</p>
         </section>
         <div>
           <Button type="submit" disabled={busy}>
-            Save settings
+            {m.settings.saveSettings}
           </Button>
         </div>
       </form>
       <div className="between ruled">
         <Button variant="secondary" onClick={() => run(logout)}>
-          Sign out
+          {m.settings.signOut}
         </Button>
         <Button variant="danger" onClick={() => setDialogOpen(true)}>
-          Delete account
+          {m.settings.deleteAccount}
         </Button>
       </div>
       {dialog && (
         <Dialog
-          title="Delete your account?"
+          title={m.settings.deleteTitle}
           onDismiss={() => setDialogOpen(false)}
         >
-          <p>
-            This permanently removes your account, contributions and all rooms
-            you host, including their Memories for other participants.
-          </p>
+          <p>{m.settings.deleteDesc}</p>
           <div className="cl-row">
             <Button
               variant="danger"
@@ -122,10 +133,10 @@ export function Settings() {
                 });
               }}
             >
-              Delete account and data
+              {m.settings.deleteConfirm}
             </Button>
             <Button variant="secondary" onClick={() => setDialogOpen(false)}>
-              Cancel
+              {m.settings.cancel}
             </Button>
           </div>
         </Dialog>

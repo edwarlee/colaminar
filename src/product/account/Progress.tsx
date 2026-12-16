@@ -5,9 +5,9 @@ import type { RecordView } from "@/lib/contracts";
 import { api } from "../client";
 import { Button } from "@/design/components";
 import { Claim, Page, useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { ObservationList } from "../memory/ObservationList";
 import {
-  graspLabels,
   participationSummary,
   ShareMeter,
   speakingTime,
@@ -16,6 +16,7 @@ import {
 // The student's own spoken-discussion record across sessions. Built from private evaluations only.
 export function Progress() {
   const { me, fail } = useApp();
+  const { locale, m } = useI18n();
   const [records, setRecords] = useState<RecordView[]>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -35,14 +36,14 @@ export function Progress() {
   }, [me, fail]);
   if (!me || me.guest)
     return (
-      <Page title="Learning profile">
-        <p>Follow your understanding and participation across sessions.</p>
+      <Page title={m.progress.title}>
+        <p>{m.progress.guestLead}</p>
         <div>
           {me ? (
             <Claim />
           ) : (
             <Link className="cl-button cl-primary" href="/auth">
-              Sign in
+              {m.nav.signIn}
             </Link>
           )}
         </div>
@@ -50,17 +51,17 @@ export function Progress() {
     );
   if (failed)
     return (
-      <Page title="Learning profile">
-        <p>Could not load your sessions.</p>
+      <Page title={m.progress.title}>
+        <p>{m.progress.loadError}</p>
         <div>
-          <Button onClick={() => location.reload()}>Retry</Button>
+          <Button onClick={() => location.reload()}>{m.nav.retry}</Button>
         </div>
       </Page>
     );
   if (!records)
     return (
-      <Page title="Learning profile">
-        <p>Loading your sessions…</p>
+      <Page title={m.progress.title}>
+        <p>{m.progress.loading}</p>
       </Page>
     );
   const sessions = records.filter((r) => r.discussion);
@@ -80,36 +81,30 @@ export function Progress() {
   const solid = [...latest].filter(([, c]) => c.grasp === "solid");
   const open = [...latest].filter(([, c]) => c.grasp !== "solid");
   return (
-    <Page title="Learning profile" wide>
-      <p>
-        What your spoken discussions show about your understanding and how you
-        take part. Only you can see this page.
-      </p>
+    <Page title={m.progress.title} wide>
+      <p>{m.progress.intro}</p>
       {!sessions.length ? (
-        <p>
-          Join voice in your next session. Turn on transcription for notes on
-          your understanding.
-        </p>
+        <p>{m.progress.empty}</p>
       ) : (
         <>
           <div className="split ruled">
             <ObservationList
-              title="Concepts that sit"
+              title={m.progress.conceptsThatSit}
               items={solid.map(([name, c]) => name + " · " + c.title)}
             />
             <ObservationList
-              title="Where it sticks"
+              title={m.progress.whereItSticks}
               items={open.map(
                 ([name, c]) =>
                   name +
                   " · " +
-                  graspLabels[c.grasp as keyof typeof graspLabels] +
+                  m.memory.grasp[c.grasp as keyof typeof m.memory.grasp] +
                   (c.points.length ? ": " + c.points.join("; ") : ""),
               )}
             />
           </div>
           <section className="stack ruled">
-            <h2>Participation by session</h2>
+            <h2>{m.progress.participationBySession}</h2>
             <div>
               {sessions
                 .slice(0, 12)
@@ -117,9 +112,10 @@ export function Progress() {
                   <Link key={id} href={"/memory/" + id} className="session-row">
                     <strong>{summary.session_title}</strong>
                     <span className="small">
-                      {new Date(date).toLocaleDateString()} ·{" "}
+                      {new Date(date).toLocaleDateString(locale)} ·{" "}
                       {speakingTime(discussion!.participation.spoken_seconds)}{" "}
-                      spoken · {participationSummary(discussion!.participation)}
+                      {m.progress.spoken} ·{" "}
+                      {participationSummary(discussion!.participation, m.memory)}
                     </span>
                     <ShareMeter share={discussion!.participation.share} />
                   </Link>

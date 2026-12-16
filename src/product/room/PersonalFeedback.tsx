@@ -7,6 +7,7 @@ import { textLimits } from "@/lib/config/limits";
 import { MathText, RichText } from "../math";
 import { Progress } from "../Progress";
 import { useApp } from "../shell";
+import { useI18n } from "../i18n";
 import type { StageProps } from "./StudyStage";
 
 function Result({ value }: { value: Feedback }) {
@@ -21,6 +22,7 @@ function Result({ value }: { value: Feedback }) {
 
 export function PersonalFeedback({ room, act }: StageProps) {
   const { busy } = useApp();
+  const { m } = useI18n();
   const [revision, setRevision] = useState("");
   const [pending, setPending] = useState("");
   const own = room.personal;
@@ -29,14 +31,14 @@ export function PersonalFeedback({ room, act }: StageProps) {
   return (
     <section className="feedback-section feedback">
       <div className="between">
-        <h3>Your feedback</h3>
+        <h3>{m.feedback.title}</h3>
         <span className="meta-pill">
           <LockKeyhole size={13} />
-          Only visible to you
+          {m.feedback.onlyYou}
         </span>
       </div>
       <details>
-        <summary>Your original answer</summary>
+        <summary>{m.feedback.originalAnswer}</summary>
         <p>
           <MathText text={own.answer} />
         </p>
@@ -44,7 +46,7 @@ export function PersonalFeedback({ room, act }: StageProps) {
       <Result value={own.feedback} />
       {own.revision ? (
         <div className="group ruled">
-          <strong>Your revision</strong>
+          <strong>{m.feedback.yourRevision}</strong>
           <p>
             <MathText text={own.revision.answer} />
           </p>
@@ -53,11 +55,11 @@ export function PersonalFeedback({ room, act }: StageProps) {
       ) : (
         room.phase === "COMPREHENSION_CHECK" && (
           <details>
-            <summary>Revise your answer</summary>
+            <summary>{m.feedback.reviseAnswer}</summary>
             <div className="group">
               <textarea
                 className="cl-input"
-                aria-label="Revised answer"
+                aria-label={m.feedback.revisedAnswerLabel}
                 maxLength={textLimits.answer}
                 value={revision}
                 onChange={(e) => setRevision(e.target.value)}
@@ -67,7 +69,7 @@ export function PersonalFeedback({ room, act }: StageProps) {
                   variant="secondary"
                   disabled={busy || !revision.trim()}
                   onClick={async () => {
-                    setPending("Reviewing your revision");
+                    setPending(m.feedback.reviewingRevision);
                     try {
                       await act({ op: "revise", answer: revision });
                     } finally {
@@ -75,7 +77,7 @@ export function PersonalFeedback({ room, act }: StageProps) {
                     }
                   }}
                 >
-                  Submit revision
+                  {m.feedback.submitRevision}
                 </Button>
               </div>
             </div>
@@ -83,7 +85,7 @@ export function PersonalFeedback({ room, act }: StageProps) {
         )
       )}
       <details>
-        <summary>Ask a private follow-up</summary>
+        <summary>{m.feedback.askFollowup}</summary>
         <div className="group">
           {thread.map((turn, i) => (
             <div className="group ruled" key={i}>
@@ -102,7 +104,7 @@ export function PersonalFeedback({ room, act }: StageProps) {
                 new FormData(e.currentTarget).get("question") ?? "",
               ).trim();
               if (!question) return;
-              setPending("Thinking about your question");
+              setPending(m.feedback.thinkingQuestion);
               try {
                 await act({ op: "followup", question });
               } finally {
@@ -111,15 +113,20 @@ export function PersonalFeedback({ room, act }: StageProps) {
             }}
           >
             <Field
-              label="Private question"
+              label={m.feedback.privateQuestion}
               name="question"
               required
               pattern=".*\S.*"
               maxLength={textLimits.message}
             />
             <div>
-              <Button type="submit" variant="secondary" disabled={busy}>
-                Ask privately
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={busy}
+                loading={pending === m.feedback.thinkingQuestion}
+              >
+                {m.feedback.askPrivately}
               </Button>
             </div>
           </form>

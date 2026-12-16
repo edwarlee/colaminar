@@ -32,16 +32,35 @@ export function glass(material: Material) {
 export function Button({
   variant = "primary",
   className = "",
+  children,
+  onClick,
+  loading = false,
   ...props
 }: ComponentProps<"button"> & {
+  loading?: boolean;
   variant?: "primary" | "secondary" | "ghost" | "danger";
 }) {
+  const [pending, setPending] = useState(false);
+  const busy = loading || pending;
+
   return (
     <button
       type="button"
       className={`cl-button cl-${variant} ${className}`.trim()}
       {...props}
-    />
+      disabled={busy || props.disabled}
+      aria-busy={busy || props["aria-busy"]}
+      onClick={(event) => {
+        // Only the initiating button owns the request, even when siblings disable.
+        const result: unknown = onClick?.(event);
+        if (!(result instanceof Promise)) return;
+        setPending(true);
+        return result.finally(() => setPending(false));
+      }}
+    >
+      {children}
+      {busy && <span className="cl-button-loader" aria-hidden="true" />}
+    </button>
   );
 }
 
@@ -297,14 +316,16 @@ export function Formula({
 export function Confidence({
   value,
   onChange,
+  labels,
 }: {
   value: number | null;
   onChange: (level: number) => void;
+  labels?: { legend?: string; low?: string; high?: string };
 }) {
   const name = useId();
   return (
     <fieldset className="cl-confidence">
-      <legend>How confident are you?</legend>
+      <legend>{labels?.legend ?? "How confident are you?"}</legend>
       <div className="cl-confidence-scale">
         {[1, 2, 3, 4, 5].map((level) => (
           <label key={level}>
@@ -320,8 +341,8 @@ export function Confidence({
         ))}
       </div>
       <div className="cl-confidence-ends">
-        <span>Unsure</span>
-        <span>Very sure</span>
+        <span>{labels?.low ?? "Unsure"}</span>
+        <span>{labels?.high ?? "Very sure"}</span>
       </div>
     </fieldset>
   );
@@ -338,13 +359,19 @@ export function Comprehension({
   value,
   onChange,
   disabled = false,
+  labels,
 }: {
   value: CheckIn | null;
   onChange: (choice: CheckIn) => void;
   disabled?: boolean;
+  labels?: { group?: string; choices?: Record<CheckIn, string> };
 }) {
   return (
-    <div role="group" aria-label="Understanding" className="cl-row">
+    <div
+      role="group"
+      aria-label={labels?.group ?? "Understanding"}
+      className="cl-row"
+    >
       {checks.map(([name, Icon]) => (
         <Button
           key={name}
@@ -354,22 +381,30 @@ export function Comprehension({
           onClick={() => onChange(name)}
         >
           <Icon size={17} />
-          {name}
+          {labels?.choices?.[name] ?? name}
         </Button>
       ))}
     </div>
   );
 }
 
-export function PrivateAnswer(props: ComponentProps<"textarea">) {
+export function PrivateAnswer({
+  label,
+  hint,
+  ...props
+}: ComponentProps<"textarea"> & { label?: string; hint?: string }) {
   return (
     <label className="cl-field">
       <span className="cl-private-label">
         <LockKeyhole size={15} />
-        Private answer
+        {label ?? "Private answer"}
       </span>
       <textarea {...props} className="cl-input" />
-      <span>Only you and the AI can see this answer before discussion.</span>
+      {hint !== "" && (
+        <span>
+          {hint ?? "Only you and the AI can see this answer before discussion."}
+        </span>
+      )}
     </label>
   );
 }
@@ -382,6 +417,7 @@ export function VoiceBar({
   onMute,
   onTranscript,
   trailing,
+  labels,
 }: {
   connected: boolean;
   muted: boolean;
@@ -390,6 +426,14 @@ export function VoiceBar({
   onMute: () => void;
   onTranscript: () => void;
   trailing?: ReactNode;
+  labels?: {
+    join?: string;
+    leave?: string;
+    mute?: string;
+    unmute?: string;
+    transcriptionOn?: string;
+    transcriptionOff?: string;
+  };
 }) {
   return (
     <div className={glass("clear") + " cl-voice cl-row"} {...specularProps()}>
@@ -397,7 +441,11 @@ export function VoiceBar({
         {connected && (
           <IconButton
             variant={muted ? "danger" : "secondary"}
-            label={muted ? "Unmute microphone" : "Mute microphone"}
+            label={
+              muted
+                ? (labels?.unmute ?? "Unmute microphone")
+                : (labels?.mute ?? "Mute microphone")
+            }
             aria-pressed={muted}
             onClick={onMute}
           >
@@ -406,7 +454,9 @@ export function VoiceBar({
         )}
         <Button variant={connected ? "secondary" : "primary"} onClick={onJoin}>
           <Headphones size={17} />
-          {connected ? "Leave voice" : "Join voice"}
+          {connected
+            ? (labels?.leave ?? "Leave voice")
+            : (labels?.join ?? "Join voice")}
         </Button>
         <Button
           disabled={!connected}
@@ -415,7 +465,11 @@ export function VoiceBar({
           aria-pressed={transcribing}
         >
           <Captions size={18} />
-          <span>{transcribing ? "Transcription on" : "Transcription off"}</span>
+          <span>
+            {transcribing
+              ? (labels?.transcriptionOn ?? "Transcription on")
+              : (labels?.transcriptionOff ?? "Transcription off")}
+          </span>
         </Button>
       </div>
       {trailing && (
@@ -432,11 +486,17 @@ export function Wordmark() {
   return <span className="cl-wordmark" role="img" aria-label="Colaminar" />;
 }
 
-export function Facilitator({ thinking = false }: { thinking?: boolean }) {
+export function Facilitator({
+  thinking = false,
+  label,
+}: {
+  thinking?: boolean;
+  label?: string;
+}) {
   return (
     <span className="cl-facilitator" role="status">
       <span aria-hidden className="cl-orb" data-thinking={thinking} />
-      {thinking ? "AI is thinking…" : "AI facilitator"}
+      {label ?? (thinking ? "AI is thinking…" : "AI facilitator")}
     </span>
   );
 }

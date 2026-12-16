@@ -22,6 +22,7 @@ import { Wallpaper, specularProps } from "@/design/appearance";
 import { AppearanceControls } from "@/design/AppearanceControls";
 import {
   Button,
+  Dialog,
   IconButton,
   Wordmark,
   Notification,
@@ -29,6 +30,7 @@ import {
 } from "@/design/components";
 import type { Profile, Config } from "@/lib/contracts";
 import { api, configure } from "./client";
+import { LanguageSwitcher, useI18n } from "./i18n";
 import "./product.css";
 import "./motion.css";
 import "./conversation.css";
@@ -51,6 +53,8 @@ export function useApp() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { m } = useI18n();
+  const [showReleases, setShowReleases] = useState(false);
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [pathname]);
   const [session, setSession] = useState<Session>();
@@ -61,10 +65,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const busy = pendingCount > 0;
   const fail = useCallback(
     (e: unknown) =>
-      setError(
-        e instanceof Error ? e.message : "Something went wrong. Try again.",
-      ),
-    [],
+      setError(e instanceof Error ? e.message : m.nav.genericError),
+    [m.nav.genericError],
   );
   const setMe = useCallback(
     (me: Profile | null) =>
@@ -114,12 +116,12 @@ export function Shell({ children }: { children: ReactNode }) {
       <Wallpaper paused={paused} />
       <div className="scroll-edge-top" aria-hidden />
       <header className="mast between">
-        <Link href="/" className="mast-brand" aria-label="Colaminar home">
+        <Link href="/" className="mast-brand" aria-label={m.nav.homeLabel}>
           <Wordmark />
         </Link>
         <IconButton
           className="mast-toggle"
-          label="Account and appearance"
+          label={m.nav.menuToggle}
           aria-expanded={menu}
           aria-controls="mast-controls"
           onClick={() => setMenu(!menu)}
@@ -128,7 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </IconButton>
         <div className="mast-controls" id="mast-controls">
           <nav
-            aria-label="Primary"
+            aria-label={m.nav.primaryLabel}
             className={glass("frosted") + " nav-pill"}
             {...specularProps()}
           >
@@ -140,7 +142,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   aria-current={current("/memory")}
                 >
                   <LibraryBig size={17} />
-                  <span>Memory</span>
+                  <span>{m.nav.memory}</span>
                 </Link>
                 <Link
                   href="/progress"
@@ -148,12 +150,12 @@ export function Shell({ children }: { children: ReactNode }) {
                   aria-current={current("/progress")}
                 >
                   <TrendingUp size={17} />
-                  <span>Progress</span>
+                  <span>{m.nav.progress}</span>
                 </Link>
                 <Link
                   href="/settings"
-                  aria-label="Settings"
-                  title="Settings"
+                  aria-label={m.nav.settings}
+                  title={m.nav.settings}
                   className="navlink navlink-icon"
                   aria-current={current("/settings")}
                 >
@@ -167,10 +169,13 @@ export function Shell({ children }: { children: ReactNode }) {
                 aria-current={current("/auth")}
               >
                 <LogIn size={16} />
-                <span>{session?.me ? "Claim account" : "Sign in"}</span>
+                <span>
+                  {session?.me ? m.nav.claimAccount : m.nav.signIn}
+                </span>
               </Link>
             )}
           </nav>
+          <LanguageSwitcher />
           <AppearanceControls />
         </div>
       </header>
@@ -183,13 +188,13 @@ export function Shell({ children }: { children: ReactNode }) {
           {session ? (
             <IconButton
               variant="ghost"
-              label="Dismiss error"
+              label={m.nav.dismissError}
               onClick={() => setError("")}
             >
               <X size={17} />
             </IconButton>
           ) : (
-            <Button onClick={() => location.reload()}>Retry</Button>
+            <Button onClick={() => location.reload()}>{m.nav.retry}</Button>
           )}
         </div>
       )}
@@ -199,17 +204,36 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           {children}
           <footer className="study-footer">
-            <span
+            <button
+              type="button"
               className="release"
+              title={m.releases.title}
+              aria-haspopup="dialog"
+              onClick={() => setShowReleases(true)}
               data-environment={session.config.deployment}
             >
               {session.config.deployment} v{session.config.version}
-            </span>
-            {!session.config.cloud && <span>Local data</span>}
-            {!session.config.ai && (
-              <span>Practice facilitator, no AI assessment</span>
-            )}
+            </button>
+            {!session.config.cloud && <span>{m.nav.localData}</span>}
+            {!session.config.ai && <span>{m.nav.practiceFacilitator}</span>}
           </footer>
+          {showReleases && (
+            <Dialog
+              title={m.releases.title}
+              onDismiss={() => setShowReleases(false)}
+            >
+              {m.releases.entries.map(({ version, changes }) => (
+                <section key={version} className="release-notes">
+                  <h3>v{version}</h3>
+                  <ul>
+                    {changes.map((change) => (
+                      <li key={change}>{change}</li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </Dialog>
+          )}
         </Context.Provider>
       ) : (
         !error && (
@@ -217,7 +241,7 @@ export function Shell({ children }: { children: ReactNode }) {
             className={glass("reading") + " surface compact loading-shell"}
             role="status"
           >
-            Opening your study space…
+            {m.nav.openingSpace}
           </main>
         )
       )}
@@ -248,12 +272,13 @@ export function Page({
 }
 
 export function Claim({ id }: { id?: string }) {
+  const { m } = useI18n();
   return (
     <Link
       className="cl-button cl-primary"
       href={"/auth?claim=1" + (id ? "&memory=" + encodeURIComponent(id) : "")}
     >
-      Claim account to save
+      {m.nav.claimToSave}
     </Link>
   );
 }

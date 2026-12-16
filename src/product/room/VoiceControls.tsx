@@ -10,6 +10,7 @@ import {
 import type { RoomView } from "@/lib/contracts";
 import { speechLanguages, type SpeechLanguage } from "@/lib/speech";
 import { useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { roomRequest } from "./requests";
 import { AudioSession } from "./audio-session";
 
@@ -26,6 +27,7 @@ export function VoiceControls({
   user: string;
 }) {
   const { config, fail } = useApp();
+  const { m } = useI18n();
   const [connected, setConnected] = useState(false);
   const [muted, setMuted] = useState(true);
   const [stt, setTranscribing] = useState(false);
@@ -147,7 +149,7 @@ export function VoiceControls({
 
   const languageControl = host ? (
     <Segmented
-      label="Speech language"
+      label={m.voice.speechLanguage}
       value={view.language}
       options={languages}
       onChange={(language) =>
@@ -156,7 +158,7 @@ export function VoiceControls({
     />
   ) : (
     <span className="voice-lang-label">
-      Speech language · {speechLanguages[view.language].label}
+      {m.voice.speechLanguageValue(speechLanguages[view.language].label)}
     </span>
   );
 
@@ -167,13 +169,15 @@ export function VoiceControls({
           className={glass("frosted") + " voice-status-pill"}
           role="status"
         >
-          Loading {speechLanguages[view.language].label} speech model ·{" "}
-          {Math.round(loading * 100)}%
+          {m.voice.loadingModel(
+            speechLanguages[view.language].label,
+            Math.round(loading * 100),
+          )}
         </span>
       ) : (
         pending && (
           <span className={glass("frosted") + " voice-status-pill"}>
-            Connecting…
+            {m.voice.connecting}
           </span>
         )
       )}
@@ -185,53 +189,51 @@ export function VoiceControls({
         onMute={() => perform(toggleMute)}
         onTranscript={() => (stt ? stopTranscription() : setDialogOpen(true))}
         trailing={languageControl}
+        labels={{
+          join: m.voice.joinVoice,
+          leave: m.voice.leaveVoice,
+          mute: m.voice.muteMic,
+          unmute: m.voice.unmuteMic,
+          transcriptionOn: m.voice.transcriptionOn,
+          transcriptionOff: m.voice.transcriptionOff,
+        }}
       />
       {dialog && (
         <Dialog
-          title="Enable transcription?"
+          title={m.voice.dialogTitle}
           onDismiss={() => setDialogOpen(false)}
         >
           {!model.browser && config.speech.engine === "moonshine" ? (
             <p>
-              {speechLanguages[view.language].label} transcription is not
-              available in the browser yet.{" "}
-              {host
-                ? "Switch the speech language to English to transcribe now."
-                : "The host can switch the speech language to English."}
+              {m.voice.unavailable(speechLanguages[view.language].label, host)}
             </p>
           ) : muted ? (
-            <p>Unmute your microphone first, then choose transcription.</p>
+            <p>{m.voice.unmuteFirst}</p>
           ) : (
             <>
               <p>
-                Your speech is transcribed on this device. The first time, your
-                browser downloads the {speechLanguages[view.language].label}{" "}
-                speech model (about {Math.round(model.bytes / 1e6)} MB) and
-                keeps it for later sessions. Audio never leaves your device.
+                {m.voice.privacyP1(
+                  speechLanguages[view.language].label,
+                  Math.round(model.bytes / 1e6),
+                )}
               </p>
-              <p>
-                Only the AI reads the text. It condenses the discussion and
-                gives you a private evaluation of your understanding and
-                participation. Other students and the host never see your
-                transcript or your evaluation. Raw text is deleted when the
-                session ends. Mute or leave to stop.
-              </p>
+              <p>{m.voice.privacyP2}</p>
               <div className="cl-row">
                 <Button
                   disabled={pending}
                   onClick={() => perform(enableTranscription, false)}
                 >
-                  Enable transcription
+                  {m.voice.enable}
                 </Button>
                 <Button variant="secondary" onClick={() => setDialogOpen(false)}>
-                  Cancel
+                  {m.voice.cancel}
                 </Button>
               </div>
             </>
           )}
           {(muted || (!model.browser && config.speech.engine === "moonshine")) && (
             <Button variant="secondary" onClick={() => setDialogOpen(false)}>
-              Cancel
+              {m.voice.cancel}
             </Button>
           )}
         </Dialog>

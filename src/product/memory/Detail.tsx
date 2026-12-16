@@ -10,6 +10,7 @@ import type { AnswerReview, RecordView } from "@/lib/contracts";
 import { Button, glass } from "@/design/components";
 import { api } from "../client";
 import { Claim, Page, useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { MathText, RichText } from "../math";
 import { DiscussionInsightView } from "./Discussion";
 
@@ -17,6 +18,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function Detail() {
   const { me, fail, config } = useApp(),
+    { locale, m } = useI18n(),
     { id } = useParams<{ id: string }>();
   const valid = !!id && uuid.test(id);
   const [record, setRecord] = useState<RecordView>();
@@ -43,46 +45,46 @@ export function Detail() {
   }, [id, me, valid]);
   if (!valid)
     return (
-      <Page title="Session Memory">
-        <p>This Memory link isn’t valid.</p>
+      <Page title={m.memory.sessionMemory}>
+        <p>{m.memory.invalidLink}</p>
         <Link className="cl-button cl-secondary" href="/">
-          Back to home
+          {m.room.backHome}
         </Link>
       </Page>
     );
   if (!me)
     return (
-      <Page title="Session Memory">
+      <Page title={m.memory.sessionMemory}>
         <Link
           className="cl-button cl-primary"
           href={"/auth?memory=" + encodeURIComponent(id)}
         >
-          Sign in to view this session
+          {m.memory.signInToView}
         </Link>
       </Page>
     );
   if (failed)
     return (
-      <Page title="Session Memory">
-        <p>This Memory couldn’t be loaded.</p>
+      <Page title={m.memory.sessionMemory}>
+        <p>{m.memory.detailLoadError}</p>
         <div className="cl-row">
-          <Button onClick={() => location.reload()}>Retry</Button>
+          <Button onClick={() => location.reload()}>{m.nav.retry}</Button>
           <Link className="cl-button cl-secondary" href="/memory">
-            Back to Memory
+            {m.memory.backToMemory}
           </Link>
         </div>
       </Page>
     );
   if (!record)
     return (
-      <Page title="Session Memory">
-        <p>Opening Memory…</p>
+      <Page title={m.memory.sessionMemory}>
+        <p>{m.memory.openingMemory}</p>
       </Page>
     );
 
   const { summary: memory } = record;
   const profile = memory.participant_profiles[0];
-  const formattedDate = new Intl.DateTimeFormat(undefined, {
+  const formattedDate = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
   }).format(new Date(record.date));
 
@@ -133,7 +135,7 @@ export function Detail() {
                   className="cl-button cl-primary"
                   href={"/rooms/new?from=" + encodeURIComponent(id)}
                 >
-                  Continue from this Memory
+                  {m.memory.continueFrom}
                 </Link>
               )}
             </div>
@@ -150,7 +152,7 @@ export function Detail() {
                 className="memory-section stack"
                 aria-labelledby="memory-concepts-heading"
               >
-                <h2 id="memory-concepts-heading">Concepts covered</h2>
+                <h2 id="memory-concepts-heading">{m.memory.conceptsCovered}</h2>
                 <div className="memory-concepts">
                   {memory.concepts_covered.map((concept) => {
                     const masteryPct = Math.round(
@@ -178,7 +180,7 @@ export function Detail() {
                                   <Verdict verdict={review.verdict} />
                                   {review.revision && (
                                     <span className="memory-revision small">
-                                      Revision{" "}
+                                      {m.feedback.yourRevision}{" "}
                                       <Verdict
                                         verdict={
                                           review.revision.feedback.verdict
@@ -190,9 +192,7 @@ export function Detail() {
                               )}
                             <span className="small">{concept.difficulty}</span>
                             <span className="small">
-                              {masteryPct
-                                ? `${masteryPct}% of check-ins said “Got it”`
-                                : "No “Got it” check-ins"}
+                              {m.memory.groupMastery(masteryPct)}
                             </span>
                           </div>
                         </div>
@@ -205,9 +205,7 @@ export function Detail() {
                             <summary>
                               <ChevronDown size={16} />
                               <span>
-                                {qas.length > 1
-                                  ? `Questions and worked answers (${qas.length})`
-                                  : "Question and worked answer"}
+                                {m.memory.questionsAndAnswers(qas.length)}
                               </span>
                             </summary>
                             <div className="memory-disclosure-body">
@@ -220,16 +218,15 @@ export function Detail() {
                                   {review?.question === qa.question && (
                                     <Submission review={review} />
                                   )}
-                                  <strong className="small">
-                                    Worked answer
-                                  </strong>
                                   <RichText
                                     className="memory-answer"
                                     text={qa.ideal_answer}
                                   />
                                   {qa.misconceptions_resolved.length > 0 && (
                                     <div className="memory-clarifications">
-                                      <span className="small">Clarified</span>
+                                      <span className="small">
+                                        {m.memory.clarified}
+                                      </span>
                                       <ul className="memory-bullets">
                                         {qa.misconceptions_resolved.map(
                                           (x, j) => (
@@ -250,8 +247,8 @@ export function Detail() {
                                 <div className="memory-peers">
                                   <span className="small">
                                     {config.ai
-                                      ? "Peer explanation"
-                                      : "Peer prompt"}
+                                      ? m.memory.peerExplanation
+                                      : m.memory.peerPrompt}
                                   </span>
                                   {peers.map((peer, i) => (
                                     <RichText
@@ -273,7 +270,7 @@ export function Detail() {
 
             {(extraQa.length > 0 || extraPeers.length > 0) && (
               <section className="memory-section stack">
-                <h2>Additional notes</h2>
+                <h2>{m.memory.additionalNotes}</h2>
                 {extraQa.map((qa, i) => (
                   <details className="memory-disclosure" key={`qa-${i}`}>
                     <summary>
@@ -306,27 +303,24 @@ export function Detail() {
             className="memory-progress stack"
             aria-labelledby="memory-progress-heading"
           >
-            <h2 id="memory-progress-heading">Your progress</h2>
+            <h2 id="memory-progress-heading">{m.memory.yourProgress}</h2>
             <ObservationList
-              title="Strengths"
+              title={m.memory.strengths}
               items={profile.strengths}
               empty={null}
             />
             <ObservationList
-              title="To revisit"
+              title={m.memory.toRevisit}
               items={profile.weaknesses}
               empty={null}
             />
             <ObservationList
-              title="Up next"
+              title={m.memory.upNext}
               items={profile.recommended_next_topics}
               empty={null}
             />
             {!hasProgress && (
-              <p className="small">
-                Complete a problem or check-in to collect personal takeaways
-                here.
-              </p>
+              <p className="small">{m.memory.noProgressYet}</p>
             )}
           </aside>
         </div>
@@ -340,6 +334,7 @@ export function Detail() {
 }
 
 function Submission({ review }: { review: AnswerReview }) {
+  const { m } = useI18n();
   return (
     <>
       {review.options ? (
@@ -350,7 +345,7 @@ function Submission({ review }: { review: AnswerReview }) {
         />
       ) : (
         <div className="review-result" data-result={review.verdict}>
-          <strong>Your answer</strong>
+          <strong>{m.stage.yourAnswer}</strong>
           <MathText text={review.answer} />
         </div>
       )}
@@ -359,7 +354,7 @@ function Submission({ review }: { review: AnswerReview }) {
           className="review-result"
           data-result={review.revision.feedback.verdict}
         >
-          <strong>Your revision</strong>
+          <strong>{m.feedback.yourRevision}</strong>
           <MathText text={review.revision.answer} />
           <Verdict verdict={review.revision.feedback.verdict} />
         </div>

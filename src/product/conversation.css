@@ -75,7 +75,15 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
-  padding-block: 0.12em;
+  padding-block: 0.28em;
+}
+.formula-block {
+  max-width: 100%;
+}
+.study .rich-text .katex,
+.study .rich-inline .katex {
+  overflow-wrap: normal;
+  word-break: normal;
 }
 /* Inline glyph overhang can produce a tiny scrollbar through the next line. */
 .memory-panel .formula-wrap:not(.block-math) .math-scroll {

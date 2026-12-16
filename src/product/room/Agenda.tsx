@@ -11,6 +11,7 @@ import {
 } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import { useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { MathText, RichText } from "../math";
 import type { StageProps } from "./StudyStage";
 
@@ -21,16 +22,19 @@ export function FormatPicker({
   value: Format;
   onChange: (format: Format) => void;
 }) {
+  const { m } = useI18n();
   return (
     <label className="cl-field">
-      Problem format
+      {m.agenda.problemFormat}
       <select
         className="cl-input"
         value={value}
         onChange={(e) => onChange(formats.parse(e.target.value))}
       >
         {formats.options.map((f) => (
-          <option key={f}>{f}</option>
+          <option key={f} value={f}>
+            {m.formats[f]}
+          </option>
         ))}
       </select>
     </label>
@@ -48,6 +52,7 @@ function EditAgenda({
   save: (items: Plan["concepts"]) => Promise<void>;
   cancel: () => void;
 }) {
+  const { m } = useI18n();
   const [items, setItems] = useState(plan.concepts);
   function change(index: number, patch: Partial<Plan["concepts"][number]>) {
     setItems(
@@ -67,30 +72,28 @@ function EditAgenda({
         void save(items);
       }}
     >
-      <strong>
-        {items.length} {items.length === 1 ? "problem" : "problems"}
-      </strong>
+      <strong>{m.agenda.problemCount(items.length)}</strong>
       {items.map((item, i) => (
         <div key={i} className="group ruled">
           <div className="between">
-            <strong>Concept {i + 1}</strong>
+            <strong>{m.agenda.conceptNum(i + 1)}</strong>
             <div className="cl-row">
               <IconButton
-                label={"Move concept " + (i + 1) + " up"}
+                label={m.agenda.moveUp(i + 1)}
                 disabled={!i}
                 onClick={() => move(i, i - 1)}
               >
                 <ArrowUp size={17} />
               </IconButton>
               <IconButton
-                label={"Move concept " + (i + 1) + " down"}
+                label={m.agenda.moveDown(i + 1)}
                 disabled={i === items.length - 1}
                 onClick={() => move(i, i + 1)}
               >
                 <ArrowDown size={17} />
               </IconButton>
               <IconButton
-                label={"Remove concept " + (i + 1)}
+                label={m.agenda.removeConcept(i + 1)}
                 disabled={items.length === 1}
                 onClick={() => setItems(items.filter((_, idx) => idx !== i))}
               >
@@ -99,7 +102,7 @@ function EditAgenda({
             </div>
           </div>
           <Field
-            label="Concept name"
+            label={m.agenda.conceptName}
             required
             pattern=".*\S.*"
             maxLength={2400}
@@ -107,7 +110,7 @@ function EditAgenda({
             onChange={(e) => change(i, { name: e.target.value })}
           />
           <Field
-            label="Difficulty"
+            label={m.agenda.difficulty}
             required
             pattern=".*\S.*"
             maxLength={2400}
@@ -137,15 +140,15 @@ function EditAgenda({
             ])
           }
         >
-          Add concept
+          {m.agenda.addConcept}
         </Button>
       </div>
       <div className="cl-row">
         <Button type="submit" disabled={busy}>
-          Save agenda
+          {m.agenda.saveAgenda}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={cancel}>
-          Cancel
+          {m.agenda.cancel}
         </Button>
       </div>
     </form>
@@ -154,6 +157,7 @@ function EditAgenda({
 
 export function Agenda({ room, userId, act }: StageProps) {
   const { busy } = useApp();
+  const { m } = useI18n();
   const host = room.host === userId;
   const prepared = room.plan.concepts.map(hasUsableProblem);
   const [editing, setEditing] = useState(false);
@@ -161,23 +165,24 @@ export function Agenda({ room, userId, act }: StageProps) {
     <>
       <div className="stage-top">
         <div className="between">
-          <h2>Study agenda</h2>
+          <h2>{m.agenda.title}</h2>
           <div className="stage-badges">
-            <span className="meta-pill">{room.plan.mode ?? "Learn"}</span>
+            <span className="meta-pill">
+              {m.modes[room.plan.mode ?? "Learn"]}
+            </span>
             {!editing && (
               <span className="meta-pill">
-                {room.plan.concepts.length}{" "}
-                {room.plan.concepts.length === 1 ? "problem" : "problems"}
+                {m.agenda.problemCount(room.plan.concepts.length)}
               </span>
             )}
             {room.pdf && !room.materials.length && (
               <span className="meta-pill">
-                <FileText size={14} /> PDF included
+                <FileText size={14} /> {m.agenda.pdfIncluded}
               </span>
             )}
           </div>
         </div>
-        <p className="small">Problems are prepared as you go.</p>
+        <p className="small">{m.agenda.preparedAsYouGo}</p>
       </div>
       <Materials files={room.materials} />
       {editing && host ? (
@@ -194,18 +199,18 @@ export function Agenda({ room, userId, act }: StageProps) {
           {host ? (
             <div className="cl-row ruled">
               <Button disabled={busy} onClick={() => act({ op: "advance" })}>
-                Start session
+                {m.agenda.startSession}
               </Button>
               <Button
                 disabled={busy}
                 variant="secondary"
                 onClick={() => setEditing(true)}
               >
-                Edit agenda
+                {m.agenda.editAgenda}
               </Button>
             </div>
           ) : (
-            <p className="small ruled">Waiting for the host to start.</p>
+            <p className="small ruled">{m.agenda.waitingStart}</p>
           )}
           <ol className="agenda">
             {room.plan.concepts.map((item, i) => (
@@ -217,7 +222,9 @@ export function Agenda({ room, userId, act }: StageProps) {
                   </h3>
                   <div className="stage-badges">
                     <span className="meta-pill">{item.difficulty}</span>
-                    <span className="meta-pill">{item.format ?? "Auto"}</span>
+                    <span className="meta-pill">
+                      {m.formats[item.format ?? "Auto"]}
+                    </span>
                   </div>
                   {prepared[i] && <RichText text={item.question} />}
                   {prepared[i] && !!item.options?.length && (
@@ -227,7 +234,7 @@ export function Agenda({ room, userId, act }: StageProps) {
                     <div>
                       <Button
                         variant="ghost"
-                        aria-label={`${prepared[i] ? "Regenerate" : "Prepare"} problem ${i + 1} · ${item.name}`}
+                        aria-label={`${prepared[i] ? m.agenda.regenerateProblem : m.agenda.prepareProblem} ${i + 1} · ${item.name}`}
                         disabled={busy}
                         onClick={() =>
                           act({
@@ -238,7 +245,9 @@ export function Agenda({ room, userId, act }: StageProps) {
                           })
                         }
                       >
-                        {prepared[i] ? "Regenerate problem" : "Prepare problem"}
+                        {prepared[i]
+                          ? m.agenda.regenerateProblem
+                          : m.agenda.prepareProblem}
                       </Button>
                     </div>
                   )}
@@ -254,9 +263,10 @@ export function Agenda({ room, userId, act }: StageProps) {
 
 // Shows which uploaded pages informed the agenda. The text itself stays on the server.
 function Materials({ files }: { files: RoomView["materials"] }) {
+  const { m } = useI18n();
   if (!files.length) return null;
   return (
-    <ul className="small materials" aria-label="Study material">
+    <ul className="small materials" aria-label={m.agenda.studyMaterial}>
       {files.map((file, i) => (
         <li key={i} className="cl-row">
           <FileText size={16} />
@@ -264,14 +274,12 @@ function Materials({ files }: { files: RoomView["materials"] }) {
             {file.name} ·{" "}
             {file.kind === "image"
               ? file.used
-                ? "read"
-                : "not used"
-              : `${file.used} of ${file.total} ${file.kind === "pdf" ? "pages" : "sections"} used`}
-            {file.ocr ? ` · ${file.ocr} read from images` : ""}
-            {file.skipped
-              ? ` · ${file.skipped} unreadable ${file.skipped === 1 ? "page" : "pages"} left out`
-              : ""}
-            {file.formulas ? " · Word equations left out" : ""}
+                ? m.agenda.read
+                : m.agenda.notUsed
+              : m.agenda.usedOf(file.used, file.total, file.kind)}
+            {file.ocr ? m.agenda.ocrCount(file.ocr) : ""}
+            {file.skipped ? m.agenda.skippedCount(file.skipped) : ""}
+            {file.formulas ? m.agenda.formulasLeftOut : ""}
           </span>
         </li>
       ))}

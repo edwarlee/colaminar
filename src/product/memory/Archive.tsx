@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import type { RecordView } from "@/lib/contracts";
 import { api } from "../client";
 import { Claim, Page, useApp } from "../shell";
+import { useI18n } from "../i18n";
 import { ObservationList } from "./ObservationList";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { Button, Field } from "@/design/components";
 
 export function Archive() {
   const { me, fail } = useApp();
+  const { locale, m } = useI18n();
   const [memories, setMemories] = useState<RecordView[]>();
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
@@ -31,14 +33,14 @@ export function Archive() {
   }, [me, fail]);
   if (!me || me.guest)
     return (
-      <Page title="Memory">
-        <p>Save your sessions and pick up where you left off.</p>
+      <Page title={m.memory.title}>
+        <p>{m.memory.guestLead}</p>
         <div>
           {me ? (
             <Claim />
           ) : (
             <Link className="cl-button cl-primary" href="/auth">
-              Sign in
+              {m.nav.signIn}
             </Link>
           )}
         </div>
@@ -66,52 +68,57 @@ export function Archive() {
     return [...counts]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4)
-      .map(([s, n]) => (n === 1 ? s : s + " (" + n + " sessions)"));
+      .map(([s, n]) =>
+        n === 1 ? s : `${s} (${m.memory.sessionsCount(n)})`,
+      );
   }
   return (
-    <Page title="Memory" wide>
+    <Page title={m.memory.title} wide>
       <div className="between">
-        <p className="small">Your study sessions and what to revisit.</p>
+        <p className="small">{m.memory.archiveLead}</p>
         <Link className="cl-button cl-primary" href="/rooms/new">
           <Plus size={17} />
-          Create a room
+          {m.home.createRoom}
         </Link>
       </div>
       {failed ? (
         <div className="group">
-          <p>Could not load your Memories.</p>
+          <p>{m.memory.loadError}</p>
           <div>
-            <Button onClick={() => location.reload()}>Retry</Button>
+            <Button onClick={() => location.reload()}>{m.nav.retry}</Button>
           </div>
         </div>
       ) : !memories ? (
-        <p className="small">Loading Memories…</p>
+        <p className="small">{m.memory.loading}</p>
       ) : !memories.length ? (
-        <p>Finish your first session to see your notes here.</p>
+        <p>{m.memory.empty}</p>
       ) : (
         <>
           <div className="split ruled">
-            <ObservationList title="Strengths" items={recurring("strengths")} />
             <ObservationList
-              title="To revisit"
+              title={m.memory.strengths}
+              items={recurring("strengths")}
+            />
+            <ObservationList
+              title={m.memory.toRevisit}
               items={recurring("weaknesses")}
             />
           </div>
           <div className="split">
             <Field
-              label="Search Memories"
-              placeholder="Topic, concept or tag"
+              label={m.memory.searchLabel}
+              placeholder={m.memory.searchPlaceholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
             <label className="cl-field">
-              Subject
+              {m.memory.subject}
               <select
                 className="cl-input"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
               >
-                <option value="">All subjects</option>
+                <option value="">{m.memory.allSubjects}</option>
                 {[
                   ...new Set(memories.map((memory) => memory.summary.subject)),
                 ].map((s) => (
@@ -122,7 +129,7 @@ export function Archive() {
               </select>
             </label>
           </div>
-          {!rows?.length && <p>No sessions match these filters.</p>}
+          {!rows?.length && <p>{m.memory.noMatches}</p>}
           <div>
             {rows?.map(({ id, summary: memory, date }) => {
               return (
@@ -135,7 +142,7 @@ export function Archive() {
                     <h2>{memory.session_title}</h2>
                     <div className="archive-entry-meta">
                       <time className="small" dateTime={date}>
-                        {new Date(date).toLocaleDateString()}
+                        {new Date(date).toLocaleDateString(locale)}
                       </time>
                       <span className="small">
                         {memory.subject.replaceAll("_", " ")}

@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import { MathText } from "../math";
+import { useI18n } from "../i18n";
 
 export function AnswerChoices({
   options,
@@ -12,6 +13,7 @@ export function AnswerChoices({
   correctAnswer?: string;
   onSelect?: (value: string) => void;
 }) {
+  const { m } = useI18n();
   const rows = options.map((option, i) => {
     const selected = value === option;
     const result =
@@ -59,7 +61,7 @@ export function AnswerChoices({
   });
   return onSelect ? (
     <fieldset className="choices answers">
-      <legend>Choose one answer</legend>
+      <legend>{m.stage.chooseOne}</legend>
       {rows}
     </fieldset>
   ) : (

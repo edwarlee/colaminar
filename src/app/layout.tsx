@@ -5,6 +5,7 @@ import "@/design/tokens.css";
 import "@/design/components.css";
 import { AppearanceProvider } from "@/design/appearance";
 import { boot } from "@/design/boot";
+import { LanguageProvider } from "@/product/i18n";
 
 export const metadata = {
   title: "Colaminar",
@@ -17,7 +18,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: boot }} />
       </head>
       <body>
-        <AppearanceProvider>{children}</AppearanceProvider>
+        <AppearanceProvider>
+          <LanguageProvider>{children}</LanguageProvider>
+        </AppearanceProvider>
       </body>
     </html>
   );

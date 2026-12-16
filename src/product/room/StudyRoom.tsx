@@ -82,7 +82,7 @@ export function StudyRoom() {
           />
         )}
         <div className="cl-row">
-          <Button disabled={busy} type="submit">
+          <Button loading={busy} type="submit">
             {busy ? m.room.joining : m.room.joinRoom}
           </Button>
           <Link className="cl-button cl-ghost" href="/">

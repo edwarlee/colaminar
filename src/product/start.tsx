@@ -360,7 +360,7 @@ export function NewRoom() {
           <span className="small">
             {solo ? m.create.leadSolo : m.create.leadGroup(MAX_PARTICIPANTS)}
           </span>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" loading={busy}>
             {busy
               ? solo
                 ? m.create.submittingSolo

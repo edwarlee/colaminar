@@ -120,7 +120,12 @@ export function PersonalFeedback({ room, act }: StageProps) {
               maxLength={textLimits.message}
             />
             <div>
-              <Button type="submit" variant="secondary" disabled={busy}>
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={busy}
+                loading={pending === m.feedback.thinkingQuestion}
+              >
                 {m.feedback.askPrivately}
               </Button>
             </div>

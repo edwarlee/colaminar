@@ -80,7 +80,7 @@ export function Participants({
                 disabled={busy}
                 onClick={() => {
                   if (confirm(m.participants.removeConfirm(member.name)))
-                    void manage({ op: "remove", user: member.id });
+                    return manage({ op: "remove", user: member.id });
                 }}
               >
                 <UserX size={17} />
@@ -95,7 +95,7 @@ export function Participants({
           className="room-lock-btn"
           disabled={busy}
           aria-pressed={room.locked}
-          onClick={() => void manage({ op: "lock", locked: !room.locked })}
+          onClick={() => manage({ op: "lock", locked: !room.locked })}
         >
           {room.locked ? <Lock size={16} /> : <LockOpen size={16} />}
           {room.locked ? m.participants.roomClosed : m.participants.closeRoom}

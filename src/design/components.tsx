@@ -32,16 +32,35 @@ export function glass(material: Material) {
 export function Button({
   variant = "primary",
   className = "",
+  children,
+  onClick,
+  loading = false,
   ...props
 }: ComponentProps<"button"> & {
+  loading?: boolean;
   variant?: "primary" | "secondary" | "ghost" | "danger";
 }) {
+  const [pending, setPending] = useState(false);
+  const busy = loading || pending;
+
   return (
     <button
       type="button"
       className={`cl-button cl-${variant} ${className}`.trim()}
       {...props}
-    />
+      disabled={busy || props.disabled}
+      aria-busy={busy || props["aria-busy"]}
+      onClick={(event) => {
+        // Only the initiating button owns the request, even when siblings disable.
+        const result: unknown = onClick?.(event);
+        if (!(result instanceof Promise)) return;
+        setPending(true);
+        return result.finally(() => setPending(false));
+      }}
+    >
+      {children}
+      {busy && <span className="cl-button-loader" aria-hidden="true" />}
+    </button>
   );
 }
 

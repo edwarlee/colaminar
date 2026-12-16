@@ -22,6 +22,7 @@ import { Wallpaper, specularProps } from "@/design/appearance";
 import { AppearanceControls } from "@/design/AppearanceControls";
 import {
   Button,
+  Dialog,
   IconButton,
   Wordmark,
   Notification,
@@ -53,6 +54,7 @@ export function useApp() {
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { m } = useI18n();
+  const [showReleases, setShowReleases] = useState(false);
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [pathname]);
   const [session, setSession] = useState<Session>();
@@ -202,15 +204,36 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           {children}
           <footer className="study-footer">
-            <span
+            <button
+              type="button"
               className="release"
+              title={m.releases.title}
+              aria-haspopup="dialog"
+              onClick={() => setShowReleases(true)}
               data-environment={session.config.deployment}
             >
               {session.config.deployment} v{session.config.version}
-            </span>
+            </button>
             {!session.config.cloud && <span>{m.nav.localData}</span>}
             {!session.config.ai && <span>{m.nav.practiceFacilitator}</span>}
           </footer>
+          {showReleases && (
+            <Dialog
+              title={m.releases.title}
+              onDismiss={() => setShowReleases(false)}
+            >
+              {m.releases.entries.map(({ version, changes }) => (
+                <section key={version} className="release-notes">
+                  <h3>v{version}</h3>
+                  <ul>
+                    {changes.map((change) => (
+                      <li key={change}>{change}</li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </Dialog>
+          )}
         </Context.Provider>
       ) : (
         !error && (

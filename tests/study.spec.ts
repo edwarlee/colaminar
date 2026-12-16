@@ -724,8 +724,25 @@ test("the home page shows the deployment and release in the footer", async ({
     });
     await page.goto("/");
     const release = page.getByRole("contentinfo").locator(".release");
-    await expect(release).toHaveText(new RegExp("^" + deployment + " v"));
+    await expect(release).toHaveText(deployment + " v1.1.0");
     await expect(release).toBeInViewport();
+    const german = deployment === "Production";
+    if (german) await button(page, "Deutsch").click();
+    await release.click();
+    const dialog = page.getByRole("dialog", {
+      name: german ? "Versionsverlauf" : "Version history",
+    });
+    await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
+      "v1.1.0",
+      "v1.0.0",
+    ]);
+    const changes = dialog.getByRole("list").first().getByRole("listitem");
+    await expect(changes).toHaveCount(7);
+    await expect(changes.first()).toContainText(
+      german ? "Allein" : "Individual",
+    );
+    await page.keyboard.press("Escape");
+    await expect(release).toBeFocused();
     await page.unroute("**/api/config");
   }
 });

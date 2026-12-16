@@ -21,6 +21,29 @@ export function resolveLocale(raw?: string | null): Locale {
 }
 
 const en = {
+  releases: {
+    title: "Version history",
+    entries: [
+      {
+        version: "1.1.0",
+        changes: [
+          "Study on your own with the new Individual mode.",
+          "Redesigned study rooms with smoother transitions between stages.",
+          "Improved LaTeX rendering for mathematical expressions.",
+          "Improved how AI verifies answers.",
+          "Hide the participant list or chat to give the question more space.",
+          "Redesigned the session summary to make answers and feedback easier to review.",
+          "Added a German translation of the interface.",
+        ],
+      },
+      {
+        version: "1.0.0",
+        changes: [
+          "First release with group study rooms, private answers and Session Memory.",
+        ],
+      },
+    ],
+  },
   nav: {
     homeLabel: "Colaminar home",
     primaryLabel: "Primary",
@@ -510,6 +533,29 @@ const en = {
 export type Messages = typeof en;
 
 const de: Messages = {
+  releases: {
+    title: "Versionsverlauf",
+    entries: [
+      {
+        version: "1.1.0",
+        changes: [
+          "Mit dem neuen Modus „Allein“ kannst du jetzt für dich lernen.",
+          "Die neu gestalteten Lernräume bieten flüssigere Übergänge zwischen den Phasen.",
+          "Die LaTeX-Darstellung mathematischer Ausdrücke wurde verbessert.",
+          "Die KI prüft Antworten jetzt zuverlässiger.",
+          "Blende die Teilnehmerliste oder den Chat aus, um mehr Platz für die Aufgabe zu schaffen.",
+          "In der überarbeiteten Zusammenfassung findest du Antworten und Feedback leichter wieder.",
+          "Die Benutzeroberfläche ist jetzt auch auf Deutsch verfügbar.",
+        ],
+      },
+      {
+        version: "1.0.0",
+        changes: [
+          "Erste Version mit Gruppenlernräumen, privaten Antworten und Session Memory.",
+        ],
+      },
+    ],
+  },
   nav: {
     homeLabel: "Colaminar Startseite",
     primaryLabel: "Hauptnavigation",

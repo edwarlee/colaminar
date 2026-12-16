@@ -31,7 +31,20 @@
   color: var(--muted);
 }
 
+.release-notes ul {
+  display: grid;
+  gap: 8px;
+  line-height: 1.45;
+}
+.release-notes li::marker {
+  color: var(--accent);
+}
+.release-notes h3 {
+  margin-bottom: 10px;
+}
 .study-footer .release {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

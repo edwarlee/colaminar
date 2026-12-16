@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Activity, RefreshCw, Timer } from "lucide-react";
+import Link from "next/link";
+import { summarizeCalls } from "@/lib/usage";
+import { Provider, UsageSummary } from "./UsageSummary";
+import { Activity, ArrowUpRight, RefreshCw, Timer } from "lucide-react";
 import { Button, Dialog, IconButton, glass } from "@/design/components";
 import { specularProps } from "@/design/appearance";
 import type { AiCall } from "@/lib/contracts";
@@ -72,14 +75,19 @@ function ActivityLog({ code, history }: Source) {
     value === null ? "—" : numbers.format(value);
   return (
     <div className="activity-log">
-      <div className="activity-provider">
-        <span className="activity-lens" aria-hidden>
-          <Activity size={23} />
-        </span>
-        <span>
-          {copy.powered} <strong>Nebius Token Factory</strong>
-        </span>
+      <div className="between">
+        <Provider />
+        <Link
+          className="usage-link"
+          href="/usage"
+          target="_blank"
+          rel="noopener"
+        >
+          {copy.total}
+          <ArrowUpRight size={15} />
+        </Link>
       </div>
+      {!!calls?.length && <UsageSummary usage={summarizeCalls(calls)} />}
       {error ? (
         <div role="alert" className="cl-row">
           {copy.failed}

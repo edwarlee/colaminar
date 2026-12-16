@@ -19,6 +19,7 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 | Phase order, host or explainer permissions | [nextStep and transitions](../src/modules/session-engine/phases.ts) | [Command dispatch and permissions](../src/modules/session-engine/actions.ts) |
 | Markdown and LaTeX | [RichText and compact math](../src/product/math.tsx) | [Renderer](../src/lib/rich-text.ts), [notebook styles](../src/product/conversation.css) and [tests](../tests/unit/rich-text.ts) |
 | Chat or AI nudges | [Conversation](../src/product/room/Conversation.tsx), [reader and resizing](../src/product/room/ConversationFrame.tsx) | [Discussion context and streaming](../src/modules/session-engine/conversation.ts) |
+| Total AI usage | [Usage page](../src/product/account/Usage.tsx) | [Viewer-scoped activity](../src/modules/session-engine/activity.ts) and [token totals](../src/lib/usage.ts) |
 | AI activity in rooms and Session Memory | [AI activity panel](../src/product/AiActivity.tsx) | [Per-operation measurements](../src/lib/ai/activity.ts), [session events and viewer filtering](../src/modules/session-engine/activity.ts) and [Memory detail](../src/modules/memory/archive.ts) |
 | AI wording or model choice | [Prompts](../src/lib/ai/prompts.ts) | [Model selection and validation](../src/lib/ai/models.ts) |
 | Planning and mastery | [Facilitator](../src/modules/session-engine/facilitator.ts) | [Structured output schemas](../src/lib/contracts.ts) |

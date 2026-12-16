@@ -41,4 +41,6 @@ The [server integration](src/lib/ai/models.ts) calls the OpenAI-compatible Token
 3. Submit an answer, finish the session and open **AI activity** in Session Memory. The original measurements remain available alongside the summary request. Scoring a keyed choice uses the saved answer and makes no grading request.
 4. Check the same project, models and time window in Token Factory to confirm usage. Each returned response has its own entry, including background generation and responses that require a retry. The duration includes the server's wait for the full response, which can differ from the student's wait. A dash means usage was unavailable. Offline practice produces no model calls.
 
+Open **Total AI usage** from the panel or **AI usage** in the footer to see recorded tokens, requests and sessions by model and task. The page counts shared calls and your private calls once across rooms and Memories you can access. Missing token counts are flagged. The totals cover recorded in-app responses and may differ from project billing.
+
 The activity log stores operation names, model IDs, timings and token counts. Private follow-ups and revisions appear only to their author. The log excludes prompts, answers, credentials and pre-room file selection.

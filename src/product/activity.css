@@ -108,3 +108,114 @@
 .activity-tokens time {
   margin-left: auto;
 }
+
+.usage-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--active);
+  font-size: var(--label);
+  font-weight: 600;
+  padding: 6px 0;
+}
+.usage-summary,
+.usage-hero,
+.usage-row {
+  display: grid;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-hero {
+  padding: clamp(16px, 3vw, 28px);
+  gap: 18px;
+}
+.usage-total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: var(--label);
+  color: var(--muted);
+}
+.usage-total strong {
+  font: var(--weight-heading) 36px/1 var(--font-heading);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.usage-hero .usage-total strong {
+  font-size: clamp(44px, 6vw, 64px);
+}
+.usage-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+.usage-stats > div {
+  flex: 1 0 auto;
+}
+.usage-stats dt {
+  color: var(--muted);
+  font-size: var(--caption);
+}
+.usage-stats dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+}
+.usage-summary {
+  --output: light-dark(#9254c9, #c4a4fd);
+}
+.usage-stats div:nth-child(-n + 2) dt::before {
+  content: "";
+  display: inline-block;
+  margin-right: 5px;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.usage-stats div:nth-child(2) dt::before {
+  background: var(--output);
+}
+.usage-split,
+.usage-track {
+  height: 7px;
+  border-radius: var(--round);
+  overflow: hidden;
+  background: var(--output);
+}
+.usage-split span,
+.usage-track span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.usage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(20px, 4vw, 48px);
+}
+.usage-track {
+  background: var(--line);
+}
+.usage-track span {
+  background: var(--sweep);
+  border-radius: inherit;
+}
+.usage-row {
+  padding: 16px 0;
+  gap: 7px;
+  font-size: var(--label);
+}
+.usage-row + .usage-row {
+  border-top: 1px solid var(--line);
+}
+.usage-row code {
+  font: 13px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .usage-grid {
+    grid-template-columns: 1fr;
+  }
+}

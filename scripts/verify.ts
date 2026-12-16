@@ -340,7 +340,8 @@ async function verify() {
   const [archived] = await archive(db, { ...student, guest: false }, [
     memory.id,
   ]);
-  const { trackCalls } = await import("../src/modules/session-engine/activity");
+  const { trackCalls, usageFor } =
+    await import("../src/modules/session-engine/activity");
   const { recordCall } = await import("../src/lib/ai/activity");
   const { runRoomCommand } =
     await import("../src/modules/session-engine/actions");
@@ -382,6 +383,20 @@ async function verify() {
   const [detail] = await memoryDetail(db, student, memory.id);
   assert.deepEqual(detail.activity, live);
   assert.equal(archived.activity, undefined);
+  const report = await usageFor(db, student.id);
+  assert.equal(report.sessions, 1);
+  assert.deepEqual(report.total, {
+    requests: 2,
+    input: 2,
+    output: 2,
+    tokens: 4,
+    partial: true,
+  });
+  assert.deepEqual(
+    report.models.map((row) => row.model),
+    ["fast", "private-1"],
+  );
+  assert.equal((await usageFor(db, crypto.randomUUID())).total.requests, 0);
   assert.equal(archived.discussion?.concepts[0].grasp, "partial");
   assert.doesNotMatch(JSON.stringify(archived), /solid/);
   // Classmates' permanent user IDs are masked in archived peer_explanations.

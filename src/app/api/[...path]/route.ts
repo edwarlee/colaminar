@@ -10,6 +10,7 @@ import { identity, localAuth } from "@/modules/identity";
 import { archive, memoryDetail } from "@/modules/memory/archive";
 import { updateAccount, eraseAccount } from "@/modules/account";
 import { createRoom, joinRoom } from "@/modules/session-engine/rooms";
+import { usageFor } from "@/modules/session-engine/activity";
 import { runRoomCommand } from "@/modules/session-engine/actions";
 import { readPages, selectMaterial } from "@/modules/material";
 export const maxDuration = 150;
@@ -128,6 +129,7 @@ async function handle(req: Request, ctx: Context) {
     return localAuth(db, me, await readJson(req, 16 * 1024), req);
   }
   if (!me) throw new Problem("Please sign in or join as a guest.", 401);
+  if (route === "usage" && segments.length === 1) return usageFor(db, me.id);
   // Uploads are read in the browser. These steps pick pages and read page images.
   if (route === "material" && code === "select" && segments.length === 2) {
     rateLimit("material:select:" + me.id, 30, 60_000);

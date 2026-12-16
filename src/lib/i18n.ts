@@ -61,8 +61,7 @@ const en = {
     titleGroup: "Create a room",
     titleSolo: "Start a solo session",
     leadGroup: (max: number) => `Private room, up to ${max} students.`,
-    leadSolo:
-      "Minimalist focus mode — no lobby, voice, transcription or sidebars.",
+    leadSolo: "Individual focus session, just for you.",
     displayName: "Display name",
     displayNamePlaceholder: "Your name",
     topicLabel: "What do you want to study?",
@@ -551,8 +550,7 @@ const de: Messages = {
     titleGroup: "Raum erstellen",
     titleSolo: "Einzelsession starten",
     leadGroup: (max: number) => `Privater Raum für bis zu ${max} Lernende.`,
-    leadSolo:
-      "Minimalistischer Fokus-Modus – ohne Lobby, Sprachchat, Transkription und Seitenleisten.",
+    leadSolo: "Einzelsession im Fokus-Modus, nur für dich.",
     displayName: "Anzeigename",
     displayNamePlaceholder: "Dein Name",
     topicLabel: "Was möchtest du lernen?",

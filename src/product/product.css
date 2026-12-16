@@ -402,6 +402,15 @@
 }
 .study .form-footer {
   padding-top: 20px;
+  flex-wrap: nowrap;
+}
+.study .form-footer > .small {
+  flex: 1;
+  min-width: 0;
+}
+.study .form-footer > .cl-button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .study .materials-picker {
   padding-top: 6px;
@@ -1773,6 +1782,9 @@
 }
 
 @media (max-width: 400px) {
+  .study .form-footer {
+    flex-wrap: wrap;
+  }
   .study .phase-step:not([data-state="active"]) .phase-step-num {
     display: none;
   }

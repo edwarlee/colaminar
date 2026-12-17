@@ -11,7 +11,16 @@ process.env.NEBIUS_API_KEY = "test";
 process.env.NEBIUS_REASONING_MODEL = "reasoning";
 process.env.NEBIUS_FAST_MODEL = "fast";
 
-test("prepare a private verified question during submission and consume it only after readiness", async (t) => {
+test("prepare a private verified question during submission and consume it only after readiness", (t) =>
+  exercisePreparation(t, false));
+
+test("solo advancement releases the prepared slot for question three", (t) =>
+  exercisePreparation(t, true));
+
+async function exercisePreparation(
+  t: import("node:test").TestContext,
+  solo: boolean,
+) {
   const { advancePhase } = await import("@/modules/session-engine/phases");
   const { prepareNext, preparedNext } =
     await import("@/modules/session-engine/preparation");
@@ -42,7 +51,10 @@ test("prepare a private verified question during submission and consume it only 
   const plan = {
     subject: "Arithmetic",
     subject_tags: [],
-    concepts: [first, second],
+    solo,
+    concepts: solo
+      ? [first, second, { ...second, name: "Third" }]
+      : [first, second],
   };
   const key = { answer: "4", explanation: "Four.", hint: "Count." };
   const [room] = await db
@@ -88,6 +100,12 @@ test("prepare a private verified question during submission and consume it only 
       created: 1,
       model: "reasoning",
       object: "chat.completion",
+      usage: {
+        prompt_tokens: 43,
+        completion_tokens: 17,
+        total_tokens: 60,
+        completion_tokens_details: { reasoning_tokens: calls === 1 ? 0 : 12 },
+      },
       choices: [
         {
           index: 0,
@@ -114,6 +132,27 @@ test("prepare a private verified question during submission and consume it only 
   release.resolve();
   const result = await preparedNext(db, checking, 1);
   assert.equal(result?.key?.answer, "56");
+  const { activityFor } = await import("@/modules/session-engine/activity");
+  const history = await activityFor(db, room.id, host.id);
+  assert.deepEqual(
+    history.map((call) => call.stage),
+    ["verify", "draft"],
+  );
+  const { summarizeCalls } = await import("@/lib/usage");
+  const totals = summarizeCalls(history);
+  assert.equal(totals.thinking, 12);
+  assert.equal(totals.thinkingReports, 2);
+  assert.equal(totals.tokens, 120);
+  for (const call of history) {
+    assert.equal(call.model, "reasoning");
+    assert.equal(call.input, 43);
+    assert.equal(call.output, 17);
+    assert.ok(call.ms >= 0);
+  }
+  assert.doesNotMatch(
+    JSON.stringify(history),
+    /Secret explanation|product|doubling/,
+  );
   assert.equal(await preparedNext(db, checking, 0.5), undefined);
   const changed = structuredClone(checking);
   changed.plan.concepts[1].difficulty = "hard";
@@ -129,10 +168,21 @@ test("prepare a private verified question during submission and consume it only 
     check: "Got it",
     takeaway: "",
   });
+  const third = { ...draft, question: "Which number is 8 times 7?" };
+  if (solo) responses.push(third, { solution: "56", verdict: "B" });
   await advancePhase(db, checking);
   const next = await read();
   assert.equal(next.plan.concepts[1].question, draft.question);
   assert.equal(answerKey(next)?.answer, "56");
+  if (solo) {
+    assert.equal(next.phase, "DIAGNOSTIC_SUBMIT");
+    await prepareNext(db, next);
+    const prepared = await preparedNext(db, next, 1);
+    assert.equal(prepared?.concept.question, third.question);
+    assert.equal(await preparedNext(db, next, 0.5), undefined);
+    assert.equal(calls, 4);
+    return;
+  }
   assert.equal(next.phase, "CONCEPT_INTRO");
   assert.equal(await db.$count(preparedProblems), 0);
   assert.equal(calls, 2);
@@ -168,4 +218,4 @@ test("prepare a private verified question during submission and consume it only 
   assert.equal(answerKey(opened)?.answer, "56");
   assert.equal(await db.$count(preparedProblems), 0);
   assert.equal(calls, 4);
-});
+}

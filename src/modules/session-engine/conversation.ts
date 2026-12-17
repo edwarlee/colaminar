@@ -176,6 +176,7 @@ export async function maybeNudge(db: DB, room: StudyRoom) {
         : null,
     }),
     "fast",
+    {activity: "nudge"},
   );
   if (!nudge.shouldIntervene || !nudge.message) return;
   await db.transaction(async (tx) => {

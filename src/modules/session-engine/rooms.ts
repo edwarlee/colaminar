@@ -1,3 +1,6 @@
+import { collectCalls } from "@/lib/ai/activity";
+import type { AiCall } from "@/lib/contracts";
+import { saveCalls } from "./activity";
 import { randomInt } from "node:crypto";
 import { languageFor } from "@/lib/speech";
 import { and, eq, or } from "drizzle-orm";
@@ -72,12 +75,15 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
     .min(1)
     .max(MAX_AGENDA_ITEMS)
     .parse(form.get("problemCount") ?? DEFAULT_PROBLEMS);
-  const agenda = await buildPlan(
-    title,
-    source,
-    previous.map((x) => x.summary),
-    mode,
-    problemCount,
+  const calls: AiCall[] = [];
+  const agenda = await collectCalls(calls, () =>
+    buildPlan(
+      title,
+      source,
+      previous.map((x) => x.summary),
+      mode,
+      problemCount,
+    ),
   );
   const plan: typeof agenda = {
     ...agenda,
@@ -86,16 +92,12 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   };
   // Individual mode skips the lobby and lands directly on the first problem.
   const firstProblem = solo
-    ? await makeProblem(
-        { plan, title, source, spotlight: null },
-        0,
-        format,
+    ? await collectCalls(calls, () =>
+        makeProblem({ plan, title, source, spotlight: null }, 0, format),
       )
     : undefined;
   if (firstProblem) plan.concepts[0] = firstProblem.concept;
-  const answerKeys = firstProblem
-    ? keysForPlan(plan, {}, firstProblem)
-    : {};
+  const answerKeys = firstProblem ? keysForPlan(plan, {}, firstProblem) : {};
   // Avoid ambiguous characters in invite codes.
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const nextCode = () =>
@@ -137,6 +139,7 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
           tone: 0,
         });
         await recordEvent(tx, room, "create", me.id);
+        await saveCalls(tx, room, calls);
         return room;
       });
       later(

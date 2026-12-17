@@ -24,7 +24,8 @@ export function PersonalFeedback({ room, act }: StageProps) {
   const { busy } = useApp();
   const { m } = useI18n();
   const [revision, setRevision] = useState("");
-  const [pending, setPending] = useState("");
+  const [question, setQuestion] = useState("");
+  const [pending, setPending] = useState<"revision" | "question" | null>(null);
   const own = room.personal;
   if (!own?.feedback) return null;
   const thread = own.thread ?? [];
@@ -69,11 +70,11 @@ export function PersonalFeedback({ room, act }: StageProps) {
                   variant="secondary"
                   disabled={busy || !revision.trim()}
                   onClick={async () => {
-                    setPending(m.feedback.reviewingRevision);
+                    setPending("revision");
                     try {
                       await act({ op: "revise", answer: revision });
                     } finally {
-                      setPending("");
+                      setPending(null);
                     }
                   }}
                 >
@@ -97,42 +98,51 @@ export function PersonalFeedback({ room, act }: StageProps) {
           ))}
           <form
             className="group"
-            key={thread.length}
             onSubmit={async (e) => {
               e.preventDefault();
-              const question = String(
-                new FormData(e.currentTarget).get("question") ?? "",
-              ).trim();
-              if (!question) return;
-              setPending(m.feedback.thinkingQuestion);
+              const text = question.trim();
+              if (!text || pending) return;
+              setPending("question");
               try {
-                await act({ op: "followup", question });
+                if (await act({ op: "followup", question: text }))
+                  setQuestion("");
               } finally {
-                setPending("");
+                setPending(null);
               }
             }}
           >
             <Field
               label={m.feedback.privateQuestion}
               name="question"
+              value={question}
+              readOnly={pending === "question"}
+              onChange={(e) => setQuestion(e.target.value)}
               required
-              pattern=".*\S.*"
               maxLength={textLimits.message}
             />
             <div>
               <Button
                 type="submit"
-                variant="secondary"
-                disabled={busy}
-                loading={pending === m.feedback.thinkingQuestion}
+                disabled={!!pending || !question.trim()}
+                loading={pending === "question"}
               >
-                {m.feedback.askPrivately}
+                {pending === "question"
+                  ? m.feedback.thinkingQuestion
+                  : m.feedback.askPrivately}
               </Button>
             </div>
           </form>
         </div>
       </details>
-      {pending && <Progress label={pending} />}
+      {pending && (
+        <Progress
+          label={
+            pending === "question"
+              ? m.feedback.thinkingQuestion
+              : m.feedback.reviewingRevision
+          }
+        />
+      )}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import type { RoomView } from "@/lib/contracts";
+import type { AiCall, RoomView } from "@/lib/contracts";
 import type { RoomCommand } from "@/lib/room-commands";
 import { api } from "../client";
 
@@ -9,6 +9,7 @@ export function joinRoom(code: string) {
 // Only these operations return data. All other commands acknowledge the write.
 type RoomResponses = {
   view: RoomView;
+  activity: AiCall[];
   "voice-token": { url: string; token: string };
 };
 type ResponseFor<Op> = Op extends keyof RoomResponses

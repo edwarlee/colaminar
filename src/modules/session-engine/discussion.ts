@@ -31,6 +31,7 @@ import {
   type DiscussionSummary,
   type SpeakerNote,
 } from "@/lib/contracts";
+import { trackCalls } from "./activity";
 import { structured } from "@/lib/ai/models";
 import { prompts } from "@/lib/ai/prompts";
 
@@ -351,7 +352,9 @@ export async function summarizeDiscussion(
     }
     let conflicted = false;
     for (const group of due) {
-      const summary = await summarizeGroup(room, group, force, signal);
+      const summary = await trackCalls(db, room, () =>
+        summarizeGroup(room, group, force, signal),
+      );
       await db
         .transaction(async (tx) => {
           const claimed = await tx

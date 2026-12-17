@@ -54,9 +54,12 @@ test("solo mode advances directly to the next diagnostic problem and resolves lo
     { phase: "SYNTHESIZING_MEMORY", idx: 2 },
   );
   assert.equal(resolveLocale("de-DE"), "de");
+  assert.equal(resolveLocale("zh-CN"), "zh");
+  assert.equal(resolveLocale("zh-Hans"), "zh");
   assert.equal(resolveLocale("en-US"), "en");
   assert.equal(resolveLocale(null), "en");
   assert.deepEqual(Object.keys(messages.en), Object.keys(messages.de));
+  assert.deepEqual(Object.keys(messages.en), Object.keys(messages.zh));
 });
 
 test("ordinary advancement stops once Memory generation begins", () => {

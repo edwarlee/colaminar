@@ -214,6 +214,7 @@ export function Shell({ children }: { children: ReactNode }) {
             >
               {session.config.deployment} v{session.config.version}
             </button>
+            {session.me && <Link href="/usage">{m.activity.usage}</Link>}
             {!session.config.cloud && <span>{m.nav.localData}</span>}
             {!session.config.ai && <span>{m.nav.practiceFacilitator}</span>}
           </footer>

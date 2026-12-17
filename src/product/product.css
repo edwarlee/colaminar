@@ -100,22 +100,41 @@
 .study .cl-lang {
   display: inline-flex;
   align-items: center;
-  padding: 4px;
+}
+.study .cl-lang-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
   height: 42px;
   border-radius: var(--round);
+  font-size: var(--label);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  anchor-name: --lang-button;
 }
-.study .cl-lang .cl-segmented {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  min-height: 0;
+.study .cl-lang-trigger .cl-lang-chevron {
+  transition: transform var(--settle) var(--spring);
 }
-.study .cl-lang .cl-segmented button {
-  min-height: 34px;
-  padding: 0 10px;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+.study .cl-lang-trigger:has(+ :popover-open) .cl-lang-chevron {
+  transform: rotate(180deg);
+}
+.study .cl-lang-menu {
+  min-width: 176px;
+}
+@supports (top: anchor(bottom)) {
+  .study .cl-lang-menu {
+    position-anchor: --lang-button;
+    inset: calc(anchor(bottom) + 10px) auto auto anchor(left);
+    position-try-fallbacks: flip-inline, flip-block;
+  }
+}
+@media (max-width: 740px) {
+  .study .cl-lang-trigger {
+    height: 40px;
+    padding: 0 10px;
+    gap: 6px;
+  }
 }
 .study .nav-pill {
   display: inline-flex;
@@ -285,6 +304,14 @@
   line-height: 1.6;
   color: light-dark(#1a2a47, #d6e2f8);
   max-width: 48ch;
+}
+
+.study .home-usage {
+  border-radius: var(--round);
+  color: var(--active);
+  font-weight: 600;
+  min-height: 44px;
+  margin-top: 4px;
 }
 
 /* Single gleaming Clear Liquid Glass Entry Console */

@@ -33,6 +33,7 @@ import {
 } from "./store";
 import { keysForPlan } from "./answer-keys";
 import { startReview } from "./review";
+import { trackCalls } from "./activity";
 import { memoryChatLimit, synthesizeMemory } from "../memory/synthesize";
 import { prepareNext, preparedNext } from "./preparation";
 import { discussionInsights, later, summarizeDiscussion } from "./discussion";
@@ -173,6 +174,8 @@ export async function changeAgenda(
                 () => ({
                   cue: "Try drawing the simplest possible case. What changes if you reverse one assumption?",
                 }),
+                "reasoning",
+                { activity: "revisit" },
               );
         await db.transaction(async (tx) => {
           await transition(tx, active, "PEER_EXPLAIN", {
@@ -312,13 +315,8 @@ export async function finishSession(
       .from(summaries)
       .where(eq(summaries.room, generating.id))
       .orderBy(summaries.id);
-    const summary = await synthesizeMemory(
-      generating,
-      members,
-      rows,
-      chat,
-      log,
-      discussion,
+    const summary = await trackCalls(db, generating, () =>
+      synthesizeMemory(generating, members, rows, chat, log, discussion),
     );
     // Finalize any active speaking intervals so the last speaking turn counts in insights.
     const now = new Date();

@@ -466,7 +466,29 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
     /private (revision|message) here/,
   );
   await host.getByLabel("Takeaway (optional)").fill("First takeaway");
+  const saving = Promise.withResolvers<void>();
+  await host.route(
+    "**/rooms/*/check",
+    async (route) => {
+      await saving.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await host.getByText("Ask a private follow-up").click();
+  const ask = button(host, "Ask privately");
+  await expect(ask).toBeDisabled();
+  await host
+    .getByLabel("Private question")
+    .fill("What matters most in momentum?");
   await button(host, "Still fuzzy").click();
+  await expect(ask).toBeEnabled();
+  await ask.click();
+  await expect(
+    host.getByText("What matters most in momentum?", { exact: true }),
+  ).toBeVisible();
+  await expect(host.getByLabel("Private question")).toHaveValue("");
+  saving.resolve();
   await expect(host.getByText(/Check-in saved/)).toBeVisible();
   await host.route(
     "**/rooms/*/check",
@@ -631,6 +653,11 @@ test("solo multiple choice goes straight to feedback and check-in, even after an
   expect(record.reviews.c1.answer).toBe("Repeat the definition");
   expect(record.summary).not.toHaveProperty("reviews");
   await page.goto("/memory/" + completed.memoryId);
+  await button(page, "AI activity").click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "No AI responses recorded",
+  );
+  await page.keyboard.press("Escape");
   await page.locator(".memory-disclosure summary").first().click();
   await expect(
     page.locator('.answers [data-result="Incorrect"]'),
@@ -708,9 +735,10 @@ test("motion responds to input, stays quiet in private work and respects reduced
 test("the home page shows the deployment and release in the footer", async ({
   page,
 }) => {
-  for (const [deployment, width] of [
-    ["Staging", 375],
-    ["Production", 1440],
+  for (const [deployment, width, language, title, firstChange] of [
+    ["Staging", 375, "English", "Version history", "Chinese"],
+    ["Production", 1440, "Deutsch", "Versionsverlauf", "Chinesisch"],
+    ["Staging", 375, "中文 (普通话)", "版本历史", "中文"],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/config", async (route) => {
@@ -724,25 +752,136 @@ test("the home page shows the deployment and release in the footer", async ({
     });
     await page.goto("/");
     const release = page.getByRole("contentinfo").locator(".release");
-    await expect(release).toHaveText(deployment + " v1.1.0");
+    await expect(release).toHaveText(deployment + " v1.2.0");
     await expect(release).toBeInViewport();
-    const german = deployment === "Production";
-    if (german) await button(page, "Deutsch").click();
+    if (language !== "English") {
+      await page.locator(".cl-lang-trigger").click();
+      await button(page, language).click();
+    }
     await release.click();
     const dialog = page.getByRole("dialog", {
-      name: german ? "Versionsverlauf" : "Version history",
+      name: title,
     });
     await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
+      "v1.2.0",
       "v1.1.0",
       "v1.0.0",
     ]);
     const changes = dialog.getByRole("list").first().getByRole("listitem");
-    await expect(changes).toHaveCount(7);
-    await expect(changes.first()).toContainText(
-      german ? "Allein" : "Individual",
-    );
+    await expect(changes).toHaveCount(4);
+    await expect(changes.first()).toContainText(firstChange);
+    await expect(changes.nth(1)).toContainText("British Racing Green");
     await page.keyboard.press("Escape");
     await expect(release).toBeFocused();
     await page.unroute("**/api/config");
   }
+});
+
+test("AI activity shows response measurements in a compact German room", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/");
+  await call(page, "auth", { action: "guest", name: "Guest" });
+  const created = await page.request.post("/api/rooms", {
+    headers,
+    multipart: { topic: "Mechanics", solo: "1" },
+  });
+  const { code } = await created.json();
+  expect(
+    await (await call(page, "rooms/" + code + "/activity")).json(),
+  ).toEqual([]);
+  await page.route("**/rooms/*/activity", (route) =>
+    route.fulfill({
+      json: [
+        {
+          stage: "verify",
+          model: "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+          ms: 1234,
+          input: 587,
+          thinking: null,
+          output: null,
+          at: Date.now(),
+        },
+      ],
+    }),
+  );
+  await page.evaluate(() => localStorage.setItem("colaminar.locale.v1", "de"));
+  await page.goto("/rooms/" + code);
+  const trigger = button(page, "KI-Aktivität");
+  await trigger.click();
+  const panel = page.getByRole("dialog", { name: "KI-Aktivität" });
+  await expect(panel).toContainText("Nebius Token Factory");
+  await expect(panel).toContainText("Antwortprüfung");
+  await expect(panel).toContainText(
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast",
+  );
+  await expect(panel.locator(".usage-total")).toContainText("587");
+  await expect(panel).toContainText("Einige Tokenzahlen fehlen");
+  await expect(
+    panel.getByRole("link", { name: "Gesamte KI-Nutzung" }),
+  ).toHaveAttribute("href", "/usage");
+  await expect(panel).toContainText("1.234 ms");
+  await expect(panel).toContainText("Eingabetokens 587");
+  await expect(panel).toContainText("Ausgabetokens —");
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("AI usage page totals session tokens and shows models and tasks", async ({
+  page,
+}) => {
+  await page.goto("/");
+  expect((await call(page, "usage")).status()).toBe(401);
+  await page.getByRole("link", { name: "View AI usage" }).click();
+  await expect(page.getByText("No AI responses recorded yet.")).toBeVisible();
+  expect((await call(page, "usage/site")).ok()).toBeTruthy();
+  await call(page, "auth", { action: "guest", name: "Guest" });
+  await page.goto("/usage");
+  await expect(page.getByText("No AI responses recorded yet.")).toBeVisible();
+  const total = {
+    requests: 3,
+    input: 1123,
+    output: 523,
+    tokens: 1646,
+    thinking: 97,
+    thinkingReports: 2,
+    partial: false,
+  };
+  await page.route("**/api/usage", (route) =>
+    route.fulfill({
+      json: {
+        total,
+        sessions: 2,
+        models: [{ model: "Qwen/Qwen3-30B-A3B-Instruct-2507", usage: total }],
+        tasks: [{ stage: "plan", requests: 3 }],
+      },
+    }),
+  );
+  await button(page, "My sessions").click();
+  await expect(page.locator(".usage-total strong")).toHaveText("1,646");
+  await expect(page.locator(".usage-stats dd")).toHaveText([
+    "1,123",
+    "523",
+    "97",
+    "3",
+    "2",
+  ]);
+  await expect(
+    page.getByText(/Thinking counts available for 2 of 3/),
+  ).toBeVisible();
+  await expect(page.getByText("Session planning")).toBeVisible();
+  await expect(
+    page.getByText("Qwen/Qwen3-30B-A3B-Instruct-2507"),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 780 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });

@@ -21,6 +21,7 @@ import { Page, useApp } from "../shell";
 import { useI18n } from "../i18n";
 import { Participants } from "./Participants";
 import { VoiceControls } from "./VoiceControls";
+import { AiActivity } from "../AiActivity";
 import { Progress } from "../Progress";
 import { StudyStage } from "./StudyStage";
 import { Conversation } from "./Conversation";
@@ -247,6 +248,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                 {m.phases[room.phase]}
               </span>
             )}
+            <AiActivity code={code} />
             {collapsible && (
               <Button
                 variant="ghost"

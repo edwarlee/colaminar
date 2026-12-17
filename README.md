@@ -23,3 +23,26 @@ Each session ends with a **Memory** of the questions, explanations and key takea
 Colaminar uses **Nebius Token Factory** to plan sessions, write problems and independently check them before students see them. The app runs on Next.js and TypeScript, with Supabase for shared rooms, LiveKit for voice and optional on-device transcription with Moonshine.
 
 [Run locally](docs/setup.md) · [Explore the code](docs/codebase.md)
+
+## Nebius Token Factory
+
+The [server integration](src/lib/ai/models.ts) calls the OpenAI-compatible Token Factory endpoint at `https://api.tokenfactory.nebius.com/v1`. The [setup guide](docs/setup.md#nebius-token-factory) explains how to set a server-only API key and override the model IDs. Use `npm run ai:models` to check availability for your project.
+
+| Task | Model ID and published pricing |
+| --- | --- |
+| Session planning, chat hints and discussion summaries | [Qwen/Qwen3-30B-A3B-Instruct-2507](https://nebius.com/models/Qwen/Qwen3-30B-A3B-Instruct-2507) |
+| Question drafts | [deepseek-ai/DeepSeek-V4.1-Flash-1017](https://nebius.com/models/deepseek-ai/DeepSeek-V4.1-Flash-1017) |
+| Independent verification, grading and Session Memory | [deepseek-ai/DeepSeek-V4.1-Flash-1017-fast](https://nebius.com/models/deepseek-ai/DeepSeek-V4.1-Flash-1017-fast) |
+
+### Try a live request
+
+1. Configure Nebius and start a new Individual session with one multiple-choice problem. Try “Energy conservation in a pendulum”. Planning, drafting and an independent solve run before the first question appears.
+2. Open **AI activity** in the room header. Match each operation to its model ID, server-measured response time and input/output tokens. The list refreshes while open. The solver receives the question and choices without the draft answer key.
+3. Submit an answer, finish the session and open **AI activity** in Session Memory. The original measurements remain available alongside the summary request. Scoring a keyed choice uses the saved answer and makes no grading request.
+4. Check the same project, models and time window in Token Factory to confirm usage. Each returned response has its own entry, including background generation and responses that require a retry. The duration includes the server's wait for the full response, which can differ from the student's wait. A dash means usage was unavailable. Offline practice produces no model calls.
+
+Choose **View AI usage** on the homepage for site-wide totals by model and task. The public view counts each recorded response once across all users in this deployment’s database. It exposes aggregate counts only. **My sessions** includes shared responses and your own private requests in rooms and Memories you can access.
+
+Thinking tokens are included in output tokens. A dash means no breakdown was reported or saved. Coverage shows how many responses include that detail. Totals exclude activity before logging began, deleted records and calls outside recorded sessions, so they can differ from project billing.
+
+The activity log stores operation names, model IDs, timings and token counts. Private follow-ups and revisions appear only to their author. The log excludes prompts, answers, credentials and pre-room file selection.

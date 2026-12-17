@@ -1,5 +1,12 @@
 # Colaminar release history
 
+## v1.2.0
+
+- Added Chinese language support.
+- Added the British Racing Green theme.
+- Adjusted colors across the interface.
+- Made minor improvements to AI question generation.
+
 ## v1.1.0
 
 - Study on your own with the new Individual mode.

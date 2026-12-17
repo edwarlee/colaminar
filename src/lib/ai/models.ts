@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Problem } from "../contracts";
 import { config } from "../config/server";
 import { responseFormat } from "./response-format";
+import { recordCall } from "./activity";
 import { prompts } from "./prompts";
 
 type ModelTier = "fast" | "reasoning";
@@ -26,6 +27,7 @@ export function modelId(tier: ModelTier, stage?: Stage) {
 function model(tier: ModelTier, stage?: Stage) {
   return createOpenAICompatible({
     name: "nebius",
+    includeUsage: true,
     baseURL: "https://api.tokenfactory.nebius.com/v1",
     apiKey: process.env.NEBIUS_API_KEY?.trim(),
   })(modelId(tier, stage));
@@ -51,6 +53,7 @@ export async function structured<T>(
     signal?: AbortSignal;
     temperature?: number;
     stage?: Stage;
+    activity?: "nudge" | "revisit";
     outputLimit?: number;
   } = {},
 ): Promise<T> {
@@ -80,7 +83,7 @@ export async function structured<T>(
     const signal = budget
       ? AbortSignal.any([overall, AbortSignal.timeout(budget.ms)])
       : overall;
-    const start = Date.now();
+    const start = performance.now();
     const meta = { stage, model: selected.modelId, attempt, native };
     try {
       const { text, finishReason, usage } = await generateText({
@@ -110,10 +113,12 @@ export async function structured<T>(
         maxRetries: 0,
         abortSignal: signal,
       });
+      const operation = stage ?? options.activity;
+      if (operation) recordCall(operation, selected.modelId, start, usage);
       if (stage)
         console.info("Nebius timing", {
           ...meta,
-          ms: Date.now() - start,
+          ms: Math.round(performance.now() - start),
           finishReason,
           output: usage.outputTokens,
           reasoning: usage.outputTokenDetails.reasoningTokens,
@@ -142,7 +147,7 @@ export async function structured<T>(
       const timeout = signal.aborted || status === 408 || status === 504;
       console.warn("Nebius generation failed", {
         ...meta,
-        ms: Date.now() - start,
+        ms: Math.round(performance.now() - start),
         status,
         invalid,
         timeout,
@@ -225,8 +230,13 @@ export async function* reply(context: unknown, topic: string) {
     return;
   }
   const signal = AbortSignal.timeout(budgets.hint.ms);
+  const selected = model("fast", "hint");
+  const start = performance.now();
   const result = streamText({
-    model: model("fast", "hint"),
+    model: selected,
+    onEnd({ usage }) {
+      recordCall("hint", selected.modelId, start, usage);
+    },
     maxOutputTokens: budgets.hint.tokens,
     system: prompts.system,
     prompt: prompts.reply + JSON.stringify(context),

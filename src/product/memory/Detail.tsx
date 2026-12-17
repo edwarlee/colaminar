@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { AnswerChoices } from "../room/AnswerChoices";
+import { AiActivity } from "../AiActivity";
 import { Verdict } from "../Verdict";
 import { ObservationList } from "./ObservationList";
 import type { AnswerReview, RecordView } from "@/lib/contracts";
@@ -127,6 +128,7 @@ export function Detail() {
             <time className="small" dateTime={record.date}>
               {formattedDate}
             </time>
+            <AiActivity history={record.activity ?? []} />
             <div className="memory-actions">
               {me.guest ? (
                 <Claim id={id} />

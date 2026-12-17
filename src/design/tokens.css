@@ -218,6 +218,44 @@
   --sweep: linear-gradient(135deg, #42e8f8, #0074c4, #032163);
 }
 
+[data-theme="Racing Green"] {
+  --accent: light-dark(#004225, #0a663d);
+  --active: light-dark(#00381f, #6ee0a8);
+  --focus: light-dark(#005c34, #7ce8b4);
+  --canvas: light-dark(#d6e9de, #03140c);
+  --ink: light-dark(#082015, #eef7f2);
+  --muted: light-dark(#335344, #9dc0ae);
+  --line: light-dark(#042e1b1a, #b8ebd11f);
+  --line-strong: light-dark(#042e1b30, #b8ebd133);
+  --panel: light-dark(#f1f8f4, #092217);
+  --surface: light-dark(#e6f2eb, #6ee0a814);
+  --surface-strong: light-dark(#d8eae0, #6ee0a822);
+  --hover: light-dark(#dfeee5, #6ee0a826);
+  --fill-clear: light-dark(#f3fbf675, #07241770);
+  --fill-frosted: light-dark(#f2faf5c7, #082418c4);
+  --fill-reading: light-dark(#f8fcfaf5, #071d13f2);
+  --glass-gradient-clear: linear-gradient(
+    155deg,
+    light-dark(#ffffffb5, #0f3d2875) 0%,
+    light-dark(#eef9f25c, #061c125c) 50%,
+    light-dark(#d9efe275, #0b301f70) 100%
+  );
+  --glass-gradient-frosted: linear-gradient(
+    160deg,
+    light-dark(#ffffffe0, #0d3624cc) 0%,
+    light-dark(#eff9f3ba, #071f14b8) 56%,
+    light-dark(#dff1e6ca, #0b2b1dc7) 100%
+  );
+  --glass-gradient-reading: linear-gradient(
+    180deg,
+    light-dark(#fbfefdfa, #0a2619f7) 0%,
+    light-dark(#f0f8f3f5, #061a11f5) 100%
+  );
+  --reading-rim: light-dark(#0436201a, #9de6c022);
+  --wall-filter: hue-rotate(-88deg) saturate(1.15) brightness(0.84);
+  --sweep: linear-gradient(135deg, #5fd39b, #0a663d 48%, #004225 100%);
+}
+
 [data-theme="Iris"] {
   --accent: light-dark(#6a36d1, #7b4ceb);
   --active: light-dark(#5421ba, #d8b8ff);

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Field, Toggle, Dialog, Segmented } from "@/design/components";
+import { Button, Field, Toggle, Dialog } from "@/design/components";
 import { useAppearance } from "@/design/appearance";
 import { textLimits } from "@/lib/config/limits";
 import { localeNames, locales, type Locale } from "@/lib/i18n";
@@ -66,18 +66,20 @@ export function Settings() {
         </div>
         <section className="pref-group">
           <h2>{m.settings.languageSection}</h2>
-          <div className="between">
-            <span className="field-title">{m.settings.languageLabel}</span>
-            <Segmented<Locale>
-              label={m.settings.languageLabel}
+          <label className="cl-field">
+            {m.settings.languageLabel}
+            <select
+              className="cl-input"
               value={locale}
-              options={locales.map((code) => ({
-                value: code,
-                label: localeNames[code],
-              }))}
-              onChange={setLocale}
-            />
-          </div>
+              onChange={(e) => setLocale(e.target.value as Locale)}
+            >
+              {locales.map((code) => (
+                <option key={code} value={code}>
+                  {localeNames[code]}
+                </option>
+              ))}
+            </select>
+          </label>
         </section>
         <section className="pref-group">
           <h2>{m.settings.appearanceSection}</h2>

@@ -4,9 +4,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { Check, ChevronDown, Globe } from "lucide-react";
 import {
   localeKey,
   localeLabels,
@@ -18,7 +21,7 @@ import {
   type Messages,
 } from "@/lib/i18n";
 import { specularProps } from "@/design/appearance";
-import { Segmented, glass } from "@/design/components";
+import { glass } from "@/design/components";
 
 const Context = createContext<{
   locale: Locale;
@@ -30,6 +33,10 @@ const Context = createContext<{
   m: messages.en,
 });
 
+function isLocale(value: string | null): value is Locale {
+  return value !== null && (locales as readonly string[]).includes(value);
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("en");
 
@@ -37,7 +44,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     let initial: Locale = "en";
     try {
       const saved = localStorage.getItem(localeKey);
-      if (saved === "en" || saved === "de") initial = saved;
+      if (isLocale(saved)) initial = saved;
       else initial = resolveLocale(navigator.language);
     } catch {
       initial = resolveLocale(
@@ -70,19 +77,43 @@ export function useI18n() {
 }
 
 export function LanguageSwitcher() {
+  const id = useId();
+  const picker = useRef<HTMLDivElement>(null);
   const { locale, setLocale, m } = useI18n();
   return (
-    <div className={glass("frosted") + " cl-lang"} {...specularProps()}>
-      <Segmented<Locale>
-        label={m.nav.language}
-        value={locale}
-        options={locales.map((code) => ({
-          value: code,
-          label: localeNames[code],
-          icon: <span>{localeLabels[code]}</span>,
-        }))}
-        onChange={setLocale}
-      />
+    <div className="cl-lang">
+      <button
+        type="button"
+        className={glass("frosted") + " cl-lang-trigger"}
+        popoverTarget={id}
+        aria-label={`${m.nav.language}: ${localeNames[locale]}`}
+        {...specularProps()}
+      >
+        <Globe size={16} aria-hidden />
+        <span>{localeLabels[locale]}</span>
+        <ChevronDown size={15} className="cl-lang-chevron" aria-hidden />
+      </button>
+      <div
+        className={glass("frosted") + " cl-menu cl-lang-menu"}
+        id={id}
+        popover="auto"
+        ref={picker}
+      >
+        {locales.map((code) => (
+          <button
+            type="button"
+            key={code}
+            aria-pressed={code === locale}
+            onClick={() => {
+              setLocale(code);
+              picker.current?.hidePopover?.();
+            }}
+          >
+            <span>{localeNames[code]}</span>
+            {code === locale && <Check size={16} />}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -735,9 +735,10 @@ test("motion responds to input, stays quiet in private work and respects reduced
 test("the home page shows the deployment and release in the footer", async ({
   page,
 }) => {
-  for (const [deployment, width] of [
-    ["Staging", 375],
-    ["Production", 1440],
+  for (const [deployment, width, language, title, firstChange] of [
+    ["Staging", 375, "English", "Version history", "Chinese"],
+    ["Production", 1440, "Deutsch", "Versionsverlauf", "Chinesisch"],
+    ["Staging", 375, "中文 (普通话)", "版本历史", "中文"],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/config", async (route) => {
@@ -751,23 +752,25 @@ test("the home page shows the deployment and release in the footer", async ({
     });
     await page.goto("/");
     const release = page.getByRole("contentinfo").locator(".release");
-    await expect(release).toHaveText(deployment + " v1.1.0");
+    await expect(release).toHaveText(deployment + " v1.2.0");
     await expect(release).toBeInViewport();
-    const german = deployment === "Production";
-    if (german) await button(page, "Deutsch").click();
+    if (language !== "English") {
+      await page.locator(".cl-lang-trigger").click();
+      await button(page, language).click();
+    }
     await release.click();
     const dialog = page.getByRole("dialog", {
-      name: german ? "Versionsverlauf" : "Version history",
+      name: title,
     });
     await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
+      "v1.2.0",
       "v1.1.0",
       "v1.0.0",
     ]);
     const changes = dialog.getByRole("list").first().getByRole("listitem");
-    await expect(changes).toHaveCount(7);
-    await expect(changes.first()).toContainText(
-      german ? "Allein" : "Individual",
-    );
+    await expect(changes).toHaveCount(4);
+    await expect(changes.first()).toContainText(firstChange);
+    await expect(changes.nth(1)).toContainText("British Racing Green");
     await page.keyboard.press("Escape");
     await expect(release).toBeFocused();
     await page.unroute("**/api/config");

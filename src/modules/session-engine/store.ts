@@ -92,6 +92,7 @@ export async function transition(
     .returning();
   if (!next) staleRoom();
   if (
+    next.idx !== room.idx ||
     phase === "LOBBY" ||
     phase === "CONCEPT_INTRO" ||
     phase === "SYNTHESIZING_MEMORY"

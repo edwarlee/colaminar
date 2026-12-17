@@ -72,6 +72,15 @@ const en = {
     title: "Version history",
     entries: [
       {
+        version: "1.2.0",
+        changes: [
+          "Added Chinese language support.",
+          "Added the British Racing Green theme.",
+          "Adjusted colors across the interface.",
+          "Made minor improvements to AI question generation.",
+        ],
+      },
+      {
         version: "1.1.0",
         changes: [
           "Study on your own with the new Individual mode.",
@@ -625,6 +634,15 @@ const de: Messages = {
   releases: {
     title: "Versionsverlauf",
     entries: [
+      {
+        version: "1.2.0",
+        changes: [
+          "Die Benutzeroberfläche ist jetzt auch auf Chinesisch verfügbar.",
+          "Das neue Farbschema „British Racing Green“ ist verfügbar.",
+          "Die Farben der Benutzeroberfläche wurden angepasst.",
+          "Die Aufgabenerstellung mit KI wurde leicht verbessert.",
+        ],
+      },
       {
         version: "1.1.0",
         changes: [
@@ -1191,6 +1209,15 @@ const zh: Messages = {
   releases: {
     title: "版本历史",
     entries: [
+      {
+        version: "1.2.0",
+        changes: [
+          "新增中文界面。",
+          "新增英伦赛车绿（British Racing Green）主题。",
+          "调整了界面配色。",
+          "小幅优化了 AI 出题功能。",
+        ],
+      },
       {
         version: "1.1.0",
         changes: [

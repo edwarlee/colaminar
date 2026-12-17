@@ -14,6 +14,7 @@ import { key } from "./boot";
 export const themes = [
   "Aurora",
   "Abyss",
+  "Racing Green",
   "Iris",
   "Dawn",
   "Glacier",

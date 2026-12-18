@@ -21,7 +21,8 @@ async function exercisePreparation(
   t: import("node:test").TestContext,
   solo: boolean,
 ) {
-  const { advancePhase } = await import("@/modules/session-engine/phases");
+  const { advancePhase, changeAgenda } =
+    await import("@/modules/session-engine/phases");
   const { prepareNext, preparedNext } =
     await import("@/modules/session-engine/preparation");
   const { keysForPlan, answerKey } =
@@ -172,6 +173,7 @@ async function exercisePreparation(
   if (solo) responses.push(third, { solution: "56", verdict: "B" });
   await advancePhase(db, checking);
   const next = await read();
+  assert.equal(next.version, checking.version + 1);
   assert.equal(next.plan.concepts[1].question, draft.question);
   assert.equal(answerKey(next)?.answer, "56");
   if (solo) {
@@ -181,6 +183,37 @@ async function exercisePreparation(
     assert.equal(prepared?.concept.question, third.question);
     assert.equal(await preparedNext(db, next, 0.5), undefined);
     assert.equal(calls, 4);
+
+    await saveSubmission(db, next, host.id, {
+      op: "answer",
+      answer: "56",
+      level: 5,
+    });
+    const reviewed = await read();
+    await saveSubmission(db, reviewed, host.id, {
+      op: "check",
+      check: "Got it",
+      takeaway: "",
+    });
+    const solution = { solution: "56", verdict: "B" };
+    responses.push(draft, solution, third, solution);
+    await changeAgenda(db, reviewed, {
+      op: "problem",
+      kind: "Practice",
+      format: "Multiple choice",
+      index: 1,
+    });
+    const practice = await read();
+    assert.equal(practice.idx, 2);
+    assert.equal(practice.phase, "DIAGNOSTIC_SUBMIT");
+    await t.waitFor(async () =>
+      assert.equal(await db.$count(preparedProblems), 1),
+    );
+    assert.equal(
+      (await preparedNext(db, practice, 1))?.concept.question,
+      third.question,
+    );
+    assert.equal(calls, 8);
     return;
   }
   assert.equal(next.phase, "CONCEPT_INTRO");
@@ -198,7 +231,14 @@ async function exercisePreparation(
       source: "",
       parents: [],
       phase: "LOBBY",
-      plan: { ...plan, concepts: [second] },
+      plan: {
+        ...plan,
+        concepts: [
+          second,
+          { ...second, name: "Next" },
+          { ...second, name: "Later" },
+        ],
+      },
     })
     .returning();
   responses.push(draft, { solution: "56", verdict: "B" });
@@ -213,9 +253,29 @@ async function exercisePreparation(
   const [hidden] = await db.select().from(rooms).where(eq(rooms.id, lobby.id));
   assert.equal(hidden.plan.concepts[0].question, "");
   assert.deepEqual(hidden.answerKeys, {});
+  responses.push(third, { solution: "56", verdict: "B" });
   await advancePhase(db, lobby);
   const [opened] = await db.select().from(rooms).where(eq(rooms.id, lobby.id));
   assert.equal(answerKey(opened)?.answer, "56");
-  assert.equal(await db.$count(preparedProblems), 0);
-  assert.equal(calls, 4);
+  assert.equal(opened.phase, "CONCEPT_INTRO");
+  await t.waitFor(async () =>
+    assert.equal(await db.$count(preparedProblems), 1),
+  );
+  assert.equal(
+    (await preparedNext(db, opened, 1))?.concept.question,
+    third.question,
+  );
+  await advancePhase(db, opened);
+  const [answering] = await db
+    .select()
+    .from(rooms)
+    .where(eq(rooms.id, lobby.id));
+  await prepareNext(db, answering);
+  assert.equal(
+    (await preparedNext(db, answering, 1))?.concept.question,
+    third.question,
+  );
+  assert.equal(answering.plan.concepts[2].question, "");
+  assert.equal(await db.$count(preparedProblems), 1);
+  assert.equal(calls, 6);
 }

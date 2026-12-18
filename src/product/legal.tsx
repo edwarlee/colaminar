@@ -11,7 +11,6 @@ export const controller = {
   place: "Vienna, Austria",
   contact: "colaminar@edwardlee.at",
 };
-const draft = false;
 const days = (ms: number) => Math.round(ms / 86_400_000);
 
 // Required before a guest profile or account is created. The form will not submit without it.
@@ -49,11 +48,6 @@ function Status() {
   const { m } = useI18n();
   return (
     <>
-      {draft && (
-        <p className="small" role="note">
-          <strong>Draft.</strong> This notice is pending legal review.
-        </p>
-      )}
       {m.legal.englishOnly && <p className="small">{m.legal.englishOnly}</p>}
       <p className="small">Version {PRIVACY_VERSION}</p>
     </>

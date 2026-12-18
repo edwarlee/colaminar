@@ -53,7 +53,7 @@ export async function structured<T>(
     signal?: AbortSignal;
     temperature?: number;
     stage?: Stage;
-    activity?: "nudge" | "revisit";
+    activity?: "nudge" | "revisit" | "material";
     outputLimit?: number;
   } = {},
 ): Promise<T> {
@@ -84,6 +84,8 @@ export async function structured<T>(
       ? AbortSignal.any([overall, AbortSignal.timeout(budget.ms)])
       : overall;
     const start = performance.now();
+    const operation = stage ?? options.activity;
+    let recorded: ReturnType<typeof recordCall> | undefined;
     const meta = { stage, model: selected.modelId, attempt, native };
     try {
       const { text, finishReason, usage } = await generateText({
@@ -113,8 +115,8 @@ export async function structured<T>(
         maxRetries: 0,
         abortSignal: signal,
       });
-      const operation = stage ?? options.activity;
-      if (operation) recordCall(operation, selected.modelId, start, usage);
+      if (operation)
+        recorded = recordCall(operation, selected.modelId, start, usage);
       if (stage)
         console.info("Nebius timing", {
           ...meta,
@@ -145,6 +147,15 @@ export async function structured<T>(
             ? "schema"
             : undefined;
       const timeout = signal.aborted || status === 408 || status === 504;
+      if (recorded) recorded.failure = "invalid";
+      else if (operation)
+        recordCall(
+          operation,
+          selected.modelId,
+          start,
+          {},
+          timeout ? "timeout" : "error",
+        );
       console.warn("Nebius generation failed", {
         ...meta,
         ms: Math.round(performance.now() - start),
@@ -232,9 +243,11 @@ export async function* reply(context: unknown, topic: string) {
   const signal = AbortSignal.timeout(budgets.hint.ms);
   const selected = model("fast", "hint");
   const start = performance.now();
+  let recorded = false;
   const result = streamText({
     model: selected,
     onEnd({ usage }) {
+      recorded = true;
       recordCall("hint", selected.modelId, start, usage);
     },
     maxOutputTokens: budgets.hint.tokens,
@@ -250,5 +263,16 @@ export async function* reply(context: unknown, topic: string) {
       });
     },
   });
-  yield* result.textStream;
+  try {
+    yield* result.textStream;
+  } finally {
+    if (!recorded)
+      recordCall(
+        "hint",
+        selected.modelId,
+        start,
+        {},
+        signal.aborted ? "timeout" : "error",
+      );
+  }
 }

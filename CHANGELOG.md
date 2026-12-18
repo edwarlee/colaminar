@@ -1,5 +1,9 @@
 # Colaminar release history
 
+## v1.3.1 — Token counting bug fix
+
+- Fixed a token counting bug that left earlier AI usage out of the project total.
+
 ## v1.3.0 — Privacy, Performance & Reliability
 
 - Added Google sign-in.

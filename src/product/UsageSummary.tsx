@@ -20,9 +20,11 @@ export function Provider() {
 export function UsageSummary({
   usage,
   sessions,
+  project = false,
 }: {
   usage: Summary;
   sessions?: number;
+  project?: boolean;
 }) {
   const {
     m: { activity: copy },
@@ -33,7 +35,8 @@ export function UsageSummary({
   return (
     <div className="usage-summary">
       <div className="usage-total">
-        <strong>{count(usage.tokens)}</strong> {copy.tokens}
+        <strong>{count(usage.tokens)}</strong>{" "}
+        {project ? copy.projectTokens : copy.tokens}
       </div>
       {!!usage.tokens && (
         <div className="usage-split" aria-hidden>

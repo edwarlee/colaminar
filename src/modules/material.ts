@@ -115,6 +115,7 @@ export async function selectMaterial(body: unknown): Promise<Selection> {
     { topic: request.topic, files },
     () => lexicalChoice(request),
     "fast",
+    { activity: "material" },
   );
   return decide(request, answer, config.ocr);
 }

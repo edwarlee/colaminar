@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { readFile } from "node:fs/promises";
 import {
+  aiBaseline,
   profiles,
   rooms,
   participants,
@@ -340,7 +341,7 @@ async function verify() {
   const [archived] = await archive(db, { ...student, guest: false }, [
     memory.id,
   ]);
-  const { trackCalls, usageFor, siteUsage } =
+  const { trackCalls, trackMaterial, usageFor, siteUsage } =
     await import("../src/modules/session-engine/activity");
   const { recordCall } = await import("../src/lib/ai/activity");
   const { runRoomCommand } =
@@ -424,6 +425,48 @@ async function verify() {
     !JSON.stringify(site).includes(r.id) &&
       !ids.some((id) => JSON.stringify(site).includes(id)),
   );
+  // The billing snapshot already includes all requests through the cutoff.
+  const through = new Date(Date.now());
+  await db.insert(aiBaseline).values({
+    provider: "nebius",
+    through,
+    models: [
+      { model: "fast", input: 100, cached: 15, output: 35 },
+      { model: "legacy", input: 8, cached: 2, output: 5 },
+    ],
+  });
+  assert.equal((await siteUsage(db)).total.tokens, 165);
+  await assert.rejects(
+    trackMaterial(db, async () => {
+      const call = recordCall("material", "fast", performance.now(), {
+        inputTokens: 21,
+        outputTokens: 4,
+        raw: { prompt_tokens_details: { cached_tokens: 7 } },
+      });
+      call.at = through.getTime() + 1;
+      recordCall("ocr", "fast", performance.now(), {}, "timeout");
+      throw Error("interrupted");
+    }),
+    /interrupted/,
+  );
+  const refreshed = await siteUsage(db);
+  assert.equal(refreshed.total.tokens, 190);
+  assert.equal(refreshed.total.input, 146);
+  assert.equal(refreshed.total.output, 44);
+  assert.equal(refreshed.models[0].usage.tokens, 175);
+  assert.equal(refreshed.models[0].cached, 22);
+  assert.equal(refreshed.models[1].model, "legacy");
+  assert.equal(refreshed.models[1].usage.requests, 0);
+  assert.equal(
+    refreshed.models.reduce((sum, row) => sum + (row.usage.tokens ?? 0), 0),
+    190,
+  );
+  assert.equal(refreshed.total.requests, 5);
+  assert.equal(refreshed.sessions, 1);
+  assert.equal(refreshed.cached, 24);
+  assert.equal(refreshed.failed, 1);
+  assert.equal((await usageFor(db, student.id)).billingThrough, undefined);
+  assert.equal((await usageFor(db, student.id)).total.requests, 2);
   assert.equal(archived.discussion?.concepts[0].grasp, "partial");
   assert.doesNotMatch(JSON.stringify(archived), /solid/);
   // Classmates' permanent user IDs are masked in archived peer_explanations.

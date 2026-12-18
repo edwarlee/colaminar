@@ -30,9 +30,13 @@ const en = {
     title: "AI activity",
     usage: "AI usage",
     view: "View AI usage",
-    site: "All users",
+    site: "Entire project",
     mine: "My sessions",
-    siteScope: "Recorded responses across all users on this site. Each shared request is counted once.",
+    siteScope: "Recorded requests across all users on this site. Each shared request is counted once.",
+    projectTokens: "Project tokens",
+    failedAttempts: "Failed or invalid attempts",
+    projectScope: "Token totals combine Nebius billing history with later app usage. Request, session and thinking counts cover activity recorded by the app.",
+    cached: "Cached input",
     thinking: "Thinking tokens",
     included: "Thinking tokens are included in output.",
     coverage: (known: number, total: number) => `Thinking counts available for ${known} of ${total} requests.`,
@@ -65,12 +69,20 @@ const en = {
       memory: "Session Memory",
       discussion: "Discussion summary",
       revisit: "New explanation",
+      material: "Material selection",
+      ocr: "Page recognition",
       nudge: "Discussion prompt",
     },
   },
   releases: {
     title: "Version history",
     entries: [
+      {
+        version: "1.3.1",
+        changes: [
+          "Fixed a token counting bug that left earlier AI usage out of the project total.",
+        ],
+      },
       {
         version: "1.3.0",
         changes: [
@@ -642,9 +654,13 @@ const de: Messages = {
     title: "KI-Aktivität",
     usage: "KI-Nutzung",
     view: "KI-Nutzung ansehen",
-    site: "Alle Nutzer",
+    site: "Gesamtes Projekt",
     mine: "Meine Sitzungen",
-    siteScope: "Erfasste KI-Antworten aller Nutzer dieser Website. Gemeinsame Anfragen zählen jeweils nur einmal.",
+    siteScope: "Erfasste Anfragen aller Nutzer dieser Website. Gemeinsame Anfragen zählen jeweils nur einmal.",
+    projectTokens: "Tokens im Projekt",
+    failedAttempts: "Fehlgeschlagene oder ungültige Versuche",
+    projectScope: "Die Tokenzahlen umfassen die Nebius-Abrechnung und die spätere App-Nutzung. Anfragen, Sessions und Denktokens stammen aus den Aufzeichnungen der App.",
+    cached: "Zwischengespeicherte Eingabe",
     thinking: "Denktokens",
     included: "Denktokens sind in den Ausgabetokens enthalten.",
     coverage: (known: number, total: number) => `Denktokens wurden bei ${known} von ${total} Anfragen erfasst.`,
@@ -677,12 +693,20 @@ const de: Messages = {
       memory: "Sitzungszusammenfassung",
       discussion: "Gesprächszusammenfassung",
       revisit: "Neue Erklärung",
+      material: "Materialauswahl",
+      ocr: "Texterkennung",
       nudge: "Gesprächsimpuls",
     },
   },
   releases: {
     title: "Versionsverlauf",
     entries: [
+      {
+        version: "1.3.1",
+        changes: [
+          "Ein Fehler bei der Tokenzählung wurde behoben. Frühere KI-Nutzung wird jetzt in der Projektsumme berücksichtigt.",
+        ],
+      },
       {
         version: "1.3.0",
         changes: [
@@ -1269,9 +1293,13 @@ const zh: Messages = {
     title: "AI 活动",
     usage: "AI 用量",
     view: "查看 AI 用量",
-    site: "全部用户",
+    site: "整个项目",
     mine: "我的会话",
-    siteScope: "记录本站所有用户的 AI 响应。每次共享请求仅计数一次。",
+    siteScope: "本站所有用户的请求记录。共享请求只统计一次。",
+    projectTokens: "项目 Token 总数",
+    failedAttempts: "失败或无效的请求",
+    projectScope: "Token 总数包含 Nebius 历史账单及后续应用用量。请求数、会话数和思考 Token 仅统计应用记录的活动。",
+    cached: "缓存输入",
     thinking: "思考 Token",
     included: "思考 Token 已包含在输出中。",
     coverage: (known: number, total: number) =>
@@ -1305,12 +1333,20 @@ const zh: Messages = {
       memory: "会话 Memory",
       discussion: "讨论摘要",
       revisit: "重新讲解",
+      material: "资料筛选",
+      ocr: "页面识别",
       nudge: "讨论引导",
     },
   },
   releases: {
     title: "版本历史",
     entries: [
+      {
+        version: "1.3.1",
+        changes: [
+          "修复了 Token 计数遗漏早期 AI 使用量的问题。",
+        ],
+      },
       {
         version: "1.3.0",
         changes: [

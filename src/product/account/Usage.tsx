@@ -72,18 +72,42 @@ export function Usage() {
         ) : !report ? (
           <p role="status">{copy.loading}</p>
         ) : (
-          <UsageSummary usage={report.total} sessions={report.sessions} />
+          <>
+            <UsageSummary
+              usage={report.total}
+              sessions={report.sessions}
+              project={scope === "site"}
+            />
+            {(report.cached != null || report.failed > 0) && (
+              <div className="activity-tokens">
+                {report.cached != null && (
+                  <span>
+                    {copy.cached} <b>{count(report.cached)}</b>
+                  </span>
+                )}
+                {report.failed > 0 && (
+                  <span>
+                    {copy.failedAttempts} <b>{count(report.failed)}</b>
+                  </span>
+                )}
+              </div>
+            )}
+          </>
         )}
         <p className="small">
-          {scope === "site" ? copy.siteScope : copy.scope}
+          {scope === "mine"
+            ? copy.scope
+            : report?.billingThrough
+              ? copy.projectScope
+              : copy.siteScope}
         </p>
       </div>
       {report &&
-        (report.total.requests ? (
+        (report.models.length ? (
           <div className="usage-grid">
             <section>
               <h2>{copy.models}</h2>
-              {report.models.map(({ model, usage }) => (
+              {report.models.map(({ model, usage, cached }) => (
                 <div className="usage-row" key={model}>
                   <code>{model}</code>
                   <strong>
@@ -96,34 +120,45 @@ export function Usage() {
                     <span>
                       {copy.output} <b>{count(usage.output)}</b>
                     </span>
-                    <span>
-                      {copy.thinking} <b>{count(usage.thinking)}</b>
-                    </span>
-                    <span>
-                      {copy.requests} <b>{count(usage.requests)}</b>
-                    </span>
+                    {cached != null && (
+                      <span>
+                        {copy.cached} <b>{count(cached)}</b>
+                      </span>
+                    )}
+                    {usage.thinking != null && (
+                      <span>
+                        {copy.thinking} <b>{count(usage.thinking)}</b>
+                      </span>
+                    )}
+                    {usage.requests > 0 && (
+                      <span>
+                        {copy.requests} <b>{count(usage.requests)}</b>
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}
             </section>
-            <section>
-              <h2>{copy.tasks}</h2>
-              {report.tasks.map(({ stage, requests }) => (
-                <div className="usage-row" key={stage}>
-                  <div className="between">
-                    <span>{copy.stages[stage]}</span>
-                    <b>{count(requests)}</b>
+            {report.tasks.length > 0 && (
+              <section>
+                <h2>{copy.tasks}</h2>
+                {report.tasks.map(({ stage, requests }) => (
+                  <div className="usage-row" key={stage}>
+                    <div className="between">
+                      <span>{copy.stages[stage]}</span>
+                      <b>{count(requests)}</b>
+                    </div>
+                    <div className="usage-track" aria-hidden>
+                      <span
+                        style={{
+                          width: (100 * requests) / report.total.requests + "%",
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="usage-track" aria-hidden>
-                    <span
-                      style={{
-                        width: (100 * requests) / report.total.requests + "%",
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </section>
+                ))}
+              </section>
+            )}
           </div>
         ) : (
           <div className="stack">

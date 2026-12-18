@@ -1,6 +1,6 @@
 import { collectCalls } from "@/lib/ai/activity";
 import type { AiCall } from "@/lib/contracts";
-import { saveCalls } from "./activity";
+import { saveCalls, saveUnassigned } from "./activity";
 import { randomInt } from "node:crypto";
 import { languageFor } from "@/lib/speech";
 import { and, eq, or } from "drizzle-orm";
@@ -48,6 +48,23 @@ function readMaterial(form: FormData) {
 }
 
 export async function createRoom(db: DB, me: Profile, form: FormData) {
+  const calls: AiCall[] = [];
+  try {
+    return await collectCalls(calls, () =>
+      createTrackedRoom(db, me, form, calls),
+    );
+  } catch (error) {
+    await saveUnassigned(db, calls);
+    throw error;
+  }
+}
+
+async function createTrackedRoom(
+  db: DB,
+  me: Profile,
+  form: FormData,
+  calls: AiCall[],
+) {
   const title = z
     .string()
     .trim()
@@ -75,15 +92,12 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
     .min(1)
     .max(MAX_AGENDA_ITEMS)
     .parse(form.get("problemCount") ?? DEFAULT_PROBLEMS);
-  const calls: AiCall[] = [];
-  const agenda = await collectCalls(calls, () =>
-    buildPlan(
-      title,
-      source,
-      previous.map((x) => x.summary),
-      mode,
-      problemCount,
-    ),
+  const agenda = await buildPlan(
+    title,
+    source,
+    previous.map((x) => x.summary),
+    mode,
+    problemCount,
   );
   const plan: typeof agenda = {
     ...agenda,
@@ -92,9 +106,7 @@ export async function createRoom(db: DB, me: Profile, form: FormData) {
   };
   // Individual mode skips the lobby and lands directly on the first problem.
   const firstProblem = solo
-    ? await collectCalls(calls, () =>
-        makeProblem({ plan, title, source, spotlight: null }, 0, format),
-      )
+    ? await makeProblem({ plan, title, source, spotlight: null }, 0, format)
     : undefined;
   if (firstProblem) plan.concepts[0] = firstProblem.concept;
   const answerKeys = firstProblem ? keysForPlan(plan, {}, firstProblem) : {};

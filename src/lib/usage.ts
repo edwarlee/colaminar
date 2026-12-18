@@ -41,7 +41,10 @@ export function summarizeCalls(calls: AiCall[]) {
 export type UsageSummary = ReturnType<typeof usageTotals>;
 export type UsageReport = {
   total: UsageSummary;
+  failed: number;
+  cached: number | null;
+  billingThrough?: string;
   sessions: number;
-  models: { model: string; usage: UsageSummary }[];
+  models: { model: string; usage: UsageSummary; cached: number | null }[];
   tasks: { stage: AiCall["stage"]; requests: number }[];
 };

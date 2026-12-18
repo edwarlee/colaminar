@@ -78,6 +78,8 @@ export const requestLimits = {
   aiPerDay: [400, day],
   aiPerIpDay: [1_500, day],
   ocrPagesPerDay: [200, day],
+  // Guests are cheap to create, so the address caps what new accounts can add.
+  ocrPagesPerIpDay: [600, day],
   roomsPerDay: [40, day],
   joinPerMinute: [20, minute],
   joinPerIpMinute: [60, minute],

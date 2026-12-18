@@ -454,6 +454,11 @@ export function Conversation({
               }
             }}
           />
+          {asking && config.ai && (
+            <p className="small" role="note">
+              {m.legal.aiNotice}
+            </p>
+          )}
           <div className="between">
             <Button
               variant="ghost"

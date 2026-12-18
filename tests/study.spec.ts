@@ -10,6 +10,7 @@ test("problem count, full-stage preparation, elapsed time and lettered choices",
 }) => {
   await page.goto("/rooms/new");
   await page.getByLabel("Display name").fill("Host");
+  await page.getByLabel(/16 or older/).check();
   await page.getByLabel(/What do you/).fill("Mechanics");
   await page.getByLabel("Number of problems").fill("5");
   await page.getByLabel("Problem format").selectOption("Multiple choice");
@@ -116,6 +117,7 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
     host.getByText(/PDF, Word or photos, up to 6 files/),
   ).toBeVisible();
   await host.getByLabel("Display name").fill("Maya");
+  await host.getByLabel(/16 or older/).check();
   await host.getByLabel(/What do you/).fill("Energy");
   const picker = host.getByLabel("Scripts and worksheets (optional)", {
     exact: true,
@@ -143,6 +145,7 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   await student.getByLabel("Room code").fill(code.toLowerCase());
   await button(student, "Join room").click();
   await student.getByLabel("Display name").fill("Alex");
+  await student.getByLabel(/16 or older/).check();
   await button(student, "Join room").click();
   await expect(student.getByText("Alex (you)")).toBeVisible();
   await expect(host.getByText("Students (2)")).toBeVisible();
@@ -349,6 +352,7 @@ test("mobile pages fit in dark mode and local accounts survive sign-out", async 
   await button(page, "Sign up").click();
   const email = "local" + Date.now() + "@example.org";
   await page.getByLabel("Display name").fill("Ada");
+  await page.getByLabel(/16 or older/).check();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("local-user-test");
   await fit();
@@ -384,6 +388,7 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   await host.setViewportSize({ width: 390, height: 844 });
   await host.goto("/rooms/new");
   await host.getByLabel("Display name").fill("Host");
+  await host.getByLabel(/16 or older/).check();
   await host.getByLabel(/What do you/).fill("Mechanics");
   await button(host, "Exam").click();
   await host.getByLabel("Problem format").selectOption("Multiple choice");
@@ -696,6 +701,7 @@ test("motion responds to input, stays quiet in private work and respects reduced
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByText("Create a room").click();
   await page.getByLabel("Display name").fill("Host");
+  await page.getByLabel(/16 or older/).check();
   await page.getByLabel(/What do you/).fill("Dynamics");
   await page.getByLabel("Problem format").selectOption("Multiple choice");
   await button(page, "Create room").click();

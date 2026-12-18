@@ -23,6 +23,7 @@ import { Participants } from "./Participants";
 import { VoiceControls } from "./VoiceControls";
 import { AiActivity } from "../AiActivity";
 import { Progress } from "../Progress";
+import { AgeConfirm } from "../legal";
 import { StudyStage } from "./StudyStage";
 import { Conversation } from "./Conversation";
 import { joinRoom } from "./requests";
@@ -82,6 +83,7 @@ export function StudyRoom() {
             maxLength={textLimits.displayName}
           />
         )}
+        {!me && <AgeConfirm />}
         <div className="cl-row">
           <Button loading={busy} type="submit">
             {busy ? m.room.joining : m.room.joinRoom}

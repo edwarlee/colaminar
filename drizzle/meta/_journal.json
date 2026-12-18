@@ -50,6 +50,13 @@
       "when": 1797254376160,
       "tag": "0006_conversation_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797623915424,
+      "tag": "0007_consent_records",
+      "breakpoints": true
     }
   ]
 }

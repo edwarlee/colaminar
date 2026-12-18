@@ -8,7 +8,7 @@ import type { DB } from "@/db";
 import type { Profile } from "@/lib/contracts";
 import { identity, localAuth } from "@/modules/identity";
 import { archive, memoryDetail } from "@/modules/memory/archive";
-import { updateAccount, eraseAccount } from "@/modules/account";
+import { updateAccount, eraseAccount, exportAccount } from "@/modules/account";
 import { createRoom, joinRoom } from "@/modules/session-engine/rooms";
 import { siteUsage, usageFor } from "@/modules/session-engine/activity";
 import { runRoomCommand } from "@/modules/session-engine/actions";
@@ -116,7 +116,8 @@ async function handle(req: Request, ctx: Context) {
     const db = await database(),
       me = await identity(db, req);
     if (!me) throw new Problem("Please sign in or join as a guest.", 401);
-    if (me.guest) throw new Problem("Unavailable.", 404);
+    // Guests can erase their data too. Anonymous Supabase users are deleted the same way.
+    rateLimit("account:erase:" + me.id, 5, 60_000);
     await eraseAccount(db, me);
     return {};
   }
@@ -173,6 +174,10 @@ async function handle(req: Request, ctx: Context) {
   }
   if (route === "memory" && (segments.length === 1 || segments.length === 2))
     return code ? memoryDetail(db, me, z.uuid().parse(code)) : archive(db, me);
+  if (route === "account" && code === "export" && segments.length === 2) {
+    await limit(db, "export:" + me.id, requestLimits.exportsPerHour);
+    return exportAccount(db, me);
+  }
   if (route === "account" && segments.length === 1 && !me.guest) {
     await updateAccount(db, me, await readJson(req, 16 * 1024));
     return {};

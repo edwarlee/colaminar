@@ -73,10 +73,11 @@ export function Usage() {
           <p role="status">{copy.loading}</p>
         ) : (
           <>
-            {scope === "site" && report.history && (
-              <ProjectUsage history={report.history} />
-            )}
-            <UsageSummary usage={report.total} sessions={report.sessions} />
+            <UsageSummary
+              usage={report.total}
+              sessions={report.sessions}
+              project={scope === "site"}
+            />
             {(report.cached != null || report.failed > 0) && (
               <div className="activity-tokens">
                 {report.cached != null && (
@@ -94,15 +95,19 @@ export function Usage() {
           </>
         )}
         <p className="small">
-          {scope === "site" ? copy.siteScope : copy.scope}
+          {scope === "mine"
+            ? copy.scope
+            : report?.billingThrough
+              ? copy.projectScope
+              : copy.siteScope}
         </p>
       </div>
       {report &&
-        (report.total.requests ? (
+        (report.models.length ? (
           <div className="usage-grid">
             <section>
               <h2>{copy.models}</h2>
-              {report.models.map(({ model, usage }) => (
+              {report.models.map(({ model, usage, cached }) => (
                 <div className="usage-row" key={model}>
                   <code>{model}</code>
                   <strong>
@@ -115,34 +120,45 @@ export function Usage() {
                     <span>
                       {copy.output} <b>{count(usage.output)}</b>
                     </span>
-                    <span>
-                      {copy.thinking} <b>{count(usage.thinking)}</b>
-                    </span>
-                    <span>
-                      {copy.requests} <b>{count(usage.requests)}</b>
-                    </span>
+                    {cached != null && (
+                      <span>
+                        {copy.cached} <b>{count(cached)}</b>
+                      </span>
+                    )}
+                    {usage.thinking != null && (
+                      <span>
+                        {copy.thinking} <b>{count(usage.thinking)}</b>
+                      </span>
+                    )}
+                    {usage.requests > 0 && (
+                      <span>
+                        {copy.requests} <b>{count(usage.requests)}</b>
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}
             </section>
-            <section>
-              <h2>{copy.tasks}</h2>
-              {report.tasks.map(({ stage, requests }) => (
-                <div className="usage-row" key={stage}>
-                  <div className="between">
-                    <span>{copy.stages[stage]}</span>
-                    <b>{count(requests)}</b>
+            {report.tasks.length > 0 && (
+              <section>
+                <h2>{copy.tasks}</h2>
+                {report.tasks.map(({ stage, requests }) => (
+                  <div className="usage-row" key={stage}>
+                    <div className="between">
+                      <span>{copy.stages[stage]}</span>
+                      <b>{count(requests)}</b>
+                    </div>
+                    <div className="usage-track" aria-hidden>
+                      <span
+                        style={{
+                          width: (100 * requests) / report.total.requests + "%",
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="usage-track" aria-hidden>
-                    <span
-                      style={{
-                        width: (100 * requests) / report.total.requests + "%",
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </section>
+                ))}
+              </section>
+            )}
           </div>
         ) : (
           <div className="stack">
@@ -155,62 +171,5 @@ export function Usage() {
           </div>
         ))}
     </Page>
-  );
-}
-
-function ProjectUsage({
-  history,
-}: {
-  history: NonNullable<UsageReport["history"]>;
-}) {
-  const {
-    m: { activity: copy },
-    locale,
-  } = useI18n();
-  const numbers = new Intl.NumberFormat(locale);
-  const date = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "UTC",
-  }).format(new Date(history.through));
-  const billed = history.models.reduce(
-    (total, row) => total + row.input + row.cached + row.output,
-    0,
-  );
-  return (
-    <>
-      <div className="usage-summary">
-        <div className="usage-total">
-          <strong>{numbers.format(billed + history.subsequent)}</strong>{" "}
-          {copy.projectTokens}
-        </div>
-        <details>
-          <summary>
-            {copy.billingThrough} {date} UTC · <b>{numbers.format(billed)}</b>
-          </summary>
-          {history.models.map((row) => (
-            <div className="usage-row" key={row.model}>
-              <code>{row.model}</code>
-              <div className="activity-tokens">
-                <span>
-                  {copy.input} <b>{numbers.format(row.input + row.cached)}</b>
-                </span>
-                <span>
-                  {copy.cached} <b>{numbers.format(row.cached)}</b>
-                </span>
-                <span>
-                  {copy.output} <b>{numbers.format(row.output)}</b>
-                </span>
-              </div>
-            </div>
-          ))}
-        </details>
-        <p>
-          {copy.subsequent} · <b>{numbers.format(history.subsequent)}</b>
-        </p>
-        <p className="small">{copy.historyHint}</p>
-      </div>
-      <h2 className="ruled">{copy.appUsage}</h2>
-    </>
   );
 }

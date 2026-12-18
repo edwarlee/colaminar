@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { DB } from "@/db";
-import { usageTotals, type UsageReport } from "@/lib/usage";
+import { summarizeCalls, usageTotals, type UsageReport } from "@/lib/usage";
 import {
   aiBaseline,
   aiUsage,
@@ -126,14 +126,15 @@ async function aggregateUsage(
 ): Promise<UsageReport> {
   const source = filter ? events : aiUsage;
   const session = filter ? events.room : aiUsage.session;
-  const subsequentTokens = baseline
-    ? sql<number>`sum(
-        coalesce((${source.payload}->>'input')::bigint, 0) +
-        coalesce((${source.payload}->>'output')::bigint, 0)
-      ) filter (where (${source.payload}->>'at')::bigint > ${baseline.through.getTime()})`.mapWith(
-        Number,
-      )
-    : sql<number>`0`;
+  // Billing supplies the earlier token counts. Keep all recorded request,
+  // task, session and reasoning statistics, including those before the cutoff.
+  const later = baseline
+    ? sql`filter (where (${source.payload}->>'at')::bigint > ${baseline.through.getTime()})`
+    : sql``;
+  const tokenSum = (field: "input" | "output" | "cached") =>
+    sql<
+      number | null
+    >`sum((${source.payload}->>${field})::bigint) ${later}`.mapWith(Number);
   const model = sql<string | null>`${source.payload}->>'model'`;
   const stage = sql<AiCall["stage"] | null>`${source.payload}->>'stage'`;
   const rows = await db
@@ -141,18 +142,11 @@ async function aggregateUsage(
       model,
       stage,
       sessions: sql<number>`count(distinct ${session})::int`,
-      subsequent: subsequentTokens,
       failed: sql<number>`count(${source.payload}->>'failure')::int`,
-      cached: sql<
-        number | null
-      >`sum((${source.payload}->>'cached')::bigint)`.mapWith(Number),
+      cached: tokenSum("cached"),
       requests: sql<number>`count(*)::int`,
-      input: sql<
-        number | null
-      >`sum((${source.payload}->>'input')::bigint)`.mapWith(Number),
-      output: sql<
-        number | null
-      >`sum((${source.payload}->>'output')::bigint)`.mapWith(Number),
+      input: tokenSum("input"),
+      output: tokenSum("output"),
       thinking: sql<
         number | null
       >`sum((${source.payload}->>'thinking')::bigint)`.mapWith(Number),
@@ -165,37 +159,40 @@ async function aggregateUsage(
   const models: UsageReport["models"] = [];
   const tasks: UsageReport["tasks"] = [];
   let summary;
-  let laterTokens = 0;
-  for (const {
-    model,
-    stage,
-    sessions,
-    subsequent,
-    failed,
-    cached,
-    ...counts
-  } of rows) {
-    if (model) models.push({ model, usage: usageTotals(counts) });
+  for (const { model, stage, sessions, failed, cached, ...counts } of rows) {
+    if (model) models.push({ model, usage: usageTotals(counts), cached });
     else if (stage) tasks.push({ stage, requests: counts.requests });
     else {
-      laterTokens = subsequent ?? 0;
       summary = { sessions, total: usageTotals(counts), failed, cached };
     }
   }
   if (!summary) throw new Error("Missing usage totals");
-  const report: UsageReport = {
+  if (baseline) {
+    // Provider billing omits the vendor prefix used in the inference API.
+    for (const row of baseline.models) {
+      let entry = models.find(
+        ({ model }) => model === row.model || model.endsWith("/" + row.model),
+      );
+      if (!entry) {
+        entry = { model: row.model, cached: null, usage: summarizeCalls([]) };
+        models.push(entry);
+      }
+      const input = row.input + row.cached;
+      for (const usage of [entry.usage, summary.total]) {
+        usage.input = (usage.input ?? 0) + input;
+        usage.output = (usage.output ?? 0) + row.output;
+        usage.tokens = usage.input + usage.output;
+      }
+      entry.cached = (entry.cached ?? 0) + row.cached;
+      summary.cached = (summary.cached ?? 0) + row.cached;
+    }
+  }
+  return {
     ...summary,
+    billingThrough: baseline?.through.toISOString(),
     models: models.sort(
       (a, b) => (b.usage.tokens ?? 0) - (a.usage.tokens ?? 0),
     ),
     tasks: tasks.sort((a, b) => b.requests - a.requests),
   };
-  if (baseline) {
-    report.history = {
-      through: baseline.through.toISOString(),
-      models: baseline.models,
-      subsequent: laterTokens,
-    };
-  }
-  return report;
 }

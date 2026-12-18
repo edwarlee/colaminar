@@ -426,13 +426,16 @@ async function verify() {
       !ids.some((id) => JSON.stringify(site).includes(id)),
   );
   // The billing snapshot already includes all requests through the cutoff.
-  const through = new Date(Math.max(...live.map((call) => call.at)));
+  const through = new Date(Date.now());
   await db.insert(aiBaseline).values({
     provider: "nebius",
     through,
-    models: [{ model: "fast", input: 100, cached: 15, output: 35 }],
+    models: [
+      { model: "fast", input: 100, cached: 15, output: 35 },
+      { model: "legacy", input: 8, cached: 2, output: 5 },
+    ],
   });
-  assert.equal((await siteUsage(db)).history?.subsequent, 0);
+  assert.equal((await siteUsage(db)).total.tokens, 165);
   await assert.rejects(
     trackMaterial(db, async () => {
       const call = recordCall("material", "fast", performance.now(), {
@@ -447,13 +450,22 @@ async function verify() {
     /interrupted/,
   );
   const refreshed = await siteUsage(db);
-  assert.equal(refreshed.history?.subsequent, 25);
-  assert.equal(refreshed.total.tokens, 49);
+  assert.equal(refreshed.total.tokens, 190);
+  assert.equal(refreshed.total.input, 146);
+  assert.equal(refreshed.total.output, 44);
+  assert.equal(refreshed.models[0].usage.tokens, 175);
+  assert.equal(refreshed.models[0].cached, 22);
+  assert.equal(refreshed.models[1].model, "legacy");
+  assert.equal(refreshed.models[1].usage.requests, 0);
+  assert.equal(
+    refreshed.models.reduce((sum, row) => sum + (row.usage.tokens ?? 0), 0),
+    190,
+  );
   assert.equal(refreshed.total.requests, 5);
   assert.equal(refreshed.sessions, 1);
-  assert.equal(refreshed.cached, 7);
+  assert.equal(refreshed.cached, 24);
   assert.equal(refreshed.failed, 1);
-  assert.equal((await usageFor(db, student.id)).history, undefined);
+  assert.equal((await usageFor(db, student.id)).billingThrough, undefined);
   assert.equal((await usageFor(db, student.id)).total.requests, 2);
   assert.equal(archived.discussion?.concepts[0].grasp, "partial");
   assert.doesNotMatch(JSON.stringify(archived), /solid/);

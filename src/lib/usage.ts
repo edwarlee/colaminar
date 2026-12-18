@@ -43,12 +43,8 @@ export type UsageReport = {
   total: UsageSummary;
   failed: number;
   cached: number | null;
-  history?: {
-    through: string;
-    models: { model: string; input: number; cached: number; output: number }[];
-    subsequent: number;
-  };
+  billingThrough?: string;
   sessions: number;
-  models: { model: string; usage: UsageSummary }[];
+  models: { model: string; usage: UsageSummary; cached: number | null }[];
   tasks: { stage: AiCall["stage"]; requests: number }[];
 };

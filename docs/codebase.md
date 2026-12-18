@@ -40,7 +40,7 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 
 The [usage report](../src/modules/session-engine/activity.ts) reads personal totals from visible room events. For site totals, [migration 0008](../drizzle/0008_ai_usage_history.sql) copies existing model calls into `ai_usage` and mirrors new calls on insert. The ledger retains token metadata and a session hash after room cleanup. Material processing and failed room creation write directly to the ledger without a session. Missing token counts stay unknown.
 
-The optional `ai_baseline` row for provider `nebius` holds a cumulative billing snapshot. When refreshing it, replace the whole row with the same project's full history, the UTC cutoff in `through`, and a `models` array with `model`, uncached `input`, `cached` and `output` in individual tokens. The project total adds only app calls after the cutoff. The recorded app breakdown covers its entire history, including overlapping calls. Billing exports cannot reconstruct individual sessions.
+The optional `ai_baseline` row for provider `nebius` holds a cumulative billing snapshot. When refreshing it, replace the whole row with the same project's full history, the UTC cutoff in `through`, and a `models` array with `model`, uncached `input`, `cached` and `output` in individual tokens. The project total adds only app calls after the cutoff. The model breakdown uses the same cutoff and includes cached input once. Request, session, task and thinking counts come from app records across the full period. Billing exports cannot reconstruct individual sessions.
 
 ## Trace a private answer
 

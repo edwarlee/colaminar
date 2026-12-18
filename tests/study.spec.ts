@@ -925,26 +925,19 @@ test("AI usage page totals session tokens and shows models and tasks", async ({
       json: {
         total,
         sessions: 2,
-        models: [],
-        tasks: [],
-        history: {
-          through: "2026-12-18T20:11:00Z",
-          models: [
-            { model: "Example model", cached: 200, input: 700, output: 100 },
-          ],
-          subsequent: 50,
-        },
+        models: [{ model: "Example model", usage: total, cached: 200 }],
+        tasks: [{ stage: "plan", requests: 3 }],
+        billingThrough: "2026-12-18T20:11:00Z",
+        cached: 200,
       },
     }),
   );
-  await button(page, "All users").click();
-  await expect(page.locator(".usage-total strong")).toHaveText([
-    "1,050",
-    "1,646",
-  ]);
-  await page.getByText(/Nebius billing through/).click();
-  await expect(page.getByText("Example model")).toBeVisible();
-  await expect(page.getByText("Cached input 200")).toBeVisible();
+  await button(page, "Entire project").click();
+  await expect(page.locator(".usage-total strong")).toHaveText("1,646");
+  await expect(page.locator(".usage-total")).toContainText("Project tokens");
+  const model = page.locator(".usage-row").filter({ hasText: "Example model" });
+  await expect(model).toContainText("Cached input 200");
+  await expect(model).toContainText("1,646");
   await page.setViewportSize({ width: 320, height: 780 });
   expect(
     await page.evaluate(

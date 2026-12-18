@@ -77,13 +77,16 @@ export async function runRoomCommand(
       return activityFor(db, room.id, me.id);
     case "view":
       return roomSnapshot(db, room, me, command.after);
+    case "ready":
+      // This transition does no model work. Return only the committed phase
+      // and version so the participant can check in before the next snapshot.
+      return applyStudyCommand(db, room, me.id, command, body.version);
     case "agenda":
     case "problem":
     case "revisit":
     case "followup":
     case "revise":
     case "advance":
-    case "ready":
     case "end":
     case "answer":
     case "check":

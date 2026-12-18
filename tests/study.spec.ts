@@ -460,7 +460,21 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   await host.getByLabel("Private question").fill("private message here");
   await button(host, "Ask privately").click();
   await expect(host.getByText(/Compare your first step/)).toBeVisible();
-  await button(host, "Ready for check").click();
+  // A successful ready response should unlock the choices even if the
+  // follow-up snapshot is still in flight.
+  const releaseView = Promise.withResolvers<void>();
+  await host.route("**/rooms/*/view", async (route) => {
+    await releaseView.promise;
+    await route.continue();
+  });
+  try {
+    await button(host, "Ready for check").click();
+    for (const label of ["Got it", "Still fuzzy", "Need another example"])
+      await expect(button(host, label)).toBeEnabled();
+  } finally {
+    releaseView.resolve();
+    await host.unrouteAll({ behavior: "wait" });
+  }
   await host.getByText("Revise your answer").click();
   await host.getByLabel("Revised answer").fill("private revision here");
   await button(host, "Submit revision").click();
@@ -538,14 +552,32 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   await host.getByText("More practice options").click();
   await button(host, "Explain differently").click();
   await expect(host.getByText(/Try drawing/)).toBeVisible();
+  // The room poll can see the committed transition before its HTTP response arrives.
+  const releaseReady = Promise.withResolvers<void>();
+  await host.route(
+    "**/rooms/*/ready",
+    async (route) => {
+      const response = await route.fetch();
+      await releaseReady.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await button(host, "Ready for check").click();
-  await expect(host.getByText(/0\/2 checked in/)).toBeVisible();
+  try {
+    await expect(host.getByText(/0\/2 checked in/)).toBeVisible();
+    await expect(button(host, "Got it")).toBeEnabled({ timeout: 2000 });
+    await button(host, "Got it").click();
+    await expect(host.getByText(/1\/2 checked in/)).toBeVisible();
+  } finally {
+    releaseReady.resolve();
+  }
   await call(peer, path + "check", {
     version: (await view()).version,
     check: "Got it",
     takeaway: "",
   });
-  await button(host, "Got it").click();
+  await expect(host.getByText(/2\/2 checked in/)).toBeVisible();
   await host.getByText("More practice options").click();
   await host.getByLabel("Problem format").selectOption("Short answer");
   await button(host, "Verify understanding").click();

@@ -156,6 +156,7 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
   );
   if (updated.phase === "DIAGNOSTIC_SUBMIT")
     later(() => prepareNext(db, updated), "Question preparation");
+  return { phase: updated.phase, version: updated.version };
 }
 
 export async function changeAgenda(

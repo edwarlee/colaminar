@@ -145,8 +145,15 @@ async function handle(req: Request, ctx: Context) {
     rateLimit("material:ocr:" + me.id, 20, 60_000);
     const form = await readForm(req, maxOcrFormBytes);
     const pages = Math.max(1, form.getAll("page").length);
-    if (config.ocr)
+    if (config.ocr) {
       await limit(db, "ocr:day:" + me.id, requestLimits.ocrPagesPerDay, pages);
+      await limit(
+        db,
+        "ocr:ip:" + clientIp(req),
+        requestLimits.ocrPagesPerIpDay,
+        pages,
+      );
+    }
     return readPages(form);
   }
   if (route === "rooms") {

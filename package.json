@@ -15,6 +15,7 @@
     "dev:local": "COLAMINAR_MODE=local next dev",
     "ai:models": "node scripts/models.mjs",
     "export:training": "tsx scripts/export.ts",
+    "purge:pdfs": "tsx scripts/purge-pdfs.ts",
     "verify": "tsx scripts/verify.ts",
     "config:check": "tsx scripts/config.ts",
     "test:unit": "tsx --test tests/unit/*.ts",

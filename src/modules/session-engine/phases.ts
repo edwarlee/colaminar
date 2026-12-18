@@ -346,8 +346,10 @@ export async function finishSession(
         })),
       );
       if (evaluations.length) await tx.insert(insights).values(evaluations);
-      // Only the summaries outlive the session. Raw lines are deleted with it.
+      // The Memory and per-student insights now hold the result. Raw lines and the
+      // server-only discussion notes they were built from are deleted with the session.
       await tx.delete(utterances).where(eq(utterances.room, generating.id));
+      await tx.delete(summaries).where(eq(summaries.room, generating.id));
       await tx.delete(signals).where(eq(signals.room, generating.id));
       await tx
         .update(participants)

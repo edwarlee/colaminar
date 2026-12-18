@@ -34,6 +34,7 @@ import { LanguageSwitcher, useI18n } from "./i18n";
 import "./product.css";
 import "./motion.css";
 import "./conversation.css";
+import { LegalLinks } from "./legal";
 
 type Session = { me: Profile | null; config: Config };
 type App = Session & {
@@ -215,6 +216,7 @@ export function Shell({ children }: { children: ReactNode }) {
               {session.config.deployment} v{session.config.version}
             </button>
             {session.me && <Link href="/usage">{m.activity.usage}</Link>}
+            <LegalLinks />
             {!session.config.cloud && <span>{m.nav.localData}</span>}
             {!session.config.ai && <span>{m.nav.practiceFacilitator}</span>}
           </footer>

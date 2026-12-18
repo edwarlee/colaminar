@@ -17,6 +17,7 @@ test("notebook keeps replies, rich math, reading position and mobile focus", asy
     page.getByRole("button", { name, exact: true });
   await page.goto("/rooms/new");
   await page.getByLabel("Display name").fill("Maya");
+  await page.getByLabel(/16 or older/).check();
   await page.getByLabel(/What do you/).fill("Orbital mechanics");
   await button("Create room").click();
   const grip = page.getByRole("separator", { name: "Resize conversation" });
@@ -113,6 +114,7 @@ test("streamed hints typeset once complete and stay still when idle", async ({
   });
   await page.goto("/rooms/new");
   await page.getByLabel("Display name").fill("Alex");
+  await page.getByLabel(/16 or older/).check();
   await page.getByLabel(/What do you/).fill("Kinetic energy");
   await page.getByRole("button", { name: "Create room", exact: true }).click();
   await page.getByRole("button", { name: "Conversation", exact: true }).click();

@@ -6,6 +6,7 @@ import { textLimits } from "@/lib/config/limits";
 import { Page, useApp } from "../shell";
 import { useI18n } from "../i18n";
 import { api, supabase, logout } from "../client";
+import { AgeConfirm } from "../legal";
 
 export function Auth() {
   const { config, me, busy, run } = useApp();
@@ -144,6 +145,9 @@ export function Auth() {
           {m.auth.continueGoogle}
         </Button>
       )}
+      {config.cloud && !needsPassword && !claim && (
+        <p className="small">{m.legal.googleNotice}</p>
+      )}
       <form
         className="stack"
         onSubmit={(e) => {
@@ -182,6 +186,7 @@ export function Auth() {
             hint={m.auth.passwordHint}
           />
         )}
+        {signup && !claim && !needsPassword && <AgeConfirm />}
         {message && <p role="status">{message}</p>}
         <Button disabled={busy} type="submit">
           {needsPassword

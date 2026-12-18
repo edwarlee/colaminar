@@ -32,6 +32,8 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 | Sign-in, guest claim or profile | [Auth](../src/product/account/Auth.tsx) and [Settings](../src/product/account/Settings.tsx) | [Identity](../src/modules/identity.ts) and [account updates and erasure](../src/modules/account.ts) |
 | Memory content or access | [Synthesis](../src/modules/memory/synthesize.ts) | [Personalized reads](../src/modules/memory/archive.ts) and [Memory screens](../src/product/memory/) |
 | Training consent and export | [Operator export](../src/modules/memory/export-training.ts) | [Consent changes](../src/modules/account.ts) and [entry rules](../src/modules/session-engine/rooms.ts) |
+| Data export, erasure and retention | [Export and erasure](../src/modules/account.ts) and [retention job](../src/modules/retention.ts) | [Cron route](../src/app/api/cron/retention/route.ts), [periods](../src/lib/config/limits.ts) and [tests](../tests/unit/privacy.ts) |
+| Privacy notice, terms and 16+ confirmation | [Legal pages and AgeConfirm](../src/product/legal.tsx) | [Notices](../src/lib/i18n.ts) under `legal` |
 | Provider selection or schema | [Environment checks](../src/lib/config/server.ts) and [database connection](../src/db/index.ts) | [Drizzle schema](../src/db/schema.ts), [migrations](../drizzle/) and [Supabase setup](../scripts/supabase.sql) |
 
 ## Trace a private answer

@@ -36,6 +36,9 @@ export const profiles = pgTable("profiles", {
   guest: boolean("is_anonymous").notNull().default(true),
   university: text("university_name").notNull().default(""),
   consent: boolean("training_consent").notNull().default(false),
+  // When training consent last changed and which privacy text was shown (Art. 7(1) GDPR).
+  consentAt: timestamp("training_consent_at", { withTimezone: true }),
+  consentVersion: text("consent_version"),
   created: time(),
   email: text("local_email").unique(),
   password: text("local_hash"),
@@ -118,6 +121,7 @@ export const participants = pgTable(
     seen: time("last_seen"),
     voice: text("voice").notNull().default("off"),
     stt: boolean("voice_transcription_consent").notNull().default(false),
+    sttAt: timestamp("transcription_consent_at", { withTimezone: true }),
     // Voice activity counts for everyone in voice. It never stores audio or text.
     spokenMs: integer("spoken_ms").notNull().default(0),
     turns: integer("speaking_turns").notNull().default(0),

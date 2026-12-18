@@ -118,6 +118,20 @@ const en = {
     claimToSave: "Claim account to save",
     genericError: "Something went wrong. Try again.",
   },
+  legal: {
+    privacy: "Privacy",
+    terms: "Terms",
+    ageConfirm: "I am 16 or older and accept the terms and privacy notice.",
+    googleNotice:
+      "By continuing you confirm you are 16 or older and accept the terms and privacy notice.",
+    uploadNotice:
+      "Files are read in your browser. Text from pages on your topic is sent to our AI provider to plan the session.",
+    aiNotice:
+      "Your message and recent room context go to our AI provider. Avoid personal details.",
+    voiceNotice:
+      "Voice is relayed through our audio provider and never recorded. Speaking time is counted and shown only to you.",
+    englishOnly: "",
+  },
   appearance: {
     theme: "Theme",
     appearance: "Appearance",
@@ -496,8 +510,15 @@ const en = {
     signOut: "Sign out",
     deleteAccount: "Delete account",
     deleteTitle: "Delete your account?",
+    exportData: "Download my data",
+    exportDesc:
+      "A JSON file with your profile, consent records, rooms, messages, answers, feedback and Memories. Other students' answers are left out.",
+    guestDelete: "Delete my guest data",
+    guestDeleteTitle: "Delete your guest data?",
+    guestDeleteDesc:
+      "This permanently removes your guest profile, answers, messages and Memories. Rooms with other students stay with them. Guest data is also deleted automatically after 30 days without activity.",
     deleteDesc:
-      "This permanently removes your account, contributions and all rooms you host, including their Memories for other participants.",
+      "This permanently removes your account and your contributions. Rooms you studied in alone are deleted. Rooms with other students pass to another member, so their Memories stay.",
     deleteConfirm: "Delete account and data",
     cancel: "Cancel",
   },
@@ -680,6 +701,21 @@ const de: Messages = {
     practiceFacilitator: "Übungsmodus ohne KI-Bewertung",
     claimToSave: "Konto erstellen zum Speichern",
     genericError: "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
+  },
+  legal: {
+    privacy: "Datenschutz",
+    terms: "Nutzungsbedingungen",
+    ageConfirm:
+      "Ich bin mindestens 16 Jahre alt und akzeptiere die Nutzungsbedingungen und die Datenschutzhinweise.",
+    googleNotice:
+      "Mit dem Fortfahren bestätigst du, dass du mindestens 16 Jahre alt bist, und akzeptierst die Nutzungsbedingungen und Datenschutzhinweise.",
+    uploadNotice:
+      "Dateien werden in deinem Browser gelesen. Text von Seiten zu deinem Thema wird zur Planung an unseren KI-Anbieter gesendet.",
+    aiNotice:
+      "Deine Nachricht und der aktuelle Raumkontext gehen an unseren KI-Anbieter. Gib keine persönlichen Daten an.",
+    voiceNotice:
+      "Sprache wird über unseren Audioanbieter übertragen und nie aufgezeichnet. Deine Sprechzeit wird gezählt und nur dir angezeigt.",
+    englishOnly: "Dieser Text ist derzeit nur auf Englisch verfügbar.",
   },
   appearance: {
     theme: "Farbschema",
@@ -1071,8 +1107,15 @@ const de: Messages = {
     signOut: "Abmelden",
     deleteAccount: "Konto löschen",
     deleteTitle: "Konto wirklich löschen?",
+    exportData: "Meine Daten herunterladen",
+    exportDesc:
+      "Eine JSON-Datei mit deinem Profil, deinen Einwilligungen, Räumen, Nachrichten, Antworten, Feedback und Memories. Antworten anderer Studierender sind nicht enthalten.",
+    guestDelete: "Meine Gastdaten löschen",
+    guestDeleteTitle: "Gastdaten löschen?",
+    guestDeleteDesc:
+      "Dadurch werden dein Gastprofil, deine Antworten, Nachrichten und Memories dauerhaft gelöscht. Räume mit anderen Studierenden bleiben ihnen erhalten. Gastdaten werden außerdem nach 30 Tagen ohne Aktivität automatisch gelöscht.",
     deleteDesc:
-      "Dadurch werden dein Konto, deine Beiträge und alle von dir gehosteten Räume samt Memories dauerhaft gelöscht.",
+      "Dadurch werden dein Konto und deine Beiträge dauerhaft gelöscht. Räume, in denen du allein gelernt hast, werden gelöscht. Räume mit anderen Studierenden gehen an ein anderes Mitglied über, damit ihre Memories erhalten bleiben.",
     deleteConfirm: "Konto und Daten löschen",
     cancel: "Abbrechen",
   },
@@ -1253,6 +1296,18 @@ const zh: Messages = {
     practiceFacilitator: "练习引导模式（无 AI 评分）",
     claimToSave: "认领账户以保存",
     genericError: "出了点问题，请重试。",
+  },
+  legal: {
+    privacy: "隐私",
+    terms: "条款",
+    ageConfirm: "我已年满 16 周岁，并接受服务条款和隐私声明。",
+    googleNotice: "继续即表示你确认已年满 16 周岁，并接受服务条款和隐私声明。",
+    uploadNotice:
+      "文件在你的浏览器中读取。与主题相关页面的文本会发送给我们的 AI 服务商，用于规划学习。",
+    aiNotice: "你的消息和最近的房间上下文会发送给我们的 AI 服务商。请勿填写个人信息。",
+    voiceNotice:
+      "语音通过我们的音频服务商中转，从不录音。你的发言时长会被统计，且仅对你可见。",
+    englishOnly: "此文本目前仅提供英文版本。",
   },
   appearance: {
     theme: "主题",
@@ -1619,8 +1674,15 @@ const zh: Messages = {
     signOut: "退出登录",
     deleteAccount: "删除账户",
     deleteTitle: "确定要删除你的账户吗？",
+    exportData: "下载我的数据",
+    exportDesc:
+      "一个 JSON 文件，包含你的个人资料、同意记录、房间、消息、答案、反馈和 Memory。不包含其他同学的答案。",
+    guestDelete: "删除我的访客数据",
+    guestDeleteTitle: "删除你的访客数据？",
+    guestDeleteDesc:
+      "此操作将永久删除你的访客资料、答案、消息和 Memory。有其他同学的房间会为他们保留。访客数据在 30 天无活动后也会自动删除。",
     deleteDesc:
-      "此操作将永久删除你的账户、所有贡献以及你主持的所有房间（包括其他参与者的相关 Memory）。",
+      "此操作将永久删除你的账户和你的所有贡献。你独自学习的房间会被删除。有其他同学的房间会转交给另一位成员，他们的 Memory 将被保留。",
     deleteConfirm: "删除账户及数据",
     cancel: "取消",
   },

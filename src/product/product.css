@@ -1276,6 +1276,18 @@
   font-weight: 520;
   color: var(--ink);
 }
+.study .voice-notice {
+  max-width: 42ch;
+  text-align: center;
+  color: var(--muted);
+}
+.study .legal-confirm span {
+  line-height: 1.4;
+}
+.study .legal-confirm a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .study .voice-lang-label {
   font-size: var(--caption);
   font-weight: 520;

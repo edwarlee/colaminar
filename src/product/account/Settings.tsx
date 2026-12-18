@@ -9,6 +9,80 @@ import { Page, useApp, Claim } from "../shell";
 import { useI18n } from "../i18n";
 import { api, logout } from "../client";
 
+// Saves the server's export as a file. Nothing is kept in the browser afterwards.
+async function downloadData() {
+  const data = await api<Record<string, unknown>>("account/export");
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `colaminar-data-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+function DeleteDialog({
+  title,
+  description,
+  confirm,
+  onDismiss,
+}: {
+  title: string;
+  description: string;
+  confirm: string;
+  onDismiss: () => void;
+}) {
+  const { run, busy } = useApp();
+  const { m } = useI18n();
+  return (
+    <Dialog title={title} onDismiss={onDismiss}>
+      <p>{description}</p>
+      <div className="cl-row">
+        <Button
+          variant="danger"
+          disabled={busy}
+          onClick={() => {
+            onDismiss();
+            void run(async () => {
+              await api("account", {}, "DELETE");
+              await logout();
+            });
+          }}
+        >
+          {confirm}
+        </Button>
+        <Button variant="secondary" onClick={onDismiss}>
+          {m.settings.cancel}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function YourData({ heading = false }: { heading?: boolean }) {
+  const { run, busy } = useApp();
+  const { m } = useI18n();
+  return (
+    <section className="pref-group">
+      {heading && <h2>{m.settings.privacySection}</h2>}
+      <p className="small">{m.settings.exportDesc}</p>
+      <div>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => run(downloadData)}
+        >
+          {m.settings.exportData}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export function Settings() {
   const { me, run, busy, notify, setMe } = useApp();
   const { prefs, update } = useAppearance();
@@ -28,6 +102,24 @@ export function Settings() {
             </Link>
           )}
         </div>
+        {me && (
+          <>
+            <YourData heading />
+            <div className="ruled">
+              <Button variant="danger" onClick={() => setDialogOpen(true)}>
+                {m.settings.guestDelete}
+              </Button>
+            </div>
+            {dialog && (
+              <DeleteDialog
+                title={m.settings.guestDeleteTitle}
+                description={m.settings.guestDeleteDesc}
+                confirm={m.settings.deleteConfirm}
+                onDismiss={() => setDialogOpen(false)}
+              />
+            )}
+          </>
+        )}
       </Page>
     );
   return (
@@ -109,6 +201,7 @@ export function Settings() {
           </Button>
         </div>
       </form>
+      <YourData />
       <div className="between ruled">
         <Button variant="secondary" onClick={() => run(logout)}>
           {m.settings.signOut}
@@ -118,30 +211,12 @@ export function Settings() {
         </Button>
       </div>
       {dialog && (
-        <Dialog
+        <DeleteDialog
           title={m.settings.deleteTitle}
+          description={m.settings.deleteDesc}
+          confirm={m.settings.deleteConfirm}
           onDismiss={() => setDialogOpen(false)}
-        >
-          <p>{m.settings.deleteDesc}</p>
-          <div className="cl-row">
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                setDialogOpen(false);
-                void run(async () => {
-                  await api("account", {}, "DELETE");
-                  await logout();
-                });
-              }}
-            >
-              {m.settings.deleteConfirm}
-            </Button>
-            <Button variant="secondary" onClick={() => setDialogOpen(false)}>
-              {m.settings.cancel}
-            </Button>
-          </div>
-        </Dialog>
+        />
       )}
     </Page>
   );

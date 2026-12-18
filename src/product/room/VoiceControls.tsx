@@ -181,6 +181,9 @@ export function VoiceControls({
           </span>
         )
       )}
+      {!connected && !pending && loading === null && (
+        <span className="small voice-notice">{m.legal.voiceNotice}</span>
+      )}
       <VoiceBar
         connected={connected}
         muted={muted}

@@ -20,7 +20,8 @@ export async function enableTranscription(db: DB, participant: Participant) {
     throw new Problem("Join voice and confirm transcription first.");
   await db
     .update(participants)
-    .set({ stt: true })
+    // Keep when the student agreed, so consent can be shown later (Art. 7(1) GDPR).
+    .set({ stt: true, sttAt: new Date() })
     .where(membership(participant.room, participant.user));
   return {};
 }

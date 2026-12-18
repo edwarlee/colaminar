@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { Mail, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { Button, Field, Segmented } from "@/design/components";
 import { textLimits } from "@/lib/config/limits";
@@ -8,24 +9,91 @@ import { useI18n } from "../i18n";
 import { api, supabase, logout } from "../client";
 import { AgeConfirm } from "../legal";
 
+type PendingEmail = {
+  email: string;
+  type: "signup" | "email_change";
+  emailRedirectTo: string;
+};
+
+function Inbox({
+  pending,
+  onChange,
+}: {
+  pending: PendingEmail;
+  onChange: () => void;
+}) {
+  const { m } = useI18n();
+  const { busy, run } = useApp();
+  const [sentAt, setSentAt] = useState(() => Date.now());
+  const [seconds, setSeconds] = useState(60);
+  const [resent, setResent] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((sentAt + 60000 - Date.now()) / 1000),
+      );
+      setSeconds(remaining);
+      if (!remaining) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [sentAt]);
+
+  async function resend() {
+    const { email, type, emailRedirectTo } = pending;
+    const { error } = await supabase().auth.resend({
+      type,
+      email,
+      options: { emailRedirectTo },
+    });
+    if (error) throw error;
+    setSeconds(60);
+    setSentAt(Date.now());
+    setResent(true);
+  }
+
+  return (
+    <Page title={m.auth.inbox}>
+      <div className="group email-status" role="status">
+        <Mail aria-hidden size={32} strokeWidth={1.6} />
+        <p>{m.auth.sentTo}</p>
+        <strong dir="ltr">{pending.email}</strong>
+        <p>
+          {pending.type === "signup"
+            ? m.auth.signupInstructions
+            : m.auth.guestInstructions}
+        </p>
+        {resent && <p>{m.auth.sentAgain}</p>}
+      </div>
+      <div className="group">
+        <Button disabled={busy || seconds > 0} onClick={() => run(resend)}>
+          {seconds ? m.auth.resendIn(seconds) : m.auth.resend}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={onChange}>
+          {m.auth.changeEmail}
+        </Button>
+      </div>
+    </Page>
+  );
+}
+
 export function Auth() {
   const { config, me, busy, run } = useApp();
   const { m } = useI18n();
   const [mode, setMode] = useState<"Sign in" | "Sign up">(
     me?.guest ? "Sign up" : "Sign in",
   );
-  const [message, setMessage] = useState("");
-  const [needsPassword, setNeedsPassword] = useState(false);
+  const [pending, setPending] = useState<PendingEmail>();
+  const params = new URLSearchParams(location.search);
+  const failed = params.has("error") || location.hash.includes("error=");
+  const finishing = config.cloud && params.get("finish") === "1";
+  const confirmed = finishing && !failed && me && !me.guest;
+  const needsPassword = confirmed && !params.has("signup");
   const signup = mode === "Sign up";
   const claim = signup && me?.guest;
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.has("error") || location.hash.includes("error="))
-      setMessage(m.auth.interrupted);
-    if (me && !me.guest && params.has("finish")) setNeedsPassword(true);
-  }, [me, m.auth.interrupted]);
   function memoryParam() {
-    const id = new URLSearchParams(location.search).get("memory");
+    const id = params.get("memory");
     return id && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
   }
   function destination() {
@@ -57,23 +125,19 @@ export function Auth() {
       });
     else {
       const auth = supabase().auth;
+      const redirect = new URL("/auth?finish=1", origin());
+      if (!claim) redirect.searchParams.set("signup", "1");
+      const id = memoryParam();
+      if (id) redirect.searchParams.set("memory", id);
+      const emailRedirectTo = redirect.href;
       if (needsPassword) {
         const { error } = await auth.updateUser({ password });
         if (error) throw error;
       } else if (claim) {
         // A guest must verify the address before setting a password on the same identity.
-        const id = memoryParam();
-        const { error } = await auth.updateUser(
-          { email },
-          {
-            emailRedirectTo:
-              origin() +
-              "/auth?finish=1" +
-              (id ? "&memory=" + encodeURIComponent(id) : ""),
-          },
-        );
+        const { error } = await auth.updateUser({ email }, { emailRedirectTo });
         if (error) throw error;
-        setMessage(m.auth.confirmEmail);
+        setPending({ email, type: "email_change", emailRedirectTo });
         return;
       } else {
         const result = signup
@@ -82,13 +146,13 @@ export function Auth() {
               password,
               options: {
                 data: { display_name: name },
-                emailRedirectTo: origin() + destination(),
+                emailRedirectTo,
               },
             })
           : await auth.signInWithPassword({ email, password });
         if (result.error) throw result.error;
         if (!result.data.session) {
-          setMessage(m.auth.checkEmail);
+          setPending({ email, type: "signup", emailRedirectTo });
           return;
         }
       }
@@ -96,9 +160,24 @@ export function Auth() {
     location.assign(destination());
   }
 
+  if (pending)
+    return <Inbox pending={pending} onChange={() => setPending(undefined)} />;
+  if (confirmed && !needsPassword)
+    return (
+      <Page title={m.auth.confirmed}>
+        <div className="group email-status">
+          <CircleCheck aria-hidden size={32} strokeWidth={1.6} />
+          <p>{m.auth.ready}</p>
+        </div>
+        <Link className="cl-button cl-primary" href={destination()}>
+          {m.auth.continueMemory}
+        </Link>
+      </Page>
+    );
   if (me && !me.guest && !needsPassword)
     return (
       <Page title={m.auth.welcome(me.name)}>
+        {failed && <p role="alert">{m.auth.verificationFailed}</p>}
         <div className="cl-row">
           <Link className="cl-button cl-primary" href={destination()}>
             {m.auth.openMemory}
@@ -113,7 +192,7 @@ export function Auth() {
     <Page
       title={
         needsPassword
-          ? m.auth.setPassword
+          ? m.auth.confirmed
           : claim
             ? m.auth.claimSession
             : signup
@@ -121,6 +200,12 @@ export function Auth() {
               : m.auth.signIn
       }
     >
+      {needsPassword && (
+        <div className="group email-status">
+          <CircleCheck aria-hidden size={32} strokeWidth={1.6} />
+          <p>{m.auth.passwordInstructions}</p>
+        </div>
+      )}
       {!needsPassword && (
         <div>
           <Segmented
@@ -130,10 +215,7 @@ export function Auth() {
               { value: "Sign in", label: m.auth.signIn },
               { value: "Sign up", label: m.auth.signUp },
             ]}
-            onChange={(v) => {
-              setMode(v);
-              setMessage("");
-            }}
+            onChange={setMode}
           />
         </div>
       )}
@@ -187,7 +269,11 @@ export function Auth() {
           />
         )}
         {signup && !claim && !needsPassword && <AgeConfirm />}
-        {message && <p role="status">{message}</p>}
+        {(failed || (finishing && !confirmed)) && (
+          <p role="alert">
+            {finishing ? m.auth.verificationFailed : m.auth.interrupted}
+          </p>
+        )}
         <Button disabled={busy} type="submit">
           {needsPassword
             ? m.auth.savePassword

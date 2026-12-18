@@ -187,6 +187,17 @@
 .study .group {
   gap: 8px;
 }
+.study .email-status {
+  overflow-wrap: anywhere;
+}
+.study .email-status svg {
+  color: var(--success);
+  margin-bottom: var(--space-2);
+}
+.study .email-status strong {
+  font-size: var(--title);
+  margin-bottom: var(--space-2);
+}
 .study .surface {
   padding: clamp(24px, 3.6vw, 44px);
 }

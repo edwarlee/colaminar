@@ -465,9 +465,23 @@ const en = {
   },
   auth: {
     interrupted: "Sign-in was interrupted. Try again.",
-    confirmEmail:
-      "Open the confirmation email in this browser to finish setting your password.",
-    checkEmail: "Check your email to confirm the account.",
+    inbox: "Check your inbox",
+    sentTo: "We sent a confirmation link to",
+    signupInstructions:
+      "Open the link to finish creating your Colaminar account.",
+    guestInstructions:
+      "Open the link in this browser to set a password and keep your study history.",
+    resend: "Resend email",
+    resendIn: (seconds: number) => `Resend in ${seconds}s`,
+    sentAgain: "We sent you a new link. Use the latest email in your inbox.",
+    changeEmail: "Use a different email address",
+    confirmed: "Email confirmed",
+    ready: "Your account is ready. You can now access your study sessions.",
+    continueMemory: "Continue to Memory",
+    passwordInstructions:
+      "Create a password to finish saving your study history.",
+    verificationFailed:
+      "We couldn’t confirm your email. Open the latest link in the browser where you signed up.",
     welcome: (name: string) => `Welcome, ${name}`,
     openMemory: "Open Memory",
     signOut: "Sign out",
@@ -1063,9 +1077,25 @@ const de: Messages = {
   },
   auth: {
     interrupted: "Anmeldung wurde unterbrochen. Bitte erneut versuchen.",
-    confirmEmail:
-      "Öffne die Bestätigungs-E-Mail in diesem Browser, um dein Passwort festzulegen.",
-    checkEmail: "Prüfe deine E-Mails, um das Konto zu bestätigen.",
+    inbox: "Schau in dein Postfach",
+    sentTo: "Wir haben einen Bestätigungslink an diese Adresse geschickt",
+    signupInstructions:
+      "Öffne den Link, um dein Colaminar-Konto zu aktivieren.",
+    guestInstructions:
+      "Öffne den Link in diesem Browser, um ein Passwort festzulegen und deinen Lernverlauf zu behalten.",
+    resend: "E-Mail erneut senden",
+    resendIn: (seconds: number) => `Erneut senden in ${seconds} s`,
+    sentAgain:
+      "Wir haben dir einen neuen Link geschickt. Öffne die neueste E-Mail.",
+    changeEmail: "Andere E-Mail-Adresse verwenden",
+    confirmed: "E-Mail-Adresse bestätigt",
+    ready:
+      "Dein Konto ist bereit. Du kannst jetzt auf deine Lernsessions zugreifen.",
+    continueMemory: "Weiter zu Memory",
+    passwordInstructions:
+      "Lege ein Passwort fest, um deinen Lernverlauf zu sichern.",
+    verificationFailed:
+      "Wir konnten deine E-Mail-Adresse nicht bestätigen. Öffne den neuesten Link in dem Browser, in dem du dich registriert hast.",
     welcome: (name: string) => `Willkommen, ${name}`,
     openMemory: "Memory öffnen",
     signOut: "Abmelden",
@@ -1632,8 +1662,20 @@ const zh: Messages = {
   },
   auth: {
     interrupted: "登录已中断，请重试。",
-    confirmEmail: "请在此浏览器中打开确认邮件以完成密码设置。",
-    checkEmail: "请查收邮件以确认账户。",
+    inbox: "请查收邮件",
+    sentTo: "我们已将确认链接发送至",
+    signupInstructions: "打开链接即可完成 Colaminar 注册。",
+    guestInstructions: "请在此浏览器中打开链接，设置密码并保留学习记录。",
+    resend: "重新发送邮件",
+    resendIn: (seconds: number) => `${seconds} 秒后可重新发送`,
+    sentAgain: "新链接已发送。请打开最新的邮件。",
+    changeEmail: "使用其他邮箱地址",
+    confirmed: "邮箱已验证",
+    ready: "账户已就绪。你现在可以查看学习记录了。",
+    continueMemory: "前往 Memory",
+    passwordInstructions: "请设置密码以保存学习记录。",
+    verificationFailed:
+      "邮箱验证失败。请在注册时使用的浏览器中打开最新的确认链接。",
     welcome: (name: string) => `欢迎，${name}`,
     openMemory: "打开 Memory",
     signOut: "退出登录",

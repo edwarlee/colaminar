@@ -26,6 +26,10 @@ Colaminar uses **Nebius Token Factory** to plan sessions, write problems and ind
 
 ## Nebius Token Factory
 
+Colaminar recorded **953,349 project tokens** by 22:38 UTC on December 18, 2026.
+
+![Nebius Token Factory usage by model from November 18 to December 18, 2026, updated at 20:58 UTC](docs/nebius-usage.png)
+
 The [server integration](src/lib/ai/models.ts) calls the OpenAI-compatible Token Factory endpoint at `https://api.tokenfactory.nebius.com/v1`. The [setup guide](docs/setup.md#nebius-token-factory) explains how to set a server-only API key and override the model IDs. Use `npm run ai:models` to check availability for your project.
 
 | Task | Model ID and published pricing |
@@ -41,8 +45,8 @@ The [server integration](src/lib/ai/models.ts) calls the OpenAI-compatible Token
 3. Submit an answer, finish the session and open **AI activity** in Session Memory. The original measurements remain available alongside the summary request. Scoring a keyed choice uses the saved answer and makes no grading request.
 4. Check the same project, models and time window in Token Factory to confirm usage. Each returned response has its own entry, including background generation and responses that require a retry. The duration includes the server's wait for the full response, which can differ from the student's wait. A dash means usage was unavailable. Offline practice produces no model calls.
 
-Choose **View AI usage** on the homepage for site-wide totals by model and task. The public view counts each recorded response once across all users in this deployment’s database. It exposes aggregate counts only. **My sessions** includes shared responses and your own private requests in rooms and Memories you can access.
+Choose **View AI usage** on the homepage to see project tokens by model and recorded requests by task. **My sessions** includes shared responses and your own private requests in rooms and Memories you can access.
 
-Thinking tokens are included in output tokens. A dash means no breakdown was reported or saved. Coverage shows how many responses include that detail. Totals exclude activity before logging began, deleted records and calls outside recorded sessions, so they can differ from project billing.
+Thinking tokens are included in output tokens. A dash means no breakdown was reported or saved. Request, session and thinking counts cover only activity recorded by the app. Calls made outside the app after the snapshot can cause project totals to differ from Nebius billing.
 
 The activity log stores operation names, model IDs, timings and token counts. Private follow-ups and revisions appear only to their author. The log excludes prompts, answers, credentials and pre-room file selection.

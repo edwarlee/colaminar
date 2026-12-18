@@ -5,14 +5,13 @@ import { PRIVACY_VERSION, retention } from "@/lib/config/limits";
 import { Page } from "./shell";
 import { useI18n } from "./i18n";
 
-// Joint controllers under Art. 26 GDPR. A postal address is still to be added.
+// Joint controllers under Art. 26 GDPR.
 export const controller = {
   name: "Edward Lee and Basti Schmid",
   place: "Vienna, Austria",
   contact: "colaminar@edwardlee.at",
 };
-// Remove once the postal address is added and the text is reviewed.
-const draft = true;
+const draft = false;
 const days = (ms: number) => Math.round(ms / 86_400_000);
 
 // Required before a guest profile or account is created. The form will not submit without it.
@@ -67,7 +66,7 @@ const processors: [string, string, string][] = [
   ["Vercel", "Hosting and request logs", "Frankfurt, EU (global edge network)"],
   [
     "Nebius Token Factory",
-    "AI facilitation, feedback and Memories. Students are sent as labels, not names. Prompts and outputs are not stored (zero data retention)",
+    "AI facilitation, feedback and Memories. Students are sent as labels, not names. Also reads images of selected uploaded pages (OCR). Prompts and outputs are not stored (zero data retention)",
     "EU endpoint",
   ],
   ["LiveKit Cloud", "Relaying live audio, never recorded", "EU data region"],

@@ -774,9 +774,9 @@ test("the home page shows the deployment and release in the footer", async ({
   page,
 }) => {
   for (const [deployment, width, language, title, firstChange] of [
-    ["Staging", 375, "English", "Version history", "Google sign-in"],
-    ["Production", 1440, "Deutsch", "Versionsverlauf", "mit Google"],
-    ["Staging", 375, "中文 (普通话)", "版本历史", "Google 账户"],
+    ["Staging", 375, "English", "Version history", "token counting"],
+    ["Production", 1440, "Deutsch", "Versionsverlauf", "Tokenzählung"],
+    ["Staging", 375, "中文 (普通话)", "版本历史", "Token 计数"],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/config", async (route) => {
@@ -790,7 +790,7 @@ test("the home page shows the deployment and release in the footer", async ({
     });
     await page.goto("/");
     const release = page.getByRole("contentinfo").locator(".release");
-    await expect(release).toHaveText(deployment + " v1.3.0");
+    await expect(release).toHaveText(deployment + " v1.3.1");
     await expect(release).toBeInViewport();
     if (language !== "English") {
       await page.locator(".cl-lang-trigger").click();
@@ -801,14 +801,16 @@ test("the home page shows the deployment and release in the footer", async ({
       name: title,
     });
     await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
+      "v1.3.1",
       "v1.3.0",
       "v1.2.0",
       "v1.1.0",
       "v1.0.0",
     ]);
-    const changes = dialog.getByRole("list").first().getByRole("listitem");
+    const releases = dialog.getByRole("list");
+    await expect(releases.first()).toContainText(firstChange);
+    const changes = releases.nth(1).getByRole("listitem");
     await expect(changes).toHaveCount(9);
-    await expect(changes.first()).toContainText(firstChange);
     await expect(changes.nth(7)).toContainText(/iframe/i);
     await expect(changes.nth(7)).toContainText("Merry Shipmas");
     await page.keyboard.press("Escape");

@@ -81,6 +81,12 @@ const en = {
     title: "Version history",
     entries: [
       {
+        version: "1.3.1",
+        changes: [
+          "Fixed a token counting bug that left earlier AI usage out of the project total.",
+        ],
+      },
+      {
         version: "1.3.0",
         changes: [
           "Added Google sign-in.",
@@ -701,6 +707,12 @@ const de: Messages = {
   releases: {
     title: "Versionsverlauf",
     entries: [
+      {
+        version: "1.3.1",
+        changes: [
+          "Ein Fehler bei der Tokenzählung wurde behoben. Frühere KI-Nutzung wird jetzt in der Projektsumme berücksichtigt.",
+        ],
+      },
       {
         version: "1.3.0",
         changes: [
@@ -1338,6 +1350,12 @@ const zh: Messages = {
   releases: {
     title: "版本历史",
     entries: [
+      {
+        version: "1.3.1",
+        changes: [
+          "修复了 Token 计数遗漏早期 AI 使用量的问题。",
+        ],
+      },
       {
         version: "1.3.0",
         changes: [

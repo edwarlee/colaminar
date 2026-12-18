@@ -21,6 +21,16 @@ export function useRoom(code: string, userId: string) {
     lastApplied = useRef(0),
     signalCursor = useRef(0);
   const recentSignals = useRef<RoomView["signals"]>([]);
+  const phaseChanged = useRef<(() => void) | null>(null);
+
+  // A poll or realtime refresh may confirm a transition before the original
+  // request returns. Its pending state belongs to the previous stage only.
+  useEffect(() => {
+    return () => {
+      phaseChanged.current?.();
+      phaseChanged.current = null;
+    };
+  }, [code, room?.phase, room?.index]);
 
   useEffect(() => {
     mounted.current = true;
@@ -65,6 +75,8 @@ export function useRoom(code: string, userId: string) {
     // Polling also carries presence. Keep the notebook stable when only peers' status changes.
     const signals = recentSignals.current;
     setRoom((previous) => {
+      if (previous?.id === view.id && previous.version > view.version)
+        return previous;
       const feed = previous?.messages;
       const unchanged =
         feed &&
@@ -132,7 +144,20 @@ export function useRoom(code: string, userId: string) {
     if (!room) return;
     let actionError: unknown;
     try {
-      await roomRequest(code, command, room.version);
+      const result = await roomRequest(code, command, room.version);
+      if (command.op === "ready" && result?.phase === "COMPREHENSION_CHECK") {
+        // The transition keeps the same question and private feedback.
+        // A newer snapshot may already include this student's check-in.
+        setRoom((current) =>
+          current?.id === room.id && current.version === room.version
+            ? { ...current, phase: result.phase, version: result.version }
+            : current,
+        );
+        void refresh().catch(() => {
+          if (mounted.current) setDisconnected(true);
+        });
+        return;
+      }
     } catch (error) {
       actionError = error;
     }
@@ -171,7 +196,18 @@ export function useRoom(code: string, userId: string) {
         else if (command.op === "revisit")
           setProgress("Revisiting this concept");
         try {
-          await send(command);
+          if (command.op === "ready" || command.op === "answer") {
+            const changed = new Promise<void>((resolve) => {
+              phaseChanged.current = resolve;
+            });
+            try {
+              await Promise.race([send(command), changed]);
+            } finally {
+              phaseChanged.current = null;
+            }
+          } else {
+            await send(command);
+          }
         } finally {
           setProgress("");
         }

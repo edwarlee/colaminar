@@ -78,9 +78,29 @@ export const requestLimits = {
   aiPerDay: [400, day],
   aiPerIpDay: [1_500, day],
   ocrPagesPerDay: [200, day],
+  // Guests are cheap to create, so the address caps what new accounts can add.
+  ocrPagesPerIpDay: [600, day],
   roomsPerDay: [40, day],
   joinPerMinute: [20, minute],
   joinPerIpMinute: [60, minute],
   // Wrong room codes from one address before joining pauses for the window.
   joinMissesPerIp: [20, 10 * minute],
+  exportsPerHour: [10, 60 * minute],
 } as const satisfies Record<string, readonly [number, number]>;
+
+// Personal data retention, run daily by the retention job. Keep the privacy policy in step.
+export const retention = {
+  // Guests with no room activity and no newer sign-in are erased with their sign-in.
+  guestInactiveMs: 30 * day,
+  // Raw transcripts from rooms that never reach a Memory.
+  utteranceMs: day,
+  // Rooms that never completed, measured from their last activity.
+  unfinishedRoomMs: 30 * day,
+  // Action logs outside rooms that are eligible for the training export.
+  eventMs: 90 * day,
+  // Upper bound of guests erased in one run, so the job stays within its time limit.
+  guestBatch: 200,
+} as const;
+
+// Date of the privacy notice that consent records refer to. Change it when that text changes.
+export const PRIVACY_VERSION = "2026-12-18";

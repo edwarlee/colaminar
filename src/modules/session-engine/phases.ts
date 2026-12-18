@@ -24,6 +24,7 @@ import { Problem } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import { roomTiming, speechTiming } from "@/lib/config/limits";
 import {
+  lockRoom,
   sameVersion,
   staleRoom,
   transition,
@@ -82,6 +83,45 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
     return finishSession(db, room, true, override);
   if (next.phase === "REVIEW") return startReview(db, room);
   if (openingNextProblem) {
+    const phase = next.phase;
+    const checking = room.phase === "COMPREHENSION_CHECK";
+    const item = room.plan.concepts[next.idx];
+    async function publish(
+      tx: DB,
+      active: StudyRoom,
+      generated?: Awaited<ReturnType<typeof makeProblem>>,
+    ) {
+      const plan = structuredClone(active.plan);
+      if (checking) plan.concepts[room.idx].recap = await recap(tx, room);
+      if (generated) plan.concepts[next.idx] = generated.concept;
+      if (room.phase === "LOBBY") plan.startedAt = Date.now();
+      return transition(tx, active, phase, {
+        answerKeys: keysForPlan(plan, active.answerKeys, generated),
+        idx: next.idx,
+        plan,
+        spotlight: null,
+      });
+    }
+
+    // A completed, verified question needs no visible generation phase.
+    // Lock the same room version and enforce readiness before publishing it.
+    if (!override) {
+      const ready = await preparedNext(
+        db,
+        room,
+        checking ? 1 : undefined,
+        false,
+      );
+      if (ready || hasUsableProblem(item)) {
+        const updated = await db.transaction(async (tx) => {
+          const current = await lockRoom(tx, room);
+          if (checking) await readiness(tx, current);
+          return publish(tx, current, ready);
+        });
+        later(() => prepareNext(db, updated), "Question preparation");
+        return;
+      }
+    }
     let score: number | undefined;
     let updated: StudyRoom | undefined;
     await withGeneration(
@@ -89,10 +129,6 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
       room,
       "Preparing the next problem",
       async (active) => {
-        const plan = active.plan;
-        if (room.phase === "COMPREHENSION_CHECK")
-          plan.concepts[room.idx].recap = await recap(db, room);
-        const item = plan.concepts[next.idx];
         const signal = AbortSignal.timeout(30_000);
         const generated = hasUsableProblem(item)
           ? undefined
@@ -105,24 +141,14 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
               score,
               signal,
             )));
-        if (generated) plan.concepts[next.idx] = generated.concept;
-        if (room.phase === "LOBBY") plan.startedAt = Date.now();
-        updated = await db.transaction((tx) =>
-          transition(tx, active, next.phase, {
-            answerKeys: keysForPlan(plan, active.answerKeys, generated),
-            idx: next.idx,
-            plan,
-            spotlight: null,
-          }),
-        );
+        updated = await db.transaction((tx) => publish(tx, active, generated));
       },
       async (tx) => {
         if (room.phase === "COMPREHENSION_CHECK")
           score = await readiness(tx, room, override);
       },
     );
-    if (updated?.phase === "DIAGNOSTIC_SUBMIT")
-      later(() => prepareNext(db, updated!), "Question preparation");
+    if (updated) later(() => prepareNext(db, updated!), "Question preparation");
     return;
   }
   const updated = await db.transaction((tx) =>
@@ -130,6 +156,7 @@ export async function advancePhase(db: DB, room: StudyRoom, override = false) {
   );
   if (updated.phase === "DIAGNOSTIC_SUBMIT")
     later(() => prepareNext(db, updated), "Question preparation");
+  return { phase: updated.phase, version: updated.version };
 }
 
 export async function changeAgenda(
@@ -255,8 +282,7 @@ export async function changeAgenda(
           },
         ),
       );
-      if (updated.phase === "LOBBY")
-        later(() => prepareNext(db, updated), "First question preparation");
+      later(() => prepareNext(db, updated), "Question preparation");
     },
     async (tx) => {
       if (!replace) score = await readiness(tx, room, true);
@@ -346,8 +372,10 @@ export async function finishSession(
         })),
       );
       if (evaluations.length) await tx.insert(insights).values(evaluations);
-      // Only the summaries outlive the session. Raw lines are deleted with it.
+      // The Memory and per-student insights now hold the result. Raw lines and the
+      // server-only discussion notes they were built from are deleted with the session.
       await tx.delete(utterances).where(eq(utterances.room, generating.id));
+      await tx.delete(summaries).where(eq(summaries.room, generating.id));
       await tx.delete(signals).where(eq(signals.room, generating.id));
       await tx
         .update(participants)

@@ -10,6 +10,7 @@ test("problem count, full-stage preparation, elapsed time and lettered choices",
 }) => {
   await page.goto("/rooms/new");
   await page.getByLabel("Display name").fill("Host");
+  await page.getByLabel(/16 or older/).check();
   await page.getByLabel(/What do you/).fill("Mechanics");
   await page.getByLabel("Number of problems").fill("5");
   await page.getByLabel("Problem format").selectOption("Multiple choice");
@@ -116,6 +117,7 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
     host.getByText(/PDF, Word or photos, up to 6 files/),
   ).toBeVisible();
   await host.getByLabel("Display name").fill("Maya");
+  await host.getByLabel(/16 or older/).check();
   await host.getByLabel(/What do you/).fill("Energy");
   const picker = host.getByLabel("Scripts and worksheets (optional)", {
     exact: true,
@@ -143,6 +145,7 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   await student.getByLabel("Room code").fill(code.toLowerCase());
   await button(student, "Join room").click();
   await student.getByLabel("Display name").fill("Alex");
+  await student.getByLabel(/16 or older/).check();
   await button(student, "Join room").click();
   await expect(student.getByText("Alex (you)")).toBeVisible();
   await expect(host.getByText("Students (2)")).toBeVisible();
@@ -349,6 +352,7 @@ test("mobile pages fit in dark mode and local accounts survive sign-out", async 
   await button(page, "Sign up").click();
   const email = "local" + Date.now() + "@example.org";
   await page.getByLabel("Display name").fill("Ada");
+  await page.getByLabel(/16 or older/).check();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("local-user-test");
   await fit();
@@ -384,6 +388,7 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   await host.setViewportSize({ width: 390, height: 844 });
   await host.goto("/rooms/new");
   await host.getByLabel("Display name").fill("Host");
+  await host.getByLabel(/16 or older/).check();
   await host.getByLabel(/What do you/).fill("Mechanics");
   await button(host, "Exam").click();
   await host.getByLabel("Problem format").selectOption("Multiple choice");
@@ -455,7 +460,21 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   await host.getByLabel("Private question").fill("private message here");
   await button(host, "Ask privately").click();
   await expect(host.getByText(/Compare your first step/)).toBeVisible();
-  await button(host, "Ready for check").click();
+  // A successful ready response should unlock the choices even if the
+  // follow-up snapshot is still in flight.
+  const releaseView = Promise.withResolvers<void>();
+  await host.route("**/rooms/*/view", async (route) => {
+    await releaseView.promise;
+    await route.continue();
+  });
+  try {
+    await button(host, "Ready for check").click();
+    for (const label of ["Got it", "Still fuzzy", "Need another example"])
+      await expect(button(host, label)).toBeEnabled();
+  } finally {
+    releaseView.resolve();
+    await host.unrouteAll({ behavior: "wait" });
+  }
   await host.getByText("Revise your answer").click();
   await host.getByLabel("Revised answer").fill("private revision here");
   await button(host, "Submit revision").click();
@@ -533,14 +552,32 @@ test("Exam agenda, private feedback, check-in gates and on-demand verification",
   await host.getByText("More practice options").click();
   await button(host, "Explain differently").click();
   await expect(host.getByText(/Try drawing/)).toBeVisible();
+  // The room poll can see the committed transition before its HTTP response arrives.
+  const releaseReady = Promise.withResolvers<void>();
+  await host.route(
+    "**/rooms/*/ready",
+    async (route) => {
+      const response = await route.fetch();
+      await releaseReady.promise;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await button(host, "Ready for check").click();
-  await expect(host.getByText(/0\/2 checked in/)).toBeVisible();
+  try {
+    await expect(host.getByText(/0\/2 checked in/)).toBeVisible();
+    await expect(button(host, "Got it")).toBeEnabled({ timeout: 2000 });
+    await button(host, "Got it").click();
+    await expect(host.getByText(/1\/2 checked in/)).toBeVisible();
+  } finally {
+    releaseReady.resolve();
+  }
   await call(peer, path + "check", {
     version: (await view()).version,
     check: "Got it",
     takeaway: "",
   });
-  await button(host, "Got it").click();
+  await expect(host.getByText(/2\/2 checked in/)).toBeVisible();
   await host.getByText("More practice options").click();
   await host.getByLabel("Problem format").selectOption("Short answer");
   await button(host, "Verify understanding").click();
@@ -696,6 +733,7 @@ test("motion responds to input, stays quiet in private work and respects reduced
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByText("Create a room").click();
   await page.getByLabel("Display name").fill("Host");
+  await page.getByLabel(/16 or older/).check();
   await page.getByLabel(/What do you/).fill("Dynamics");
   await page.getByLabel("Problem format").selectOption("Multiple choice");
   await button(page, "Create room").click();
@@ -736,9 +774,9 @@ test("the home page shows the deployment and release in the footer", async ({
   page,
 }) => {
   for (const [deployment, width, language, title, firstChange] of [
-    ["Staging", 375, "English", "Version history", "Chinese"],
-    ["Production", 1440, "Deutsch", "Versionsverlauf", "Chinesisch"],
-    ["Staging", 375, "中文 (普通话)", "版本历史", "中文"],
+    ["Staging", 375, "English", "Version history", "Google sign-in"],
+    ["Production", 1440, "Deutsch", "Versionsverlauf", "mit Google"],
+    ["Staging", 375, "中文 (普通话)", "版本历史", "Google 账户"],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/config", async (route) => {
@@ -752,7 +790,7 @@ test("the home page shows the deployment and release in the footer", async ({
     });
     await page.goto("/");
     const release = page.getByRole("contentinfo").locator(".release");
-    await expect(release).toHaveText(deployment + " v1.2.0");
+    await expect(release).toHaveText(deployment + " v1.3.0");
     await expect(release).toBeInViewport();
     if (language !== "English") {
       await page.locator(".cl-lang-trigger").click();
@@ -763,14 +801,16 @@ test("the home page shows the deployment and release in the footer", async ({
       name: title,
     });
     await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
+      "v1.3.0",
       "v1.2.0",
       "v1.1.0",
       "v1.0.0",
     ]);
     const changes = dialog.getByRole("list").first().getByRole("listitem");
-    await expect(changes).toHaveCount(4);
+    await expect(changes).toHaveCount(9);
     await expect(changes.first()).toContainText(firstChange);
-    await expect(changes.nth(1)).toContainText("British Racing Green");
+    await expect(changes.nth(7)).toContainText(/iframe/i);
+    await expect(changes.nth(7)).toContainText("Merry Shipmas");
     await page.keyboard.press("Escape");
     await expect(release).toBeFocused();
     await page.unroute("**/api/config");

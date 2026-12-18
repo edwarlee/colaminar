@@ -1,4 +1,10 @@
 import type { NextConfig } from "next";
+
+// Temporary iframe testing on the staging preview.
+const allowAllFrames =
+  process.env.VERCEL_ENV === "preview" &&
+  process.env.VERCEL_GIT_COMMIT_REF === "staging";
+
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
@@ -19,7 +25,12 @@ const config: NextConfig = {
         { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
         { key: "X-Content-Type-Options", value: "nosniff" },
-        { key: "X-Frame-Options", value: "DENY" },
+        {
+          key: "Content-Security-Policy",
+          value: allowAllFrames
+            ? "frame-ancestors *"
+            : "frame-ancestors https://merryshipmas.com https://*.merryshipmas.com",
+        },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         {
           key: "Permissions-Policy",

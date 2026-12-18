@@ -47,7 +47,9 @@ export function preparationId(room: StudyRoom, score?: number) {
 export async function prepareNext(db: DB, room: StudyRoom) {
   if (
     !config.ai ||
-    (room.phase !== "LOBBY" && room.phase !== "DIAGNOSTIC_SUBMIT")
+    (room.phase !== "LOBBY" &&
+      room.phase !== "CONCEPT_INTRO" &&
+      room.phase !== "DIAGNOSTIC_SUBMIT")
   )
     return;
   const score = room.phase === "LOBBY" ? undefined : 1;
@@ -97,24 +99,31 @@ function matching(id: string, fingerprint: string) {
   );
 }
 
-export async function preparedNext(db: DB, room: StudyRoom, score?: number) {
+export async function preparedNext(
+  db: DB,
+  room: StudyRoom,
+  score?: number,
+  wait = true,
+) {
   if (!config.ai) return;
   const fingerprint = preparationId(room, score);
   if (!fingerprint) return;
   // Wait for the worker within the same 30s interactive budget.
   const deadline = Date.now() + 29500;
+  let delay = 100;
   while (true) {
     const [draft] = await db
       .select()
       .from(preparedProblems)
       .where(matching(room.id, fingerprint));
-    if (!draft) return;
+    if (!draft || (!wait && !draft.generated)) return;
     if (draft.generated) {
       console.info("Prepared question reused", { index: targetIndex(room) });
       return draft.generated;
     }
     if (Date.now() >= deadline || Date.now() - draft.started.getTime() > 30_000)
       return;
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    delay = Math.min(delay * 2, 500);
   }
 }

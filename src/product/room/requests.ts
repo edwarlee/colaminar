@@ -9,6 +9,7 @@ export function joinRoom(code: string) {
 // Only these operations return data. All other commands acknowledge the write.
 type RoomResponses = {
   view: RoomView;
+  ready: Pick<RoomView, "phase" | "version">;
   activity: AiCall[];
   "voice-token": { url: string; token: string };
 };

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { rateLimits } from "@/db/schema";
@@ -16,13 +17,35 @@ function sweep(now: number) {
   if (buckets.size >= maxBuckets) buckets.clear();
 }
 
-export function clientIp(req: Request) {
+function rawIp(req: Request) {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) return first;
   }
   return req.headers.get("x-real-ip")?.trim() || "local";
+}
+
+// Rate-limit keys are stored in the database, so they carry a keyed hash instead of the address.
+// Every instance must share the secret for counters to match.
+function ipSecret() {
+  const env = process.env;
+  return (
+    env.IP_HASH_SECRET?.trim() ||
+    env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    "colaminar-local"
+  );
+}
+
+export function hashIp(ip: string) {
+  return createHmac("sha256", ipSecret())
+    .update(ip)
+    .digest("base64url")
+    .slice(0, 22);
+}
+
+export function clientIp(req: Request) {
+  return hashIp(rawIp(req));
 }
 
 const tooMany = () =>

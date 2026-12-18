@@ -23,6 +23,7 @@ import {
   materialLimits,
   textLimits,
 } from "@/lib/config/limits";
+import { AgeConfirm } from "./legal";
 import type { RecordView } from "@/lib/contracts";
 import { api, guest } from "./client";
 import { Page, useApp } from "./shell";
@@ -209,6 +210,7 @@ export function NewRoom() {
               pattern=".*\S.*"
             />
           )}
+          {!me && <AgeConfirm />}
           <Field
             name="topic"
             label={m.create.topicLabel}
@@ -340,6 +342,9 @@ export function NewRoom() {
               >
                 {error || m.create.uploadHelp(materialLimits.files)}
               </span>
+              {config.ai && (
+                <span className="small">{m.legal.uploadNotice}</span>
+              )}
             </div>
           </div>
         </details>

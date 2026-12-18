@@ -1,6 +1,6 @@
 {
   "name": "colaminar",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "scripts": {
     "predev": "node scripts/vendor.mjs",
@@ -15,6 +15,7 @@
     "dev:local": "COLAMINAR_MODE=local next dev",
     "ai:models": "node scripts/models.mjs",
     "export:training": "tsx scripts/export.ts",
+    "purge:pdfs": "tsx scripts/purge-pdfs.ts",
     "verify": "tsx scripts/verify.ts",
     "config:check": "tsx scripts/config.ts",
     "test:unit": "tsx --test tests/unit/*.ts",

@@ -72,6 +72,20 @@ const en = {
     title: "Version history",
     entries: [
       {
+        version: "1.3.0",
+        changes: [
+          "Added Google sign-in.",
+          "Redesigned email confirmation screens and added an option to resend the verification email.",
+          "Added a privacy policy, terms of service and clearer privacy controls.",
+          "Added options to export your personal data and delete your account.",
+          "Reduced waiting time by preparing and verifying one question ahead while you study.",
+          "Made transitions between study stages smoother.",
+          "Fixed an issue that could leave check-in buttons unresponsive until you reloaded the page.",
+          "Fixed a setting that blocked Colaminar from loading in iframes on Merry Shipmas.",
+          "Improved security and stability.",
+        ],
+      },
+      {
         version: "1.2.0",
         changes: [
           "Added Chinese language support.",
@@ -117,6 +131,20 @@ const en = {
     practiceFacilitator: "Practice facilitator, no AI assessment",
     claimToSave: "Claim account to save",
     genericError: "Something went wrong. Try again.",
+  },
+  legal: {
+    privacy: "Privacy",
+    terms: "Terms",
+    ageConfirm: "I am 16 or older and accept the terms and privacy notice.",
+    googleNotice:
+      "By continuing you confirm you are 16 or older and accept the terms and privacy notice.",
+    uploadNotice:
+      "Files are read in your browser. Text from pages on your topic is sent to our AI provider to plan the session.",
+    aiNotice:
+      "Your message and recent room context go to our AI provider. Avoid personal details.",
+    voiceNotice:
+      "Voice is relayed through our audio provider and never recorded. Speaking time is counted and shown only to you.",
+    englishOnly: "",
   },
   appearance: {
     theme: "Theme",
@@ -451,9 +479,23 @@ const en = {
   },
   auth: {
     interrupted: "Sign-in was interrupted. Try again.",
-    confirmEmail:
-      "Open the confirmation email in this browser to finish setting your password.",
-    checkEmail: "Check your email to confirm the account.",
+    inbox: "Check your inbox",
+    sentTo: "We sent a confirmation link to",
+    signupInstructions:
+      "Open the link to finish creating your Colaminar account.",
+    guestInstructions:
+      "Open the link in this browser to set a password and keep your study history.",
+    resend: "Resend email",
+    resendIn: (seconds: number) => `Resend in ${seconds}s`,
+    sentAgain: "We sent you a new link. Use the latest email in your inbox.",
+    changeEmail: "Use a different email address",
+    confirmed: "Email confirmed",
+    ready: "Your account is ready. You can now access your study sessions.",
+    continueMemory: "Continue to Memory",
+    passwordInstructions:
+      "Create a password to finish saving your study history.",
+    verificationFailed:
+      "We couldn’t confirm your email. Open the latest link in the browser where you signed up.",
     welcome: (name: string) => `Welcome, ${name}`,
     openMemory: "Open Memory",
     signOut: "Sign out",
@@ -496,8 +538,15 @@ const en = {
     signOut: "Sign out",
     deleteAccount: "Delete account",
     deleteTitle: "Delete your account?",
+    exportData: "Download my data",
+    exportDesc:
+      "A JSON file with your profile, consent records, rooms, messages, answers, feedback and Memories. Other students' answers are left out.",
+    guestDelete: "Delete my guest data",
+    guestDeleteTitle: "Delete your guest data?",
+    guestDeleteDesc:
+      "This permanently removes your guest profile, answers, messages and Memories. Rooms with other students stay with them. Guest data is also deleted automatically after 30 days without activity.",
     deleteDesc:
-      "This permanently removes your account, contributions and all rooms you host, including their Memories for other participants.",
+      "This permanently removes your account and your contributions. Rooms you studied in alone are deleted. Rooms with other students pass to another member, so their Memories stay.",
     deleteConfirm: "Delete account and data",
     cancel: "Cancel",
   },
@@ -635,6 +684,20 @@ const de: Messages = {
     title: "Versionsverlauf",
     entries: [
       {
+        version: "1.3.0",
+        changes: [
+          "Du kannst dich jetzt mit Google anmelden.",
+          "Die E-Mail-Bestätigung wurde überarbeitet. Du kannst die Bestätigungs-E-Mail jetzt erneut anfordern.",
+          "Wir haben eine Datenschutzerklärung und Nutzungsbedingungen ergänzt und die Datenschutzeinstellungen übersichtlicher gestaltet.",
+          "Du kannst deine persönlichen Daten exportieren und dein Konto löschen.",
+          "Während du lernst, bereitet Colaminar die nächste Aufgabe vor und prüft sie. So verkürzt sich die Wartezeit.",
+          "Die Übergänge zwischen den Lernphasen sind flüssiger.",
+          "Ein Fehler wurde behoben, durch den die Check-in-Schaltflächen erst nach dem Neuladen der Seite reagierten.",
+          "Eine Einstellung wurde korrigiert, die das Laden von Colaminar in iFrames auf Merry Shipmas verhinderte.",
+          "Sicherheit und Stabilität wurden verbessert.",
+        ],
+      },
+      {
         version: "1.2.0",
         changes: [
           "Die Benutzeroberfläche ist jetzt auch auf Chinesisch verfügbar.",
@@ -680,6 +743,22 @@ const de: Messages = {
     practiceFacilitator: "Übungsmodus ohne KI-Bewertung",
     claimToSave: "Konto erstellen zum Speichern",
     genericError: "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
+  },
+  legal: {
+    privacy: "Datenschutz",
+    terms: "Nutzungsbedingungen",
+    ageConfirm:
+      "Ich bin mindestens 16 Jahre alt und akzeptiere die Nutzungsbedingungen und die Datenschutzhinweise.",
+    googleNotice:
+      "Mit dem Fortfahren bestätigst du, dass du mindestens 16 Jahre alt bist, und akzeptierst die Nutzungsbedingungen und Datenschutzhinweise.",
+    uploadNotice:
+      "Dateien werden in deinem Browser gelesen. Text von Seiten zu deinem Thema wird zur Planung an unseren KI-Anbieter gesendet.",
+    aiNotice:
+      "Deine Nachricht und der aktuelle Raumkontext gehen an unseren KI-Anbieter. Gib keine persönlichen Daten an.",
+    voiceNotice:
+      "Sprache wird über unseren Audioanbieter übertragen und nie aufgezeichnet. Deine Sprechzeit wird gezählt und nur dir angezeigt.",
+    englishOnly:
+      "Dieser Text ist nur auf Englisch verfügbar. Die englische Fassung ist verbindlich.",
   },
   appearance: {
     theme: "Farbschema",
@@ -1026,9 +1105,25 @@ const de: Messages = {
   },
   auth: {
     interrupted: "Anmeldung wurde unterbrochen. Bitte erneut versuchen.",
-    confirmEmail:
-      "Öffne die Bestätigungs-E-Mail in diesem Browser, um dein Passwort festzulegen.",
-    checkEmail: "Prüfe deine E-Mails, um das Konto zu bestätigen.",
+    inbox: "Schau in dein Postfach",
+    sentTo: "Wir haben einen Bestätigungslink an diese Adresse geschickt",
+    signupInstructions:
+      "Öffne den Link, um dein Colaminar-Konto zu aktivieren.",
+    guestInstructions:
+      "Öffne den Link in diesem Browser, um ein Passwort festzulegen und deinen Lernverlauf zu behalten.",
+    resend: "E-Mail erneut senden",
+    resendIn: (seconds: number) => `Erneut senden in ${seconds} s`,
+    sentAgain:
+      "Wir haben dir einen neuen Link geschickt. Öffne die neueste E-Mail.",
+    changeEmail: "Andere E-Mail-Adresse verwenden",
+    confirmed: "E-Mail-Adresse bestätigt",
+    ready:
+      "Dein Konto ist bereit. Du kannst jetzt auf deine Lernsessions zugreifen.",
+    continueMemory: "Weiter zu Memory",
+    passwordInstructions:
+      "Lege ein Passwort fest, um deinen Lernverlauf zu sichern.",
+    verificationFailed:
+      "Wir konnten deine E-Mail-Adresse nicht bestätigen. Öffne den neuesten Link in dem Browser, in dem du dich registriert hast.",
     welcome: (name: string) => `Willkommen, ${name}`,
     openMemory: "Memory öffnen",
     signOut: "Abmelden",
@@ -1071,8 +1166,15 @@ const de: Messages = {
     signOut: "Abmelden",
     deleteAccount: "Konto löschen",
     deleteTitle: "Konto wirklich löschen?",
+    exportData: "Meine Daten herunterladen",
+    exportDesc:
+      "Eine JSON-Datei mit deinem Profil, deinen Einwilligungen, Räumen, Nachrichten, Antworten, Feedback und Memories. Antworten anderer Studierender sind nicht enthalten.",
+    guestDelete: "Meine Gastdaten löschen",
+    guestDeleteTitle: "Gastdaten löschen?",
+    guestDeleteDesc:
+      "Dadurch werden dein Gastprofil, deine Antworten, Nachrichten und Memories dauerhaft gelöscht. Räume mit anderen Studierenden bleiben ihnen erhalten. Gastdaten werden außerdem nach 30 Tagen ohne Aktivität automatisch gelöscht.",
     deleteDesc:
-      "Dadurch werden dein Konto, deine Beiträge und alle von dir gehosteten Räume samt Memories dauerhaft gelöscht.",
+      "Dadurch werden dein Konto und deine Beiträge dauerhaft gelöscht. Räume, in denen du allein gelernt hast, werden gelöscht. Räume mit anderen Studierenden gehen an ein anderes Mitglied über, damit ihre Memories erhalten bleiben.",
     deleteConfirm: "Konto und Daten löschen",
     cancel: "Abbrechen",
   },
@@ -1210,6 +1312,20 @@ const zh: Messages = {
     title: "版本历史",
     entries: [
       {
+        version: "1.3.0",
+        changes: [
+          "现在可以使用 Google 账户登录。",
+          "重新设计了邮箱验证页面，并支持重新发送验证邮件。",
+          "新增隐私政策和服务条款，隐私设置更清晰。",
+          "现在可以导出个人数据和删除账户。",
+          "学习时，Colaminar 会提前生成并验证下一道题，缩短等待时间。",
+          "学习阶段之间的切换更加流畅。",
+          "修复了有时必须刷新页面才能选择理解程度的问题。",
+          "修复了导致 Colaminar 无法在 Merry Shipmas 的 iframe 中加载的设置问题。",
+          "提升了安全性和稳定性。",
+        ],
+      },
+      {
         version: "1.2.0",
         changes: [
           "新增中文界面。",
@@ -1253,6 +1369,18 @@ const zh: Messages = {
     practiceFacilitator: "练习引导模式（无 AI 评分）",
     claimToSave: "认领账户以保存",
     genericError: "出了点问题，请重试。",
+  },
+  legal: {
+    privacy: "隐私",
+    terms: "条款",
+    ageConfirm: "我已年满 16 周岁，并接受服务条款和隐私声明。",
+    googleNotice: "继续即表示你确认已年满 16 周岁，并接受服务条款和隐私声明。",
+    uploadNotice:
+      "文件在你的浏览器中读取。与主题相关页面的文本会发送给我们的 AI 服务商，用于规划学习。",
+    aiNotice: "你的消息和最近的房间上下文会发送给我们的 AI 服务商。请勿填写个人信息。",
+    voiceNotice:
+      "语音通过我们的音频服务商中转，从不录音。你的发言时长会被统计，且仅对你可见。",
+    englishOnly: "此文本仅提供英文版本，以英文版本为准。",
   },
   appearance: {
     theme: "主题",
@@ -1576,8 +1704,20 @@ const zh: Messages = {
   },
   auth: {
     interrupted: "登录已中断，请重试。",
-    confirmEmail: "请在此浏览器中打开确认邮件以完成密码设置。",
-    checkEmail: "请查收邮件以确认账户。",
+    inbox: "请查收邮件",
+    sentTo: "我们已将确认链接发送至",
+    signupInstructions: "打开链接即可完成 Colaminar 注册。",
+    guestInstructions: "请在此浏览器中打开链接，设置密码并保留学习记录。",
+    resend: "重新发送邮件",
+    resendIn: (seconds: number) => `${seconds} 秒后可重新发送`,
+    sentAgain: "新链接已发送。请打开最新的邮件。",
+    changeEmail: "使用其他邮箱地址",
+    confirmed: "邮箱已验证",
+    ready: "账户已就绪。你现在可以查看学习记录了。",
+    continueMemory: "前往 Memory",
+    passwordInstructions: "请设置密码以保存学习记录。",
+    verificationFailed:
+      "邮箱验证失败。请在注册时使用的浏览器中打开最新的确认链接。",
     welcome: (name: string) => `欢迎，${name}`,
     openMemory: "打开 Memory",
     signOut: "退出登录",
@@ -1619,8 +1759,15 @@ const zh: Messages = {
     signOut: "退出登录",
     deleteAccount: "删除账户",
     deleteTitle: "确定要删除你的账户吗？",
+    exportData: "下载我的数据",
+    exportDesc:
+      "一个 JSON 文件，包含你的个人资料、同意记录、房间、消息、答案、反馈和 Memory。不包含其他同学的答案。",
+    guestDelete: "删除我的访客数据",
+    guestDeleteTitle: "删除你的访客数据？",
+    guestDeleteDesc:
+      "此操作将永久删除你的访客资料、答案、消息和 Memory。有其他同学的房间会为他们保留。访客数据在 30 天无活动后也会自动删除。",
     deleteDesc:
-      "此操作将永久删除你的账户、所有贡献以及你主持的所有房间（包括其他参与者的相关 Memory）。",
+      "此操作将永久删除你的账户和你的所有贡献。你独自学习的房间会被删除。有其他同学的房间会转交给另一位成员，他们的 Memory 将被保留。",
     deleteConfirm: "删除账户及数据",
     cancel: "取消",
   },

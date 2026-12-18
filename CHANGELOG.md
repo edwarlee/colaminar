@@ -1,5 +1,17 @@
 # Colaminar release history
 
+## v1.3.0 — Privacy, Performance & Reliability
+
+- Added Google sign-in.
+- Redesigned email confirmation screens and added an option to resend the verification email.
+- Added a privacy policy, terms of service and clearer privacy controls.
+- Added options to export your personal data and delete your account.
+- Reduced waiting time by preparing and verifying one question ahead while you study.
+- Made transitions between study stages smoother.
+- Fixed an issue that could leave check-in buttons unresponsive until you reloaded the page.
+- Fixed a setting that blocked Colaminar from loading in iframes on Merry Shipmas.
+- Improved security and stability.
+
 ## v1.2.0
 
 - Added Chinese language support.

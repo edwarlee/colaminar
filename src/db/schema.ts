@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type {
+  AiCall,
   Concept,
   PersonalWork,
   CheckIn,
@@ -202,6 +203,26 @@ export const events = pgTable(
   },
   (t) => [index().on(t.room, t.id)],
 ).enableRLS();
+
+// Site counters survive room cleanup. No user, prompt, answer or room ID.
+export const aiUsage = pgTable("ai_usage", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").unique(),
+  session: text("session_hash"),
+  payload: jsonb("payload").$type<AiCall>().notNull(),
+}).enableRLS();
+
+// A single replaceable provider snapshot per database, never one per user.
+export const aiBaseline = pgTable("ai_baseline", {
+  provider: text("provider").primaryKey(),
+  through: timestamp("through", { withTimezone: true }).notNull(),
+  models: jsonb("models").$type<{
+    model: string;
+    input: number;
+    cached: number;
+    output: number;
+  }[]>().notNull(),
+}).enableRLS();
 
 export const signals = pgTable("local_signals", {
   id: serial("id").primaryKey(),

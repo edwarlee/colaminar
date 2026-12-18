@@ -10,7 +10,7 @@ import { identity, localAuth } from "@/modules/identity";
 import { archive, memoryDetail } from "@/modules/memory/archive";
 import { updateAccount, eraseAccount, exportAccount } from "@/modules/account";
 import { createRoom, joinRoom } from "@/modules/session-engine/rooms";
-import { siteUsage, usageFor } from "@/modules/session-engine/activity";
+import { siteUsage, trackMaterial, usageFor } from "@/modules/session-engine/activity";
 import { runRoomCommand } from "@/modules/session-engine/actions";
 import { readPages, selectMaterial } from "@/modules/material";
 export const maxDuration = 150;
@@ -140,7 +140,7 @@ async function handle(req: Request, ctx: Context) {
     rateLimit("material:select:" + me.id, 30, 60_000);
     const body = await readJson(req, 1024 * 1024);
     await aiBudget(db, me, req);
-    return selectMaterial(body);
+    return trackMaterial(db, () => selectMaterial(body));
   }
   if (route === "material" && code === "ocr" && segments.length === 2) {
     rateLimit("material:ocr:" + me.id, 20, 60_000);
@@ -155,7 +155,7 @@ async function handle(req: Request, ctx: Context) {
         pages,
       );
     }
-    return readPages(form);
+    return trackMaterial(db, () => readPages(form));
   }
   if (route === "rooms") {
     if (segments.length === 1) {

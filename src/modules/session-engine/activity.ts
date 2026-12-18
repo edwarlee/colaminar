@@ -2,6 +2,8 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { DB } from "@/db";
 import { usageTotals, type UsageReport } from "@/lib/usage";
 import {
+  aiBaseline,
+  aiUsage,
   events,
   links,
   memories,
@@ -30,6 +32,24 @@ export async function saveCalls(
   );
 }
 
+// Material processing and unsuccessful room creation have no room event.
+export async function saveUnassigned(db: DB, calls: AiCall[]) {
+  if (!calls.length) return;
+  await db
+    .insert(aiUsage)
+    .values(calls.map((payload) => ({ payload })))
+    .catch(() => console.warn("Could not save unassigned AI activity"));
+}
+
+export async function trackMaterial<T>(db: DB, task: () => Promise<T>) {
+  const calls: AiCall[] = [];
+  try {
+    return await collectCalls(calls, task);
+  } finally {
+    await saveUnassigned(db, calls);
+  }
+}
+
 export async function trackCalls<T>(
   db: DB,
   room: StudyRoom,
@@ -41,9 +61,10 @@ export async function trackCalls<T>(
     return await collectCalls(calls, task);
   } finally {
     // A telemetry write must never turn a committed study action into a failed one.
-    await saveCalls(db, room, calls, author).catch(() =>
-      console.warn("Could not save AI activity"),
-    );
+    await saveCalls(db, room, calls, author).catch(async () => {
+      console.warn("Could not save room AI activity");
+      await saveUnassigned(db, calls);
+    });
   }
 }
 
@@ -90,51 +111,91 @@ export async function usageFor(db: DB, viewer: string): Promise<UsageReport> {
 }
 
 // Public report: group in PostgreSQL so no user, room or individual request leaves the database.
-export function siteUsage(db: DB) {
-  return aggregateUsage(db, eq(events.type, "model_call"));
+export async function siteUsage(db: DB): Promise<UsageReport> {
+  const [baseline] = await db
+    .select()
+    .from(aiBaseline)
+    .where(eq(aiBaseline.provider, "nebius"));
+  return aggregateUsage(db, undefined, baseline);
 }
 
 async function aggregateUsage(
   db: DB,
   filter: ReturnType<typeof and>,
+  baseline?: typeof aiBaseline.$inferSelect,
 ): Promise<UsageReport> {
-  const model = sql<string | null>`${events.payload}->>'model'`;
-  const stage = sql<AiCall["stage"] | null>`${events.payload}->>'stage'`;
+  const source = filter ? events : aiUsage;
+  const session = filter ? events.room : aiUsage.session;
+  const subsequentTokens = baseline
+    ? sql<number>`sum(
+        coalesce((${source.payload}->>'input')::bigint, 0) +
+        coalesce((${source.payload}->>'output')::bigint, 0)
+      ) filter (where (${source.payload}->>'at')::bigint > ${baseline.through.getTime()})`.mapWith(
+        Number,
+      )
+    : sql<number>`0`;
+  const model = sql<string | null>`${source.payload}->>'model'`;
+  const stage = sql<AiCall["stage"] | null>`${source.payload}->>'stage'`;
   const rows = await db
     .select({
       model,
       stage,
-      sessions: sql<number>`count(distinct ${events.room})::int`,
+      sessions: sql<number>`count(distinct ${session})::int`,
+      subsequent: subsequentTokens,
+      failed: sql<number>`count(${source.payload}->>'failure')::int`,
+      cached: sql<
+        number | null
+      >`sum((${source.payload}->>'cached')::bigint)`.mapWith(Number),
       requests: sql<number>`count(*)::int`,
       input: sql<
         number | null
-      >`sum((${events.payload}->>'input')::bigint)`.mapWith(Number),
+      >`sum((${source.payload}->>'input')::bigint)`.mapWith(Number),
       output: sql<
         number | null
-      >`sum((${events.payload}->>'output')::bigint)`.mapWith(Number),
+      >`sum((${source.payload}->>'output')::bigint)`.mapWith(Number),
       thinking: sql<
         number | null
-      >`sum((${events.payload}->>'thinking')::bigint)`.mapWith(Number),
-      thinkingReports: sql<number>`count(${events.payload}->>'thinking')::int`,
-      partial: sql<boolean>`count(${events.payload}->>'input') < count(*) or count(${events.payload}->>'output') < count(*)`,
+      >`sum((${source.payload}->>'thinking')::bigint)`.mapWith(Number),
+      thinkingReports: sql<number>`count(${source.payload}->>'thinking')::int`,
+      partial: sql<boolean>`count(${source.payload}->>'input') < count(*) or count(${source.payload}->>'output') < count(*)`,
     })
-    .from(events)
+    .from(source)
     .where(filter)
     .groupBy(sql`grouping sets ((), (${model}), (${stage}))`);
   const models: UsageReport["models"] = [];
   const tasks: UsageReport["tasks"] = [];
   let summary;
-  for (const { model, stage, sessions, ...counts } of rows) {
+  let laterTokens = 0;
+  for (const {
+    model,
+    stage,
+    sessions,
+    subsequent,
+    failed,
+    cached,
+    ...counts
+  } of rows) {
     if (model) models.push({ model, usage: usageTotals(counts) });
     else if (stage) tasks.push({ stage, requests: counts.requests });
-    else summary = { sessions, total: usageTotals(counts) };
+    else {
+      laterTokens = subsequent ?? 0;
+      summary = { sessions, total: usageTotals(counts), failed, cached };
+    }
   }
   if (!summary) throw new Error("Missing usage totals");
-  return {
+  const report: UsageReport = {
     ...summary,
     models: models.sort(
       (a, b) => (b.usage.tokens ?? 0) - (a.usage.tokens ?? 0),
     ),
     tasks: tasks.sort((a, b) => b.requests - a.requests),
   };
+  if (baseline) {
+    report.history = {
+      through: baseline.through.toISOString(),
+      models: baseline.models,
+      subsequent: laterTokens,
+    };
+  }
+  return report;
 }

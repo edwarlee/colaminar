@@ -1,6 +1,7 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { APICallError, generateText } from "ai";
 import { Problem } from "../contracts";
+import { recordCall } from "./activity";
 import { config } from "../config/server";
 import { materialLimits } from "../config/limits";
 
@@ -25,9 +26,14 @@ export async function recognize(
   signal: AbortSignal,
 ) {
   if (!config.ocr) throw new Problem("Page reading isn't configured.", 503);
+  const start = performance.now();
+  const selected = model();
+  const nebius =
+    new URL(process.env.OCR_API_URL!).hostname ===
+    "api.tokenfactory.nebius.com";
   try {
-    const { text } = await generateText({
-      model: model(),
+    const { text, usage } = await generateText({
+      model: selected,
       messages: [
         {
           role: "user",
@@ -41,8 +47,17 @@ export async function recognize(
       maxRetries: 1,
       abortSignal: signal,
     });
+    if (nebius) recordCall("ocr", selected.modelId, start, usage);
     return text.trim().slice(0, materialLimits.pageChars);
   } catch (error) {
+    if (nebius)
+      recordCall(
+        "ocr",
+        selected.modelId,
+        start,
+        {},
+        signal.aborted ? "timeout" : "error",
+      );
     // Never log the request. It contains the page image.
     const status = APICallError.isInstance(error)
       ? error.statusCode

@@ -11,9 +11,14 @@ export function collectCalls<T>(buffer: AiCall[], task: () => Promise<T>) {
 
 // The SDK normalizes an omitted reasoning count to zero. Preserve the difference.
 const providerUsage = z.object({
-  completion_tokens_details: z.object({
-    reasoning_tokens: z.number().int().nonnegative(),
-  }),
+  prompt_tokens_details: z
+    .object({ cached_tokens: z.number().int().nonnegative().nullish() })
+    .nullish(),
+  completion_tokens_details: z
+    .object({
+      reasoning_tokens: z.number().int().nonnegative().nullish(),
+    })
+    .nullish(),
 });
 
 export function recordCall(
@@ -21,17 +26,20 @@ export function recordCall(
   model: string,
   started: number,
   usage: { inputTokens?: number; outputTokens?: number; raw?: unknown },
+  failure?: AiCall["failure"],
 ) {
   const details = providerUsage.safeParse(usage.raw);
-  calls.getStore()?.push({
+  const call: AiCall = {
     stage,
     model,
     ms: Math.max(0, Math.round(performance.now() - started)),
     input: usage.inputTokens ?? null,
     output: usage.outputTokens ?? null,
-    thinking: details.success
-      ? details.data.completion_tokens_details.reasoning_tokens
-      : null,
+    cached: details.data?.prompt_tokens_details?.cached_tokens ?? null,
+    thinking: details.data?.completion_tokens_details?.reasoning_tokens ?? null,
+    failure,
     at: Date.now(),
-  });
+  };
+  calls.getStore()?.push(call);
+  return call;
 }

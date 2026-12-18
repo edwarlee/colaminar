@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { readFile } from "node:fs/promises";
 import {
+  aiBaseline,
   profiles,
   rooms,
   participants,
@@ -340,7 +341,7 @@ async function verify() {
   const [archived] = await archive(db, { ...student, guest: false }, [
     memory.id,
   ]);
-  const { trackCalls, usageFor, siteUsage } =
+  const { trackCalls, trackMaterial, usageFor, siteUsage } =
     await import("../src/modules/session-engine/activity");
   const { recordCall } = await import("../src/lib/ai/activity");
   const { runRoomCommand } =
@@ -424,6 +425,36 @@ async function verify() {
     !JSON.stringify(site).includes(r.id) &&
       !ids.some((id) => JSON.stringify(site).includes(id)),
   );
+  // The billing snapshot already includes all requests through the cutoff.
+  const through = new Date(Math.max(...live.map((call) => call.at)));
+  await db.insert(aiBaseline).values({
+    provider: "nebius",
+    through,
+    models: [{ model: "fast", input: 100, cached: 15, output: 35 }],
+  });
+  assert.equal((await siteUsage(db)).history?.subsequent, 0);
+  await assert.rejects(
+    trackMaterial(db, async () => {
+      const call = recordCall("material", "fast", performance.now(), {
+        inputTokens: 21,
+        outputTokens: 4,
+        raw: { prompt_tokens_details: { cached_tokens: 7 } },
+      });
+      call.at = through.getTime() + 1;
+      recordCall("ocr", "fast", performance.now(), {}, "timeout");
+      throw Error("interrupted");
+    }),
+    /interrupted/,
+  );
+  const refreshed = await siteUsage(db);
+  assert.equal(refreshed.history?.subsequent, 25);
+  assert.equal(refreshed.total.tokens, 49);
+  assert.equal(refreshed.total.requests, 5);
+  assert.equal(refreshed.sessions, 1);
+  assert.equal(refreshed.cached, 7);
+  assert.equal(refreshed.failed, 1);
+  assert.equal((await usageFor(db, student.id)).history, undefined);
+  assert.equal((await usageFor(db, student.id)).total.requests, 2);
   assert.equal(archived.discussion?.concepts[0].grasp, "partial");
   assert.doesNotMatch(JSON.stringify(archived), /solid/);
   // Classmates' permanent user IDs are masked in archived peer_explanations.

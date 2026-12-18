@@ -72,6 +72,20 @@ const en = {
     title: "Version history",
     entries: [
       {
+        version: "1.3.0",
+        changes: [
+          "Added Google sign-in.",
+          "Redesigned email confirmation screens and added an option to resend the verification email.",
+          "Added a privacy policy, terms of service and clearer privacy controls.",
+          "Added options to export your personal data and delete your account.",
+          "Reduced waiting time by preparing and verifying one question ahead while you study.",
+          "Made transitions between study stages smoother.",
+          "Fixed an issue that could leave check-in buttons unresponsive until you reloaded the page.",
+          "Fixed a setting that blocked Colaminar from loading in iframes on Merry Shipmas.",
+          "Improved security and stability.",
+        ],
+      },
+      {
         version: "1.2.0",
         changes: [
           "Added Chinese language support.",
@@ -669,6 +683,20 @@ const de: Messages = {
   releases: {
     title: "Versionsverlauf",
     entries: [
+      {
+        version: "1.3.0",
+        changes: [
+          "Du kannst dich jetzt mit Google anmelden.",
+          "Die E-Mail-Bestätigung wurde überarbeitet. Du kannst die Bestätigungs-E-Mail jetzt erneut anfordern.",
+          "Wir haben eine Datenschutzerklärung und Nutzungsbedingungen ergänzt und die Datenschutzeinstellungen übersichtlicher gestaltet.",
+          "Du kannst deine persönlichen Daten exportieren und dein Konto löschen.",
+          "Während du lernst, bereitet Colaminar die nächste Aufgabe vor und prüft sie. So verkürzt sich die Wartezeit.",
+          "Die Übergänge zwischen den Lernphasen sind flüssiger.",
+          "Ein Fehler wurde behoben, durch den die Check-in-Schaltflächen erst nach dem Neuladen der Seite reagierten.",
+          "Eine Einstellung wurde korrigiert, die das Laden von Colaminar in iFrames auf Merry Shipmas verhinderte.",
+          "Sicherheit und Stabilität wurden verbessert.",
+        ],
+      },
       {
         version: "1.2.0",
         changes: [
@@ -1283,6 +1311,20 @@ const zh: Messages = {
   releases: {
     title: "版本历史",
     entries: [
+      {
+        version: "1.3.0",
+        changes: [
+          "现在可以使用 Google 账户登录。",
+          "重新设计了邮箱验证页面，并支持重新发送验证邮件。",
+          "新增隐私政策和服务条款，隐私设置更清晰。",
+          "现在可以导出个人数据和删除账户。",
+          "学习时，Colaminar 会提前生成并验证下一道题，缩短等待时间。",
+          "学习阶段之间的切换更加流畅。",
+          "修复了有时必须刷新页面才能选择理解程度的问题。",
+          "修复了导致 Colaminar 无法在 Merry Shipmas 的 iframe 中加载的设置问题。",
+          "提升了安全性和稳定性。",
+        ],
+      },
       {
         version: "1.2.0",
         changes: [

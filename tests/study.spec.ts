@@ -918,6 +918,31 @@ test("AI usage page totals session tokens and shows models and tasks", async ({
   await expect(
     page.getByText("Qwen/Qwen3-30B-A3B-Instruct-2507"),
   ).toBeVisible();
+  await page.route("**/api/usage/site", (route) =>
+    route.fulfill({
+      json: {
+        total,
+        sessions: 2,
+        models: [],
+        tasks: [],
+        history: {
+          through: "2026-12-18T20:11:00Z",
+          models: [
+            { model: "Example model", cached: 200, input: 700, output: 100 },
+          ],
+          subsequent: 50,
+        },
+      },
+    }),
+  );
+  await button(page, "All users").click();
+  await expect(page.locator(".usage-total strong")).toHaveText([
+    "1,050",
+    "1,646",
+  ]);
+  await page.getByText(/Nebius billing through/).click();
+  await expect(page.getByText("Example model")).toBeVisible();
+  await expect(page.getByText("Cached input 200")).toBeVisible();
   await page.setViewportSize({ width: 320, height: 780 });
   expect(
     await page.evaluate(

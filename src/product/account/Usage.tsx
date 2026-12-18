@@ -72,7 +72,26 @@ export function Usage() {
         ) : !report ? (
           <p role="status">{copy.loading}</p>
         ) : (
-          <UsageSummary usage={report.total} sessions={report.sessions} />
+          <>
+            {scope === "site" && report.history && (
+              <ProjectUsage history={report.history} />
+            )}
+            <UsageSummary usage={report.total} sessions={report.sessions} />
+            {(report.cached != null || report.failed > 0) && (
+              <div className="activity-tokens">
+                {report.cached != null && (
+                  <span>
+                    {copy.cached} <b>{count(report.cached)}</b>
+                  </span>
+                )}
+                {report.failed > 0 && (
+                  <span>
+                    {copy.failedAttempts} <b>{count(report.failed)}</b>
+                  </span>
+                )}
+              </div>
+            )}
+          </>
         )}
         <p className="small">
           {scope === "site" ? copy.siteScope : copy.scope}
@@ -136,5 +155,62 @@ export function Usage() {
           </div>
         ))}
     </Page>
+  );
+}
+
+function ProjectUsage({
+  history,
+}: {
+  history: NonNullable<UsageReport["history"]>;
+}) {
+  const {
+    m: { activity: copy },
+    locale,
+  } = useI18n();
+  const numbers = new Intl.NumberFormat(locale);
+  const date = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(new Date(history.through));
+  const billed = history.models.reduce(
+    (total, row) => total + row.input + row.cached + row.output,
+    0,
+  );
+  return (
+    <>
+      <div className="usage-summary">
+        <div className="usage-total">
+          <strong>{numbers.format(billed + history.subsequent)}</strong>{" "}
+          {copy.projectTokens}
+        </div>
+        <details>
+          <summary>
+            {copy.billingThrough} {date} UTC · <b>{numbers.format(billed)}</b>
+          </summary>
+          {history.models.map((row) => (
+            <div className="usage-row" key={row.model}>
+              <code>{row.model}</code>
+              <div className="activity-tokens">
+                <span>
+                  {copy.input} <b>{numbers.format(row.input + row.cached)}</b>
+                </span>
+                <span>
+                  {copy.cached} <b>{numbers.format(row.cached)}</b>
+                </span>
+                <span>
+                  {copy.output} <b>{numbers.format(row.output)}</b>
+                </span>
+              </div>
+            </div>
+          ))}
+        </details>
+        <p>
+          {copy.subsequent} · <b>{numbers.format(history.subsequent)}</b>
+        </p>
+        <p className="small">{copy.historyHint}</p>
+      </div>
+      <h2 className="ruled">{copy.appUsage}</h2>
+    </>
   );
 }

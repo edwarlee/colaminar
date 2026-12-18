@@ -5,13 +5,14 @@ import { PRIVACY_VERSION, retention } from "@/lib/config/limits";
 import { Page } from "./shell";
 import { useI18n } from "./i18n";
 
-// Fill these in once the controller and contact address are decided (GDPR plan step 1).
-// While either is empty the pages show a draft notice.
+// Joint controllers under Art. 26 GDPR. A postal address is still to be added.
 export const controller = {
-  name: "",
-  contact: "",
+  name: "Edward Lee and Basti Schmid",
+  place: "Vienna, Austria",
+  contact: "colaminar@edwardlee.at",
 };
-const draft = !controller.name || !controller.contact;
+// Remove once the postal address is added and the text is reviewed.
+const draft = true;
 const days = (ms: number) => Math.round(ms / 86_400_000);
 
 // Required before a guest profile or account is created. The form will not submit without it.
@@ -51,8 +52,7 @@ function Status() {
     <>
       {draft && (
         <p className="small" role="note">
-          <strong>Draft.</strong> This notice is pending legal review and does
-          not yet name the controller.
+          <strong>Draft.</strong> This notice is pending legal review.
         </p>
       )}
       {m.legal.englishOnly && <p className="small">{m.legal.englishOnly}</p>}
@@ -67,21 +67,16 @@ const processors: [string, string, string][] = [
   ["Vercel", "Hosting and request logs", "Frankfurt, EU (global edge network)"],
   [
     "Nebius Token Factory",
-    "AI facilitation, feedback and Memories. Students are sent as labels, not names",
-    "To be confirmed",
+    "AI facilitation, feedback and Memories. Students are sent as labels, not names. Prompts and outputs are not stored (zero data retention)",
+    "EU endpoint",
   ],
-  ["LiveKit Cloud", "Relaying live audio, never recorded", "To be confirmed"],
-  ["Resend", "Sign-in emails", "To be confirmed"],
+  ["LiveKit Cloud", "Relaying live audio, never recorded", "EU data region"],
+  ["Resend", "Sign-in emails", "Ireland, EU"],
   ["Google", "Optional sign-in with Google", "Independent controller"],
   [
-    "Page reading (OCR), if enabled",
-    "Images of selected pages",
-    "To be confirmed",
-  ],
-  [
-    "Speech model host",
-    "Your network address when the model downloads",
-    "To be confirmed",
+    "Moonshine AI",
+    "Your browser downloads the speech model from download.moonshine.ai, which sees your network address. No audio or text is sent",
+    "Outside our control",
   ],
 ];
 
@@ -95,8 +90,10 @@ export function Privacy() {
       </p>
       <h2>Who is responsible</h2>
       <p>
-        Controller: {controller.name || "to be confirmed"}. Privacy contact:{" "}
-        {controller.contact || "to be confirmed"}.
+        {controller.name}, {controller.place}, run Colaminar together and are
+        joint controllers (Art. 26 GDPR). You can exercise your rights against
+        either of us. Privacy contact:{" "}
+        <a href={"mailto:" + controller.contact}>{controller.contact}</a>.
       </p>
       <h2>What we store and why</h2>
       <ul>
@@ -134,7 +131,17 @@ export function Privacy() {
       </ul>
       <p>
         AI grades and feedback help you study. They have no legal or similarly
-        significant effect on you. Colaminar is for people aged 16 and older.
+        significant effect on you, and no decision is made about you by
+        automated means alone (Art. 22 GDPR). Colaminar is for people aged 16
+        and older.
+      </p>
+      <h2>Where it goes</h2>
+      <p>
+        Your data is stored and processed in the EU, except for the optional
+        Google sign-in and the speech model download listed below. Students in a
+        room see each other&apos;s display names, chat messages and shared
+        Memory content, never each other&apos;s private answers, feedback or
+        transcripts. We do not sell data or share it for advertising.
       </p>
       <h2>How long we keep it</h2>
       <ul>
@@ -157,7 +164,7 @@ export function Privacy() {
         <li>Accounts and Memories: until you delete them.</li>
       </ul>
       <h2>Who processes it</h2>
-      <table>
+      <table className="legal-table">
         <thead>
           <tr>
             <th>Provider</th>
@@ -185,8 +192,24 @@ export function Privacy() {
         download all your data as JSON, withdraw training consent and delete
         your account or guest data. You can also ask us for access, correction,
         erasure, restriction or portability, object to processing based on
-        legitimate interest, and complain to a data protection authority. We
+        legitimate interest, and withdraw any consent at any time without
+        affecting earlier processing. Write to{" "}
+        <a href={"mailto:" + controller.contact}>{controller.contact}</a>. We
         answer requests within one month.
+      </p>
+      <p>
+        You can complain to the Austrian Data Protection Authority
+        (Datenschutzbehörde, Barichgasse 40–42, 1030 Vienna,{" "}
+        <a href="https://www.dsb.gv.at" target="_blank" rel="noreferrer">
+          dsb.gv.at
+        </a>
+        ) or the authority where you live.
+      </p>
+      <h2>Changes</h2>
+      <p>
+        We update this notice when our processing changes and show the new
+        version date above. We ask again before relying on consent for anything
+        new.
       </p>
     </Page>
   );
@@ -223,8 +246,23 @@ export function Terms() {
       </p>
       <h2>Availability</h2>
       <p>
-        Colaminar is provided as is, without guarantees of availability. We may
-        suspend accounts that misuse the service.
+        Colaminar is free to use and provided without guarantees of
+        availability. We may suspend accounts that misuse the service, and you
+        can delete your account at any time in Settings.
+      </p>
+      <h2>Liability</h2>
+      <p>
+        We are liable without limit for intent and gross negligence and for
+        personal injury. For slight negligence we are not liable, as far as the
+        law allows. Mandatory consumer protection rules always apply.
+      </p>
+      <h2>Law and contact</h2>
+      <p>
+        Austrian law applies, without depriving consumers of the protection of
+        the law of their country of residence. Colaminar is run by{" "}
+        {controller.name}, {controller.place}. Contact:{" "}
+        <a href={"mailto:" + controller.contact}>{controller.contact}</a>. The
+        English version of these terms and the privacy notice is binding.
       </p>
     </Page>
   );

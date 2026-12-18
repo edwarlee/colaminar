@@ -1281,6 +1281,24 @@
   text-align: center;
   color: var(--muted);
 }
+.study .legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--caption);
+}
+.study .legal-table th,
+.study .legal-table td {
+  padding: 8px 10px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: normal;
+  hyphens: auto;
+}
+.study .legal-table th:first-child,
+.study .legal-table td:first-child {
+  min-width: 8em;
+}
 .study .legal-confirm span {
   line-height: 1.4;
 }

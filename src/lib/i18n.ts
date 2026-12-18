@@ -715,7 +715,8 @@ const de: Messages = {
       "Deine Nachricht und der aktuelle Raumkontext gehen an unseren KI-Anbieter. Gib keine persönlichen Daten an.",
     voiceNotice:
       "Sprache wird über unseren Audioanbieter übertragen und nie aufgezeichnet. Deine Sprechzeit wird gezählt und nur dir angezeigt.",
-    englishOnly: "Dieser Text ist derzeit nur auf Englisch verfügbar.",
+    englishOnly:
+      "Dieser Text ist nur auf Englisch verfügbar. Die englische Fassung ist verbindlich.",
   },
   appearance: {
     theme: "Farbschema",
@@ -1307,7 +1308,7 @@ const zh: Messages = {
     aiNotice: "你的消息和最近的房间上下文会发送给我们的 AI 服务商。请勿填写个人信息。",
     voiceNotice:
       "语音通过我们的音频服务商中转，从不录音。你的发言时长会被统计，且仅对你可见。",
-    englishOnly: "此文本目前仅提供英文版本。",
+    englishOnly: "此文本仅提供英文版本，以英文版本为准。",
   },
   appearance: {
     theme: "主题",

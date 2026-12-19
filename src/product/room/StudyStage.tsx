@@ -534,7 +534,7 @@ function UnderstandingCheck({
             {(saving || failed || room.check) && " · "}
             {m.stage.checkedInCount(room.checks, room.members.length)}
             {room.checks > 0 &&
-              " · " + m.stage.gotItPercent(Math.round(room.mastery * 100))}
+              " · " + m.stage.choseGotIt(Math.round(room.mastery * 100) + "%")}
           </>
         )}
       </p>

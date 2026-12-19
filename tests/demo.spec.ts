@@ -128,6 +128,9 @@ async function expectMemory(page: Page, outcome: "both" | "neither") {
     verdict,
   ]);
   await expect(memory).toContainText(reflection.takeaway);
+  // AI partners' check-ins do not establish the visitor's mastery.
+  await expect(memory).not.toContainText("group mastery");
+  await expect(memory.getByText(m.stage.choseGotIt("3/3"))).toHaveCount(2);
   const progress = memory.locator(".memory-progress");
   for (const line of [
     en.strength[outcome],

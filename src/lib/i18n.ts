@@ -362,7 +362,7 @@ const en = {
     checkInSaved: "Check-in saved",
     checkedInCount: (checks: number, total: number) =>
       `${checks}/${total} checked in`,
-    gotItPercent: (pct: number) => `${pct}% got it`,
+    choseGotIt: (share: string) => `${share} selected “Got it”`,
     retrySaving: "Retry saving",
   },
   agenda: {
@@ -610,7 +610,6 @@ const en = {
       "Complete a problem or check-in to collect personal takeaways here.",
     conceptsCovered: "Concepts covered",
     conceptCount: (n: number) => (n === 1 ? "1 concept" : `${n} concepts`),
-    groupMastery: (pct: number) => `${pct}% group mastery`,
     questionsAndAnswers: (n: number) =>
       n > 1
         ? `Questions and worked answers (${n})`
@@ -1002,7 +1001,7 @@ const de: Messages = {
     checkInSaved: "Check-in gespeichert",
     checkedInCount: (checks: number, total: number) =>
       `${checks}/${total} eingecheckt`,
-    gotItPercent: (pct: number) => `${pct}% verstanden`,
+    choseGotIt: (share: string) => `${share} wählten „Verstanden“`,
     retrySaving: "Speichern wiederholen",
   },
   agenda: {
@@ -1257,7 +1256,6 @@ const de: Messages = {
       "Bearbeite eine Aufgabe oder einen Check-in, um hier persönliche Erkenntnisse zu sammeln.",
     conceptsCovered: "Behandelte Konzepte",
     conceptCount: (n: number) => (n === 1 ? "1 Konzept" : `${n} Konzepte`),
-    groupMastery: (pct: number) => `${pct}% Gruppenverständnis`,
     questionsAndAnswers: (n: number) =>
       n > 1
         ? `Fragen und Musterlösungen (${n})`
@@ -1629,7 +1627,7 @@ const zh: Messages = {
     checkInSaved: "掌握确认已保存",
     checkedInCount: (checks: number, total: number) =>
       `已确认 ${checks}/${total}`,
-    gotItPercent: (pct: number) => `${pct}% 已掌握`,
+    choseGotIt: (share: string) => `${share} 选择了“明白了”`,
     retrySaving: "重试保存",
   },
   agenda: {
@@ -1864,7 +1862,6 @@ const zh: Messages = {
     noProgressYet: "完成一道题目或掌握确认后，这里会汇总你的个人收获。",
     conceptsCovered: "涵盖的概念",
     conceptCount: (n: number) => `${n} 个概念`,
-    groupMastery: (pct: number) => `小组掌握率 ${pct}%`,
     questionsAndAnswers: (n: number) =>
       n > 1 ? `题目与详解 (${n})` : "题目与详解",
     clarified: "已澄清",

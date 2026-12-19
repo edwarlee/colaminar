@@ -158,6 +158,7 @@ export function memoryView(
     const concept = room.plan.concepts[i];
     const options = i ? d.second : d.first;
     const insight = i ? d.connection : d.insight;
+    const { checks, mastery } = checkIns(round);
     const concept_id = "c" + (i + 1);
     return {
       concept_id,
@@ -165,7 +166,8 @@ export function memoryView(
         concept_id,
         name: concept.name,
         difficulty: concept.difficulty,
-        group_mastery_score: checkIns(round).mastery,
+        group_mastery_score: mastery,
+        check_in_count: checks,
         key_takeaway: i === 0 && notes ? notes.takeaway : insight,
       },
       qa: {

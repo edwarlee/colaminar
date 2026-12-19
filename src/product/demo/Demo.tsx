@@ -40,7 +40,6 @@ export function Demo() {
   return study.finished ? (
     <MemoryView
       record={{ ...memoryView(study, room, d), activity: controller.activity }}
-      hideMastery={study.rounds.some((round) => !round.check)}
       continueHref="/rooms/new?demo=free-fall"
     />
   ) : (

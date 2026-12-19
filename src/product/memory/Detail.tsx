@@ -89,11 +89,9 @@ export function Detail() {
 export function MemoryView({
   record,
   continueHref,
-  hideMastery = false,
 }: {
   record: RecordView;
   continueHref?: string;
-  hideMastery?: boolean;
 }) {
   const { me, config } = useApp();
   const { locale, m } = useI18n();
@@ -177,9 +175,14 @@ export function MemoryView({
                 <h2 id="memory-concepts-heading">{m.memory.conceptsCovered}</h2>
                 <div className="memory-concepts">
                   {memory.concepts_covered.map((concept) => {
-                    const masteryPct = Math.round(
-                      concept.group_mastery_score * 100,
-                    );
+                    const count = concept.check_in_count;
+                    const share = concept.group_mastery_score;
+                    // Older records lack a count. A zero could also mean no check-ins.
+                    const checkIns = count
+                      ? `${Math.round(share * count)}/${count}`
+                      : share > 0
+                        ? `${Math.round(share * 100)}%`
+                        : null;
                     const qas = qaByConcept.get(concept.concept_id) ?? [];
                     const review = record.reviews?.[concept.concept_id];
                     const peers = peerByConcept.get(concept.concept_id) ?? [];
@@ -213,9 +216,9 @@ export function MemoryView({
                                 </>
                               )}
                             <span className="small">{concept.difficulty}</span>
-                            {!hideMastery && (
+                            {checkIns && (
                               <span className="small">
-                                {m.memory.groupMastery(masteryPct)}
+                                {m.stage.choseGotIt(checkIns)}
                               </span>
                             )}
                           </div>

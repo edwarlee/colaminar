@@ -86,7 +86,7 @@ export function LanguageSwitcher() {
         type="button"
         className={glass("frosted") + " cl-lang-trigger"}
         popoverTarget={id}
-        aria-label={`${m.nav.language}: ${localeNames[locale]}`}
+        aria-label={`${localeLabels[locale]} — ${m.nav.language} (${localeNames[locale]})`}
         {...specularProps()}
       >
         <Globe size={16} aria-hidden />

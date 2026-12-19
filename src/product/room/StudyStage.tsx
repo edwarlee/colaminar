@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { PhaseRail } from "./PhaseRail";
 import { AnswerChoices } from "./AnswerChoices";
 import { Agenda, FormatPicker } from "./Agenda";
 import { NextProblem } from "./NextProblem";
 import { PersonalFeedback } from "./PersonalFeedback";
 import { Progress } from "../Progress";
 import { roomTiming, textLimits } from "@/lib/config/limits";
-import type {
-  CheckIn,
-  Format,
-  Phase,
-  RoomView,
-} from "@/lib/contracts";
+import type { CheckIn, Format, RoomView } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import {
   Button,
@@ -31,58 +27,6 @@ export type StageProps = {
   userId: string;
   act: (command: StudyCommand) => Promise<boolean>;
 };
-
-const studyBeats: Phase[] = [
-  "CONCEPT_INTRO",
-  "DIAGNOSTIC_SUBMIT",
-  "PEER_EXPLAIN",
-  "COMPREHENSION_CHECK",
-];
-
-function PhaseRail({ room }: { room: RoomView }) {
-  const { m } = useI18n();
-  const soloRoom = !!room.plan.solo;
-  const steps = studyBeats.filter((phase) => {
-    if (soloRoom && phase === "CONCEPT_INTRO" && room.phase !== phase)
-      return false;
-    return (
-      phase !== "PEER_EXPLAIN" ||
-      (!soloRoom && room.members.length > 1) ||
-      room.phase === phase
-    );
-  });
-  const activeIndex = steps.indexOf(room.phase);
-  if (activeIndex < 0) return null;
-  return (
-    <ul className="phase-rail" aria-label={m.stage.studyProgress}>
-      {steps.map((beat, index) => {
-        const state =
-          index < activeIndex
-            ? "done"
-            : index === activeIndex
-              ? "active"
-              : "upcoming";
-        return (
-          <li
-            key={beat}
-            className="phase-step"
-            data-state={state}
-            aria-current={state === "active" ? "step" : undefined}
-          >
-            <span className="phase-step-num" aria-hidden>
-              {state === "done" ? <Check size={11} /> : index + 1}
-            </span>
-            <span>
-              {soloRoom && beat === "DIAGNOSTIC_SUBMIT"
-                ? m.stage.answerStep
-                : m.phases[beat]}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 type CheckProps = StageProps & { onPendingEdit: (pending: boolean) => void };
 export function StudyStage(props: CheckProps) {
@@ -151,7 +95,11 @@ export function StudyStage(props: CheckProps) {
           </div>
         ) : (
           <div className="stage-bar">
-            <PhaseRail room={room} />
+            <PhaseRail
+              phase={room.phase}
+              soloRoom={room.plan.solo}
+              hasPeers={room.members.length > 1}
+            />
             <div className="stage-badges">
               <span className="meta-pill">
                 {m.modes[room.plan.mode ?? "Learn"]}

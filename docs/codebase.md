@@ -7,6 +7,7 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 | Change | Start here | Also check |
 | --- | --- | --- |
 | Home, join code or creation form | [Home and NewRoom](../src/product/start.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) |
+| Interactive demo | [Demo route](../src/app/demo/page.tsx) and [study flow](../src/product/demo/Demo.tsx) | [Transitions](../src/product/demo/session.ts), [unit tests](../tests/unit/demo.ts) and [browser tests](../tests/demo.spec.ts) |
 | Uploaded scripts, worksheets or OCR | [Browser extraction](../src/product/material/extract.ts) and [orchestration](../src/product/material/prepare.ts) | [Topic check and OCR endpoint](../src/modules/material.ts), [PaddleOCR client](../src/lib/ai/ocr.ts) and [shared schemas](../src/lib/material.ts) |
 | App navigation, notices or loading state | [Shell](../src/product/shell.tsx) | [Product layout](../src/product/product.css) |
 | Colors, materials, type or motion | [Design tokens](../src/design/tokens.css) | [Appearance](../src/design/appearance.tsx) and [shared controls](../src/design/components.tsx) |
@@ -35,6 +36,12 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 | Data export, erasure and retention | [Export and erasure](../src/modules/account.ts) and [retention job](../src/modules/retention.ts) | [Cron route](../src/app/api/cron/retention/route.ts), [periods](../src/lib/config/limits.ts) and [tests](../tests/unit/privacy.ts) |
 | Privacy notice, terms and 16+ confirmation | [Legal pages and AgeConfirm](../src/product/legal.tsx) | [Notices](../src/lib/i18n.ts) under `legal` |
 | Provider selection or schema | [Environment checks](../src/lib/config/server.ts) and [database connection](../src/db/index.ts) | [Drizzle schema](../src/db/schema.ts), [migrations](../drizzle/) and [Supabase setup](../scripts/supabase.sql) |
+
+## Interactive demo
+
+`/demo` uses the root appearance and language providers. It skips the connected Shell and room client. Only the visitor’s choices and the script position live in React state. [Discussion](../src/product/demo/Discussion.tsx) and [Memory](../src/product/demo/Memory.tsx) read the same choices. The script uses stable choice keys across [English](../src/product/demo/en.ts), [German](../src/product/demo/de.ts) and [Mandarin](../src/product/demo/zh.ts).
+
+The reducer accepts one action at a time. Each timed step owns one timeout, scoped to that state. Restart remounts the run and refresh starts a new one. The two real room links go to `/rooms/new?demo=free-fall` for an editable topic or `/#join` for the code field. Neither carries a demo answer into a real room.
 
 ## AI usage history
 

@@ -168,6 +168,9 @@ const en = {
   home: {
     heading: "Study together.",
     lead: "Bring a question, compare your reasoning and teach each other. Keep what you learn in a shared session Memory.",
+    tryDemo: "Try demo",
+    demoDuration: "1 min",
+    demoTopic: "Free fall, mass and air resistance",
     consoleLabel: "Start or join a study room",
     createRoom: "Create a room",
     roomCode: "Room code",
@@ -794,6 +797,9 @@ const de: Messages = {
   home: {
     heading: "Gemeinsam lernen.",
     lead: "Bring eine Frage mit, vergleicht eure Lösungswege und erklärt euch Konzepte gegenseitig. Haltet euer Wissen im gemeinsamen Session-Memory fest.",
+    tryDemo: "Demo ausprobieren",
+    demoDuration: "1 Min.",
+    demoTopic: "Freier Fall, Masse und Luftwiderstand",
     consoleLabel: "Lernraum erstellen oder beitreten",
     createRoom: "Raum erstellen",
     roomCode: "Raumcode",
@@ -1428,6 +1434,9 @@ const zh: Messages = {
   home: {
     heading: "一起学习。",
     lead: "带着问题而来，比较彼此的思路并互相讲解。把学到的内容保存在共享的会话 Memory 中。",
+    tryDemo: "体验演示",
+    demoDuration: "1 分钟",
+    demoTopic: "自由落体、质量与空气阻力",
     consoleLabel: "创建或加入学习房间",
     createRoom: "创建房间",
     roomCode: "房间码",

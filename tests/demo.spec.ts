@@ -113,10 +113,12 @@ async function checkIn(page: Page, last: boolean) {
   await button(page, m.checkIns["Got it"]).click();
   await expect(stage(page)).toContainText(m.stage.checkedInCount(3, 3));
   await expect(stage(page)).not.toContainText(m.nextProblem.morePractice);
-  await button(
+  const next = button(
     page,
     last ? m.nextProblem.finishMemory : m.nextProblem.nextConcept,
-  ).click();
+  );
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await next.click();
 }
 
 async function expectMemory(page: Page, outcome: "both" | "neither") {
@@ -324,6 +326,28 @@ test("a visitor can teach, ask privately, quote a peer, and continue from Memory
   await expect(page.getByLabel(/16 or older/)).not.toBeChecked();
 });
 
+test("peer teaching opens the composer from a hidden rail or a phone and keeps the shared draft", async ({
+  page,
+}) => {
+  await mockDemo(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/demo");
+  await button(page, m.room.hideChat).click();
+  await answer(page, 2, 5);
+  const explain = button(page, m.chat.explain);
+  await explain.click();
+  await expect(composer(page)).toBeFocused();
+  const draft = "Acceleration is force divided by mass.";
+  await composer(page).fill(draft);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(button(page, m.room.conversation)).toBeVisible();
+  await explain.press("Enter");
+  await expect(composer(page)).toBeFocused();
+  await expect(composer(page)).toHaveValue(draft);
+  await page.keyboard.press("Escape");
+  await expect(explain).toBeFocused();
+});
+
 test("mobile dark mode uses the room chat sheet and records both incorrect choices", async ({
   page,
 }) => {
@@ -338,6 +362,7 @@ test("mobile dark mode uses the room chat sheet and records both incorrect choic
     "animation-name",
     "none",
   );
+  await accessible(page);
   await answer(page, 0, 1);
   expect(calls.at(-1)).toMatchObject({
     type: "review",

@@ -12,7 +12,7 @@ import { useApp } from "../shell";
 import { roomRequest } from "./requests";
 
 export function useRoom(code: string, userId: string) {
-  const { config, run, fail, pause } = useApp();
+  const { config, run, fail } = useApp();
   const [room, setRoom] = useState<RoomView>();
   const [progress, setProgress] = useState("");
   const [disconnected, setDisconnected] = useState(false);
@@ -36,9 +36,8 @@ export function useRoom(code: string, userId: string) {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      pause(false);
     };
-  }, [pause]);
+  }, []);
 
   useEffect(() => {
     requestNumber.current = 0;
@@ -128,7 +127,6 @@ export function useRoom(code: string, userId: string) {
     };
   }, [code, room?.id, userId, config.cloud]);
   useEffect(() => {
-    pause(room?.phase === "DIAGNOSTIC_SUBMIT");
     if (room?.phase === "PEER_EXPLAIN" && room.members.length > 1) {
       const timer = setInterval(
         () => void roomRequest(code, { op: "nudge" }).catch(() => {}),
@@ -136,7 +134,7 @@ export function useRoom(code: string, userId: string) {
       );
       return () => clearInterval(timer);
     }
-  }, [room?.phase, room?.members.length, code, pause]);
+  }, [room?.phase, room?.members.length, code]);
 
   async function send(
     command: StudyCommand | HostCommand | Extract<RoomCommand, { op: "chat" }>,

@@ -169,20 +169,13 @@
 .study .chat {
   position: sticky;
   top: 16px;
-  height: clamp(360px, calc(100dvh - 180px - var(--dock-space)), 850px);
+  height: clamp(360px, calc(100dvh - 158px - var(--dock-space)), 850px);
   padding: 0;
   color: var(--ink);
-  background:
-    linear-gradient(
-      165deg,
-      color-mix(in srgb, var(--accent) 6%, transparent),
-      transparent 30%
-    ),
-    var(--fill);
 }
 .chat-split {
   position: absolute;
-  left: -17px;
+  left: -18px;
   top: 0;
   width: 16px;
   height: 100%;
@@ -217,61 +210,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 16px 27px 22px;
-  flex-shrink: 0;
-  isolation: isolate;
+  padding: 7px 10px 7px 18px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
 }
-.study .notebook-head h3 {
-  font-size: 25px;
-  line-height: 1.15;
-  letter-spacing: -0.032em;
-}
-.notebook-head:before {
+.chat-content[data-flow="true"] .notebook-head::after {
   content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(
-      ellipse at 12% 110%,
-      color-mix(in srgb, var(--sky) 14%, transparent),
-      transparent 55%
-    ),
-    radial-gradient(
-      ellipse at 84% 90%,
-      color-mix(in srgb, var(--iris) 15%, transparent),
-      transparent 55%
-    );
-  mask-image: linear-gradient(black 62%, transparent);
-}
-.chat-currents {
-  width: 100%;
-  height: 39px;
   position: absolute;
   bottom: -1px;
   left: 0;
-  z-index: -1;
-  overflow: visible;
-  pointer-events: none;
+  height: 2px;
+  width: 40%;
+  background: var(--active);
+  animation: flow 1.3s ease-in-out alternate infinite;
 }
-.chat-currents g {
-  transform-origin: center;
-}
-.chat-content[data-flow="true"] .chat-currents g {
-  animation: ebb 2.4s ease-in-out infinite alternate;
-}
-.chat-content[data-flow="true"] .chat-currents g:nth-of-type(2) {
-  animation-delay: -0.8s;
-}
-.chat-content[data-flow="true"] .chat-currents g:last-child {
-  animation-delay: -1.6s;
-}
-@keyframes ebb {
-  from {
-    transform: translateY(-3px) scale(1.04, 0.72);
-  }
+@keyframes flow {
   to {
-    transform: translateY(2px) scale(1.22, 1.18);
+    transform: translateX(150%);
   }
 }
 .chat .log {
@@ -282,7 +237,7 @@
   scrollbar-color: var(--line-strong) transparent;
   min-height: 0;
   outline-offset: -3px;
-  padding: 8px 20px 20px;
+  padding: 8px 18px 18px;
   font-size: 15px;
 }
 .chat .log > * {
@@ -290,7 +245,7 @@
   margin-inline: auto;
 }
 .empty-chat {
-  padding: 9% 4px 0;
+  padding: 24px 0;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.55;
@@ -316,7 +271,7 @@
 }
 .chat-entry {
   position: relative;
-  padding: 12px 0;
+  padding: 12px 0 12px 34px;
   outline-offset: 3px;
   scroll-margin-block: 14px;
 }
@@ -327,8 +282,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: -34px;
   padding-right: 25px;
-  margin-bottom: 7px;
+  margin-bottom: 2px;
   font-size: 14px;
 }
 .chat-entry header strong {
@@ -455,26 +411,13 @@
   gap: 5px;
   padding: 9px 9px 8px 12px;
   border: 1px solid var(--line-strong);
-  background: light-dark(#ffffffa8, #07152b85);
-  border-radius: 20px;
-  box-shadow: 0 5px 16px #132f7510;
+  background: var(--canvas);
+  border-radius: var(--radius-md);
 }
 .chat-composer:focus-within {
   border-color: var(--active);
-}
-.chat-composer:after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--sweep);
-  opacity: 0;
-  mask-image: linear-gradient(transparent 25%, black);
-  transition: opacity var(--reveal) var(--ease);
-}
-.chat-composer:focus-within:after {
-  opacity: 0.13;
+  box-shadow: 0 0 0 1px var(--active);
+  background: var(--panel);
 }
 .study .chat-composer textarea {
   color: var(--ink);
@@ -499,7 +442,7 @@
   min-height: 34px;
   font-size: 13px;
   color: var(--active);
-  border-radius: var(--round);
+  border-radius: var(--radius-sm);
 }
 .chat-composer .cl-orb {
   width: 18px;
@@ -513,7 +456,7 @@
   width: 36px;
   min-width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
 }
 .study .chat-composer .cl-primary:disabled {
   background: var(--surface-strong);
@@ -589,7 +532,7 @@
     margin-top: 8px;
   }
   .reading-sheet .notebook-head {
-    padding: 18px 12px 22px 20px;
+    padding: 18px 12px 8px 18px;
   }
   .reading-sheet .log {
     padding-inline: 18px;
@@ -668,9 +611,6 @@
   .reading-sheet .notebook-head {
     padding-block: 12px 4px;
   }
-  .reading-sheet .chat-currents {
-    display: none;
-  }
   .reading-sheet .chat-composer textarea {
     max-height: 52px;
   }
@@ -679,41 +619,6 @@
   }
 }
 
-/* A single glint travels along the header when a note leaves the composer. */
-.current-glint {
-  position: absolute;
-  pointer-events: none;
-  left: 0;
-  bottom: 12px;
-  width: 32%;
-  height: 18px;
-  border-radius: 50%;
-  opacity: 0;
-  background: radial-gradient(ellipse, white, transparent 70%);
-  animation: current-send calc(var(--settle) * 2) var(--ease);
-}
-@keyframes current-send {
-  0% {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-  26% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: translateX(325%);
-    opacity: 0;
-  }
-}
-.chat-currents {
-  transition: transform var(--settle) var(--spring);
-}
-.chat-content[data-asking="true"] .chat-currents {
-  transform: scale(1.09, 1.34);
-}
-.chat-content[data-asking="true"] .chat-composer:after {
-  opacity: 0.18;
-}
 .chat-composer .cl-orb {
   transition: transform var(--settle) var(--spring);
 }

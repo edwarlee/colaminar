@@ -1,28 +1,25 @@
 "use client";
 import Link from "next/link";
 import {
-  Activity,
   ArrowRight,
   BookOpen,
   FileText,
   Play,
   Plus,
   Upload,
+  Paperclip,
+  ChevronDown,
+  UsersRound,
+  UserRound,
   X,
 } from "lucide-react";
 import { useState, useEffect, useId } from "react";
-import { Lens } from "./Lens";
+import { FreeFallPlate } from "./FreeFallPlate";
 import { Progress } from "./Progress";
 import { FormatPicker } from "./room/Agenda";
 import type { Mode, Format } from "@/lib/contracts";
-import {
-  Button,
-  Field,
-  IconButton,
-  glass,
-  Segmented,
-} from "@/design/components";
-import { specularProps } from "@/design/appearance";
+import { Button, Field, IconButton, Segmented } from "@/design/components";
+import "./start.css";
 import {
   ROOM_CODE,
   ROOM_CODE_LENGTH,
@@ -59,99 +56,96 @@ export function Home() {
   const codeId = useId();
   const { me } = useApp();
   const { m } = useI18n();
+  const member = me && !me.guest ? me : null;
 
   return (
     <main className="home-stage">
-      <section className="home-hero">
-        <Lens />
-        <h1>{m.home.heading}</h1>
+      <section className="home-hero" aria-label={m.home.consoleLabel}>
+        <h1 className={member ? "welcome-back" : undefined}>
+          {member ? m.auth.welcome(member.name) : m.home.heading}
+        </h1>
         <p className="home-lead">{m.home.lead}</p>
-        <Link
-          href="/demo"
-          className={glass("frosted") + " cl-button home-demo"}
-          aria-describedby="demo-duration"
-          {...specularProps()}
-        >
-          <Play size={16} fill="currentColor" aria-hidden />
-          <span>{m.home.tryDemo}</span>
-          <small id="demo-duration" aria-hidden>{m.home.demoDuration}</small>
-        </Link>
-      </section>
-
-      <section
-        className={glass("clear") + " entry-console"}
-        aria-label={m.home.consoleLabel}
-        {...specularProps()}
-      >
-        <Link className="cl-button cl-primary entry-create" href="/rooms/new">
-          <Plus size={18} />
-          {m.home.createRoom}
-        </Link>
-
-        <span className="entry-divider" aria-hidden />
-
-        <form
-          className="entry-join"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (/[^A-Z0-9]/.test(code)) return setError(m.home.errChars);
-            if (!ROOM_CODE.test(code)) return setError(m.home.errLength);
-            location.assign("/rooms/" + code);
-          }}
-        >
-          <div className="entry-code-field">
-            <label htmlFor={codeId} className="entry-code-label">
-              {m.home.roomCode}
-            </label>
-            <input
-              id={codeId}
-              className="cl-input entry-code-input"
-              placeholder="ABC123"
-              autoComplete="off"
-              spellCheck={false}
-              value={code}
-              aria-invalid={!!error}
-              aria-describedby={error ? codeId + "-err" : undefined}
-              onChange={(e) => {
-                setCode(
-                  e.target.value
-                    .toUpperCase()
-                    .replace(/\s/g, "")
-                    .slice(0, ROOM_CODE_LENGTH),
-                );
-                setError("");
-              }}
-            />
-          </div>
-          <Button variant="secondary" type="submit" className="entry-join-btn">
-            {m.home.joinRoom}
-            <ArrowRight size={17} />
-          </Button>
-          {error && (
-            <span id={codeId + "-err"} role="alert" className="entry-error">
-              {error}
-            </span>
-          )}
-        </form>
-      </section>
-
-      <div className="home-return">
-        {me && !me.guest && (
-          <Link
-            className={glass("frosted") + " home-memory-link"}
-            href="/memory"
-            {...specularProps()}
-          >
-            <BookOpen size={17} />
-            {m.home.yourMemories}
-            <ArrowRight size={15} />
+        <div className="entry-console">
+          <Link className="cl-button cl-primary entry-create" href="/rooms/new">
+            <Plus size={20} />
+            {m.home.createRoom}
           </Link>
-        )}
-        <Link href="/usage" className="home-usage">
-          <Activity size={16} aria-hidden />
-          {m.activity.view}
-        </Link>
-      </div>
+          <span className="entry-divider">{m.home.or}</span>
+          <form
+            className="entry-join"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (/[^A-Z0-9]/.test(code)) return setError(m.home.errChars);
+              if (!ROOM_CODE.test(code)) return setError(m.home.errLength);
+              location.assign("/rooms/" + code);
+            }}
+          >
+            <div className="entry-code-field">
+              <label htmlFor={codeId} className="entry-code-label">
+                {m.home.roomCode}
+              </label>
+              <input
+                id={codeId}
+                className="cl-input entry-code-input"
+                placeholder="ABC123"
+                autoComplete="off"
+                spellCheck={false}
+                value={code}
+                aria-invalid={!!error}
+                aria-describedby={error ? codeId + "-err" : undefined}
+                onChange={(e) => {
+                  setCode(
+                    e.target.value
+                      .toUpperCase()
+                      .replace(/\s/g, "")
+                      .slice(0, ROOM_CODE_LENGTH),
+                  );
+                  setError("");
+                }}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              type="submit"
+              className="entry-join-btn"
+            >
+              {m.home.joinRoom}
+              <ArrowRight size={17} />
+            </Button>
+            {error && (
+              <span id={codeId + "-err"} role="alert" className="entry-error">
+                {error}
+              </span>
+            )}
+          </form>
+        </div>
+        <div className="home-return">
+          <Link href="/rooms/new?solo=1">
+            <UserRound size={17} aria-hidden />
+            {m.create.titleSolo}
+          </Link>
+          {member && (
+            <Link className="home-memory-link" href="/memory">
+              <BookOpen size={17} />
+              {m.home.yourMemories}
+            </Link>
+          )}
+        </div>
+      </section>
+      <Link className="home-demo" href="/demo">
+        <FreeFallPlate />
+        <div className="demo-caption">
+          <div>
+            <h2>{m.home.demoQuestion}</h2>
+            <p>{m.home.demoPartners}</p>
+          </div>
+          <span className="demo-play">
+            <Play size={16} fill="currentColor" aria-hidden />
+            <span>{m.home.tryDemo}</span>
+            <span className="demo-duration">{m.home.demoDuration}</span>
+          </span>
+        </div>
+      </Link>
     </main>
   );
 }
@@ -179,10 +173,14 @@ export function NewRoom() {
   }, [me]);
 
   return (
-    <Page title={solo ? m.create.titleSolo : m.create.titleGroup}>
+    <Page
+      wide
+      className="new-room"
+      title={solo ? m.create.titleSolo : m.create.titleGroup}
+    >
       {preparing && <Progress large label={preparing} />}
       <form
-        className="stack"
+        className="session-form"
         style={preparing ? { display: "none" } : undefined}
         onSubmit={(e) => {
           e.preventDefault();
@@ -218,17 +216,6 @@ export function NewRoom() {
         }}
       >
         <div className="form-section stack">
-          {!me && (
-            <Field
-              name="name"
-              label={m.create.displayName}
-              placeholder={m.create.displayNamePlaceholder}
-              required
-              maxLength={textLimits.displayName}
-              pattern=".*\S.*"
-            />
-          )}
-          {!me && <AgeConfirm />}
           <Field
             name="topic"
             defaultValue={
@@ -240,9 +227,107 @@ export function NewRoom() {
             maxLength={textLimits.topic}
             pattern=".*\S.*"
           />
-        </div>
+          {!me && (
+            <Field
+              name="name"
+              label={m.create.displayName}
+              placeholder={m.create.displayNamePlaceholder}
+              required
+              maxLength={textLimits.displayName}
+              pattern=".*\S.*"
+            />
+          )}
+          {!me && <AgeConfirm />}
+          <details className="materials-picker ruled">
+            <summary>
+              <Paperclip size={17} />
+              {m.create.addMaterials}
+              {uploads.length ? ` (${uploads.length})` : ""}
+              <ChevronDown size={16} />
+            </summary>
+            <div className="form-section stack">
+              <label className="cl-field">
+                {m.create.notesLabel}
+                <textarea
+                  className="cl-input"
+                  name="notes"
+                  placeholder={m.create.notesPlaceholder}
+                  maxLength={textLimits.notes}
+                />
+              </label>
+              <div className="cl-field upload-field">
+                <label htmlFor={uploadId} className="cl-private-label">
+                  <FileText size={16} /> {m.create.scriptsLabel}
+                </label>
+                <div className="upload-well">
+                  <Upload size={18} className="upload-icon" aria-hidden />
+                  <input
+                    id={uploadId}
+                    type="file"
+                    multiple
+                    className="upload-input"
+                    aria-describedby={uploadId + "-help"}
+                    aria-invalid={!!error}
+                    accept={acceptedMaterial}
+                    onChange={(e) => {
+                      const picked = Array.from(e.currentTarget.files ?? []);
+                      setUploads((previous) => [...previous, ...picked]);
+                      e.currentTarget.value = "";
+                    }}
+                  />
+                  {!!uploads.length && (
+                    <div className="upload-files">
+                      {uploads.map((file, i) => (
+                        <span className="meta-pill" key={i}>
+                          <span>{file.name}</span>
+                          <IconButton
+                            label={m.create.removeFile(file.name)}
+                            variant="ghost"
+                            onClick={() =>
+                              setUploads((files) =>
+                                files.filter((_, index) => index !== i),
+                              )
+                            }
+                          >
+                            <X size={15} />
+                          </IconButton>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <span
+                  id={uploadId + "-help"}
+                  className="small"
+                  role={error ? "alert" : undefined}
+                >
+                  {error || m.create.uploadHelp(materialLimits.files)}
+                </span>
+                {config.ai && (
+                  <span className="small">{m.legal.uploadNotice}</span>
+                )}
+              </div>
+            </div>
+          </details>
 
-        <div className="form-section ruled stack">
+          {!!memories.length && (
+            <fieldset className="choices ruled">
+              <legend>{m.create.continueMemory}</legend>
+              {memories.map((mem) => (
+                <label key={mem.id} className="choice-check">
+                  <input
+                    type="checkbox"
+                    name="memory"
+                    value={mem.id}
+                    defaultChecked={selected === mem.id}
+                  />
+                  <span>{mem.summary.session_title}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </div>
+        <div className="session-plan stack">
           <div className="group">
             <span className="field-title">{m.create.whoLabel}</span>
             <div>
@@ -300,95 +385,9 @@ export function NewRoom() {
           </div>
         </div>
 
-        <details className="materials-picker ruled">
-          <summary>
-            {m.create.addMaterials}
-            {uploads.length ? ` (${uploads.length})` : ""}
-          </summary>
-          <div className="form-section stack">
-            <label className="cl-field">
-              {m.create.notesLabel}
-              <textarea
-                className="cl-input"
-                name="notes"
-                placeholder={m.create.notesPlaceholder}
-                maxLength={textLimits.notes}
-              />
-            </label>
-            <div className="cl-field upload-field">
-              <label htmlFor={uploadId} className="cl-private-label">
-                <FileText size={16} /> {m.create.scriptsLabel}
-              </label>
-              <div className="upload-well">
-                <Upload size={18} className="upload-icon" aria-hidden />
-                <input
-                  id={uploadId}
-                  type="file"
-                  multiple
-                  className="upload-input"
-                  aria-describedby={uploadId + "-help"}
-                  aria-invalid={!!error}
-                  accept={acceptedMaterial}
-                  onChange={(e) => {
-                    const picked = Array.from(e.currentTarget.files ?? []);
-                    setUploads((previous) => [...previous, ...picked]);
-                    e.currentTarget.value = "";
-                  }}
-                />
-                {!!uploads.length && (
-                  <div className="upload-files">
-                    {uploads.map((file, i) => (
-                      <span className="meta-pill" key={i}>
-                        <span>{file.name}</span>
-                        <IconButton
-                          label={m.create.removeFile(file.name)}
-                          variant="ghost"
-                          onClick={() =>
-                            setUploads((files) =>
-                              files.filter((_, index) => index !== i),
-                            )
-                          }
-                        >
-                          <X size={15} />
-                        </IconButton>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <span
-                id={uploadId + "-help"}
-                className="small"
-                role={error ? "alert" : undefined}
-              >
-                {error || m.create.uploadHelp(materialLimits.files)}
-              </span>
-              {config.ai && (
-                <span className="small">{m.legal.uploadNotice}</span>
-              )}
-            </div>
-          </div>
-        </details>
-
-        {!!memories.length && (
-          <fieldset className="choices ruled">
-            <legend>{m.create.continueMemory}</legend>
-            {memories.map((mem) => (
-              <label key={mem.id} className="choice-check">
-                <input
-                  type="checkbox"
-                  name="memory"
-                  value={mem.id}
-                  defaultChecked={selected === mem.id}
-                />
-                <span>{mem.summary.session_title}</span>
-              </label>
-            ))}
-          </fieldset>
-        )}
-
         <div className="between form-footer ruled">
           <span className="small">
+            {solo ? <UserRound size={17} /> : <UsersRound size={17} />}
             {solo ? m.create.leadSolo : m.create.leadGroup(MAX_PARTICIPANTS)}
           </span>
           <Button type="submit" loading={busy}>

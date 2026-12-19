@@ -1,9 +1,16 @@
-import { useEffect, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  LockKeyhole,
+  MessageSquare,
+  Users,
+} from "lucide-react";
 import { AnswerChoices } from "./AnswerChoices";
 import { Agenda, FormatPicker } from "./Agenda";
 import { NextProblem } from "./NextProblem";
 import { PersonalFeedback } from "./PersonalFeedback";
+import { FreeFallDiagram } from "../demo/FreeFallDiagram";
 import { Progress } from "../Progress";
 import { roomTiming, textLimits } from "@/lib/config/limits";
 import type { CheckIn, Format, Phase, RoomView } from "@/lib/contracts";
@@ -35,15 +42,16 @@ const studyBeats: Phase[] = [
   "COMPREHENSION_CHECK",
 ];
 
-function PhaseRail({ room }: { room: RoomView }) {
+function PhaseRail({
+  room,
+  fixedAgenda,
+}: Pick<StageProps, "room" | "fixedAgenda">) {
   const { m } = useI18n();
-  const soloRoom = !!room.plan.solo;
   const steps = studyBeats.filter((phase) => {
-    if (soloRoom && phase === "CONCEPT_INTRO" && room.phase !== phase)
-      return false;
+    if (fixedAgenda && phase === "CONCEPT_INTRO") return false;
     return (
       phase !== "PEER_EXPLAIN" ||
-      (!soloRoom && room.members.length > 1) ||
+      room.members.length > 1 ||
       room.phase === phase
     );
   });
@@ -68,11 +76,7 @@ function PhaseRail({ room }: { room: RoomView }) {
             <span className="phase-step-num" aria-hidden>
               {state === "done" ? <Check size={11} /> : index + 1}
             </span>
-            <span>
-              {soloRoom && beat === "DIAGNOSTIC_SUBMIT"
-                ? m.stage.answerStep
-                : m.phases[beat]}
-            </span>
+            <span>{m.phases[beat]}</span>
           </li>
         );
       })}
@@ -81,16 +85,20 @@ function PhaseRail({ room }: { room: RoomView }) {
 }
 
 type CheckProps = StageProps & { onPendingEdit: (pending: boolean) => void };
-export function StudyStage(props: CheckProps) {
+type ExplainProps = { onExplain: () => void };
+export function StudyStage(props: CheckProps & ExplainProps) {
   const { room, userId } = props;
   const { m } = useI18n();
   const isHost = room.host === userId;
   const concept = room.plan.concepts[room.index];
   const [format, setFormat] = useState<Format>(concept?.format ?? "Auto");
+  // Freeze the reading order for this phase. A roster update while typing
+  // must not move and remount the takeaway input.
+  const [afterDiscussion] = useState(() => room.members.length > 1);
   const { busy } = useApp();
   const job = room.plan.pending;
   if (job && Date.now() - job.started < roomTiming.memoryRetryMs)
-    return <Progress label={job.label} started={job.started} />;
+    return <Progress large label={job.label} started={job.started} />;
   if (room.phase === "SYNTHESIZING_MEMORY" || room.phase === "COMPLETED")
     return (
       <>
@@ -129,62 +137,49 @@ export function StudyStage(props: CheckProps) {
       </>
     );
   const kindKey = concept.practice ?? "Problem";
+  const checkIn = room.phase === "COMPREHENSION_CHECK" && (
+    <UnderstandingCheck {...props} />
+  );
   return (
     <>
-      {room.phase === "CONCEPT_INTRO" && (
-        <div className="phase-light" aria-hidden />
+      {!room.plan.solo && (
+        <PhaseRail room={room} fixedAgenda={props.fixedAgenda} />
       )}
-      <div className="stage-top phase-heading">
-        {room.plan.solo ? (
-          <div className="stage-bar solo-stage-bar">
-            <span className="small">
-              {m.stage.problemOf(
-                m.stage.problemKind[kindKey] ?? kindKey,
-                room.index + 1,
-                room.plan.concepts.length,
-              )}
-            </span>
+      <div className="exercise">
+        <div className="problem-number">
+          <span>{m.modes[room.plan.mode ?? "Learn"]}</span>
+          {m.stage.problemOf(
+            m.stage.problemKind[kindKey] ?? kindKey,
+            room.index + 1,
+            room.plan.concepts.length,
+          )}
+          <div className="phase-track" aria-hidden>
+            {room.plan.concepts.map((_, i) => (
+              <span
+                key={i}
+                data-step={
+                  i < room.index
+                    ? "past"
+                    : i === room.index
+                      ? "current"
+                      : "future"
+                }
+              />
+            ))}
           </div>
-        ) : (
-          <div className="stage-bar">
-            <PhaseRail room={room} />
-            <div className="stage-badges">
-              <span className="meta-pill">
-                {m.modes[room.plan.mode ?? "Learn"]}
-              </span>
-              <span className="meta-pill">
-                {m.stage.problemOf(
-                  m.stage.problemKind[kindKey] ?? kindKey,
-                  room.index + 1,
-                  room.plan.concepts.length,
-                )}
-              </span>
-            </div>
-          </div>
-        )}
-        <div className="phase-track" aria-hidden>
-          {room.plan.concepts.map((_, i) => (
-            <span
-              key={i}
-              data-step={
-                i < room.index
-                  ? "past"
-                  : i === room.index
-                    ? "current"
-                    : "future"
-              }
-            />
-          ))}
         </div>
         <h2>
           <MathText text={concept.name} />
         </h2>
+        {(room.phase === "CONCEPT_INTRO" ||
+          (room.plan.solo && room.phase === "DIAGNOSTIC_SUBMIT")) &&
+          room.plan.mode !== "Exam" &&
+          concept.intro && <RichText text={concept.intro} />}
+        <RichText className="question" text={concept.question} />
+        {props.fixedAgenda && <FreeFallDiagram tossed={room.index === 1} />}
       </div>
-      {(room.phase === "CONCEPT_INTRO" ||
-        (room.plan.solo && room.phase === "DIAGNOSTIC_SUBMIT")) &&
-        room.plan.mode !== "Exam" &&
-        concept.intro && <RichText text={concept.intro} />}
-      <RichText className="question" text={concept.question} />
+      {room.phase === "PEER_EXPLAIN" && <PeerExplanation {...props} />}
+      {afterDiscussion && checkIn}
       {room.phase === "CONCEPT_INTRO" && (
         <div className="stack">
           {isHost && (
@@ -224,10 +219,7 @@ export function StudyStage(props: CheckProps) {
         )}
       {room.phase === "DIAGNOSTIC_SUBMIT" && <PrivateSubmission {...props} />}
       {room.personal && <PersonalFeedback {...props} />}
-      {room.phase === "PEER_EXPLAIN" && <PeerExplanation {...props} />}
-      {room.phase === "COMPREHENSION_CHECK" && (
-        <UnderstandingCheck {...props} />
-      )}
+      {!afterDiscussion && checkIn}
     </>
   );
 }
@@ -349,40 +341,45 @@ function PrivateSubmission({ room, userId, act, fixedAgenda }: StageProps) {
             }}
             onChange={(level) => setDraft({ ...draft, level })}
           />
-          {answer.trim() && !level && (
-            <p role="status" className="small">
-              {m.stage.chooseConfidence}
-            </p>
-          )}
-          <div>
-            <Button
-              disabled={busy || !level || !answer.trim()}
-              onClick={submit}
-            >
-              {saving
-                ? m.stage.savingAnswer
-                : room.plan.solo
-                  ? m.stage.submitAnswer
-                  : m.stage.submitPrivately}
-            </Button>
-          </div>
         </>
       ) : (
-        <p role="status">
+        <p role="status" className="answer-wait">
+          <Check size={18} />
           {room.submitted === room.members.length
             ? m.stage.allAnswersSaved
             : m.stage.waitingGroupAnswers}
         </p>
       )}
-      {(!room.plan.solo ||
-        (isHost && room.submitted === room.members.length)) && (
-        <div className="between ruled">
+      <div className="submission-row">
+        <div className="group">
           {!room.plan.solo && (
-            <span className="small">
+            <span className="small group-progress" role="status">
+              <Users size={16} />
               {m.stage.submittedCount(room.submitted, room.members.length)}
             </span>
           )}
-          {isHost && room.submitted === room.members.length && (
+          {answer.trim() && !level && !room.answered && (
+            <span role="status" className="small">
+              {m.stage.chooseConfidence}
+            </span>
+          )}
+        </div>
+        {!room.answered ? (
+          <Button disabled={busy || !level || !answer.trim()} onClick={submit}>
+            {room.plan.solo ? (
+              <ArrowRight size={16} />
+            ) : (
+              <LockKeyhole size={16} />
+            )}
+            {saving
+              ? m.stage.savingAnswer
+              : room.plan.solo
+                ? m.stage.submitAnswer
+                : m.stage.submitPrivately}
+          </Button>
+        ) : (
+          isHost &&
+          room.submitted === room.members.length && (
             <Button
               variant="secondary"
               disabled={busy}
@@ -390,14 +387,19 @@ function PrivateSubmission({ room, userId, act, fixedAgenda }: StageProps) {
             >
               {m.stage.retryReview}
             </Button>
-          )}
-        </div>
-      )}
+          )
+        )}
+      </div>
     </>
   );
 }
 
-function PeerExplanation({ room, userId, act }: StageProps) {
+function PeerExplanation({
+  room,
+  userId,
+  act,
+  onExplain,
+}: StageProps & ExplainProps) {
   const { busy, config } = useApp();
   const { m } = useI18n();
   const isHost = room.host === userId;
@@ -416,6 +418,8 @@ function PeerExplanation({ room, userId, act }: StageProps) {
   const partnerNames = room.spotlight.partners
     .map((id) => room.members.find((member) => member.id === id)?.name)
     .filter(Boolean);
+  const canExplain = !solo && (!speaker || speaker.id === userId);
+  const canAdvance = isHost || speaker?.id === userId;
 
   return (
     <section className="spotlight-panel" aria-label={m.stage.spotlightLabel}>
@@ -450,11 +454,23 @@ function PeerExplanation({ room, userId, act }: StageProps) {
           ))}
         </div>
       )}
-      {(isHost || speaker?.id === userId) && (
-        <div>
-          <Button disabled={busy} onClick={() => act({ op: "ready" })}>
-            {m.stage.readyForCheck}
-          </Button>
+      {(canExplain || canAdvance) && (
+        <div className="cl-row">
+          {canExplain && (
+            <Button onClick={onExplain}>
+              <MessageSquare size={16} /> {m.chat.explain}
+            </Button>
+          )}
+          {canAdvance && (
+            <Button
+              variant={canExplain ? "secondary" : "primary"}
+              disabled={busy}
+              onClick={() => act({ op: "ready" })}
+            >
+              {m.stage.readyForCheck}
+              <ArrowRight size={16} />
+            </Button>
+          )}
         </div>
       )}
     </section>
@@ -477,6 +493,17 @@ function UnderstandingCheck({
   const dirty = takeaway.trim() !== room.takeaway;
 
   const pending = saving || !!failed || (!!room.check && dirty);
+  const next = useRef<HTMLDivElement>(null);
+  const revealNext = useRef(false);
+  useEffect(() => {
+    // Only follow an explicit check-in. Autosaves and other students' updates
+    // should leave the reader where they are.
+    if (!revealNext.current || pending || !room.check) return;
+    revealNext.current = false;
+    if (!document.activeElement?.closest(".chat, input, textarea, dialog")) {
+      next.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [pending, room.check]);
   useEffect(() => {
     onPendingEdit(pending);
     return () => onPendingEdit(false);
@@ -490,6 +517,10 @@ function UnderstandingCheck({
     else setFailed(check);
     setSaving(false);
   }
+  function chooseCheck(check: CheckIn) {
+    revealNext.current = true;
+    void save(check);
+  }
   // Serialize writes. Edits made during a request stay queued for the next save.
   useEffect(() => {
     const check = room.check;
@@ -499,7 +530,8 @@ function UnderstandingCheck({
   }, [room.check, takeaway, dirty, saving, failed, busy, room.version]);
 
   return (
-    <>
+    <section className="check-in">
+      <p>{m.nextProblem.chooseCheckIn}</p>
       <label className="cl-field">
         {m.stage.takeawayLabel}
         <input
@@ -517,7 +549,7 @@ function UnderstandingCheck({
         value={room.check}
         disabled={busy}
         labels={{ group: m.stage.understandingLabel, choices: m.checkIns }}
-        onChange={save}
+        onChange={chooseCheck}
       />
       <p className="small" role="status">
         {saving
@@ -539,18 +571,20 @@ function UnderstandingCheck({
         )}
       </p>
       {failed && (
-        <Button onClick={() => save(failed)} disabled={busy}>
+        <Button onClick={() => chooseCheck(failed)} disabled={busy}>
           {m.stage.retrySaving}
         </Button>
       )}
-      {!pending && (
-        <NextProblem
-          room={room}
-          userId={userId}
-          act={act}
-          fixedAgenda={fixedAgenda}
-        />
+      {!pending && room.check && (
+        <div className="check-next" ref={next}>
+          <NextProblem
+            room={room}
+            userId={userId}
+            act={act}
+            fixedAgenda={fixedAgenda}
+          />
+        </div>
       )}
-    </>
+    </section>
   );
 }

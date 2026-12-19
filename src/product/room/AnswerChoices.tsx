@@ -60,7 +60,14 @@ export function AnswerChoices({
     );
   });
   return onSelect ? (
-    <fieldset className="choices answers">
+    <fieldset
+      className="choices answers"
+      data-compact={
+        (options.length === 4 &&
+          options.every((option) => option.length <= 48)) ||
+        undefined
+      }
+    >
       <legend>{m.stage.chooseOne}</legend>
       {rows}
     </fieldset>

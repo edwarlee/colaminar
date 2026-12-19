@@ -20,7 +20,6 @@ import {
   type Locale,
   type Messages,
 } from "@/lib/i18n";
-import { specularProps } from "@/design/appearance";
 import { glass } from "@/design/components";
 
 const Context = createContext<{
@@ -84,10 +83,9 @@ export function LanguageSwitcher() {
     <div className="cl-lang">
       <button
         type="button"
-        className={glass("frosted") + " cl-lang-trigger"}
+        className="cl-lang-trigger"
         popoverTarget={id}
         aria-label={`${localeLabels[locale]} — ${m.nav.language} (${localeNames[locale]})`}
-        {...specularProps()}
       >
         <Globe size={16} aria-hidden />
         <span>{localeLabels[locale]}</span>

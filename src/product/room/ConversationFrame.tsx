@@ -6,10 +6,12 @@ import {
   type ReactNode,
 } from "react";
 import { glass } from "@/design/components";
+import { useI18n } from "../i18n";
 
 // Apply widths to the grid at most once per frame. Never rerender the
 // discussion or the answer form during a drag.
 export function ResizeChat() {
+  const { m } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handle = ref.current!;
@@ -89,7 +91,7 @@ export function ResizeChat() {
       ref={ref}
       className="chat-split"
       role="separator"
-      aria-label="Resize conversation"
+      aria-label={m.chat.resize}
       aria-orientation="vertical"
       aria-valuemin={288}
       tabIndex={0}
@@ -100,12 +102,15 @@ export function ResizeChat() {
 export function ReadingSheet({
   children,
   compact,
+  compose,
   close,
 }: {
   children: ReactNode;
   compact: boolean;
+  compose: boolean;
   close: () => void;
 }) {
+  const { m } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef({ y: 0, time: 0 });
   const [closing, setClosing] = useState(false);
@@ -113,7 +118,9 @@ export function ReadingSheet({
     const el = ref.current!;
     const trigger = document.activeElement;
     el.showModal();
-    el.querySelector<HTMLButtonElement>("[data-close]")?.focus();
+    el.querySelector<HTMLElement>(
+      compose ? "textarea" : "[data-close]",
+    )?.focus();
     return () => {
       el.close();
       if (trigger instanceof HTMLElement)
@@ -135,7 +142,7 @@ export function ReadingSheet({
   return (
     <dialog
       ref={ref}
-      aria-label="Conversation"
+      aria-label={m.room.conversation}
       className={glass(compact ? "frosted" : "reading") + " chat reading-sheet"}
       data-closing={closing}
       data-mobile={compact}

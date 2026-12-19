@@ -127,6 +127,10 @@ const en = {
     ],
   },
   nav: {
+    pageMissing: "Page not found",
+    pageMissingDesc: "This page may have moved. Check the link or return home.",
+    pageError: "Something went wrong",
+    pageErrorDesc: "Try loading this page again or return home.",
     homeLabel: "Colaminar home",
     primaryLabel: "Primary",
     menuToggle: "Account and appearance",
@@ -166,8 +170,11 @@ const en = {
     system: "System",
   },
   home: {
+    demoQuestion: "Which lands first?",
+    demoPartners: "Study free fall with two AI classmates.",
+    or: "or",
     heading: "Study together.",
-    lead: "Bring a question, compare your reasoning and teach each other. Keep what you learn in a shared session Memory.",
+    lead: "Answer on your own, then talk it through with your group. Keep the worked solutions in a shared Session Memory.",
     tryDemo: "Try demo",
     demoDuration: "1 min",
     demoTopic: "Free fall, mass and air resistance",
@@ -187,7 +194,7 @@ const en = {
     displayName: "Display name",
     displayNamePlaceholder: "Your name",
     topicLabel: "What do you want to study?",
-    topicPlaceholder: "e.g. Conservation of angular momentum",
+    topicPlaceholder: "e.g. Angular momentum",
     whoLabel: "Who is studying?",
     whoGroupDesc:
       "Study live with peers via chat, voice and peer explanations.",
@@ -252,6 +259,7 @@ const en = {
     "Need another example": "Need another example",
   } as Record<CheckIn, string>,
   room: {
+    demo: "Demo",
     notFound: "Room not found",
     notFoundDesc: "Room codes are six letters or numbers.",
     backHome: "Back to home",
@@ -279,7 +287,7 @@ const en = {
     endSession: "End session",
     reconnecting: "Reconnecting to your room…",
     conversation: "Conversation",
-    newMessages: "New messages",
+    newMessages: (n: number) => (n === 1 ? "1 new message" : `${n} new messages`),
     endDialogTitle: "End this session?",
     endDialogGroup:
       "Everyone will move to the session Memory. You can start a new room from it later.",
@@ -307,6 +315,10 @@ const en = {
     },
   },
   stage: {
+    preparingProblem: "Preparing the next problem",
+    reviewingAnswers: "Reviewing answers",
+    revisiting: "Revisiting this concept",
+    stillWorking: "Still working. You can leave this tab open.",
     studyProgress: "Study loop progress",
     answerStep: "Answer",
     creatingMemory: "Creating your session Memory",
@@ -440,6 +452,8 @@ const en = {
     continueAnyway: "Continue anyway",
   },
   chat: {
+    resize: "Resize conversation",
+    explain: "Explain in chat",
     title: "Conversation",
     aiFacilitator: "AI facilitator",
     practiceFacilitator: "Practice facilitator",
@@ -583,6 +597,7 @@ const en = {
     spoken: "spoken",
   },
   memory: {
+    noObservations: "No observations yet.",
     title: "Memory",
     sessionMemory: "Session Memory",
     guestLead: "Save your sessions and pick up where you left off.",
@@ -756,6 +771,10 @@ const de: Messages = {
     ],
   },
   nav: {
+    pageMissing: "Seite nicht gefunden",
+    pageMissingDesc: "Diese Seite wurde möglicherweise verschoben. Prüfe den Link oder kehre zur Startseite zurück.",
+    pageError: "Etwas ist schiefgegangen",
+    pageErrorDesc: "Lade die Seite erneut oder kehre zur Startseite zurück.",
     homeLabel: "Colaminar Startseite",
     primaryLabel: "Hauptnavigation",
     menuToggle: "Konto und Darstellung",
@@ -797,8 +816,11 @@ const de: Messages = {
     system: "System",
   },
   home: {
+    demoQuestion: "Was landet zuerst?",
+    demoPartners: "Erkunde den freien Fall mit zwei KI-Lernpartnern.",
+    or: "oder",
     heading: "Gemeinsam lernen.",
-    lead: "Bring eine Frage mit, vergleicht eure Lösungswege und erklärt euch Konzepte gegenseitig. Haltet euer Wissen im gemeinsamen Session-Memory fest.",
+    lead: "Löse Aufgaben erst allein, dann besprecht eure Ideen in der Gruppe. Eure Lösungswege bleiben im gemeinsamen Session-Memory.",
     tryDemo: "Demo ausprobieren",
     demoDuration: "1 Min.",
     demoTopic: "Freier Fall, Masse und Luftwiderstand",
@@ -818,7 +840,7 @@ const de: Messages = {
     displayName: "Anzeigename",
     displayNamePlaceholder: "Dein Name",
     topicLabel: "Was möchtest du lernen?",
-    topicPlaceholder: "z. B. Drehimpulserhaltung oder Eigenwerte von Matrizen",
+    topicPlaceholder: "z. B. Drehimpulserhaltung",
     whoLabel: "Wie möchtest du lernen?",
     whoGroupDesc:
       "Lerne live in der Gruppe mit Chat, Sprachchat und Peer-Erklärungen.",
@@ -886,6 +908,7 @@ const de: Messages = {
     "Need another example": "Noch ein Beispiel",
   },
   room: {
+    demo: "Demo",
     notFound: "Raum nicht gefunden",
     notFoundDesc: "Raumcodes bestehen aus sechs Buchstaben oder Ziffern.",
     backHome: "Zur Startseite",
@@ -913,7 +936,8 @@ const de: Messages = {
     endSession: "Session beenden",
     reconnecting: "Verbindung zum Raum wird wiederhergestellt…",
     conversation: "Chat",
-    newMessages: "Neue Nachrichten",
+    newMessages: (n: number) =>
+      n === 1 ? "1 neue Nachricht" : `${n} neue Nachrichten`,
     endDialogTitle: "Session beenden?",
     endDialogGroup:
       "Alle wechseln zum Session-Memory. Du kannst später einen neuen Raum daraus starten.",
@@ -942,6 +966,10 @@ const de: Messages = {
     },
   },
   stage: {
+    preparingProblem: "Nächste Aufgabe wird vorbereitet",
+    reviewingAnswers: "Antworten werden geprüft",
+    revisiting: "Konzept wird wiederholt",
+    stillWorking: "Noch in Arbeit. Du kannst diesen Tab offen lassen.",
     studyProgress: "Fortschritt der Lernphase",
     answerStep: "Antwort",
     creatingMemory: "Session-Memory wird erstellt",
@@ -1079,6 +1107,8 @@ const de: Messages = {
     continueAnyway: "Trotzdem weiter",
   },
   chat: {
+    resize: "Breite des Chats ändern",
+    explain: "Im Chat erklären",
     title: "Chat",
     aiFacilitator: "KI-Moderator",
     practiceFacilitator: "Übungsmoderator",
@@ -1229,6 +1259,7 @@ const de: Messages = {
     spoken: "gesprochen",
   },
   memory: {
+    noObservations: "Noch keine Beobachtungen.",
     title: "Memory",
     sessionMemory: "Session-Memory",
     guestLead: "Speichere deine Sessions und mache dort weiter, wo du aufgehört hast.",
@@ -1399,6 +1430,10 @@ const zh: Messages = {
     ],
   },
   nav: {
+    pageMissing: "找不到页面",
+    pageMissingDesc: "页面可能已移动。请检查链接或返回首页。",
+    pageError: "出错了",
+    pageErrorDesc: "请尝试重新加载此页面或返回首页。",
     homeLabel: "Colaminar 首页",
     primaryLabel: "主导航",
     menuToggle: "账户与外观",
@@ -1436,8 +1471,11 @@ const zh: Messages = {
     system: "跟随系统",
   },
   home: {
+    demoQuestion: "哪个先落地？",
+    demoPartners: "和两位 AI 同学一起探究自由落体。",
+    or: "或",
     heading: "一起学习。",
-    lead: "带着问题而来，比较彼此的思路并互相讲解。把学到的内容保存在共享的会话 Memory 中。",
+    lead: "先独立作答，再和小组一起讨论。将解题过程保存在共享的会话 Memory 中。",
     tryDemo: "体验演示",
     demoDuration: "1 分钟",
     demoTopic: "自由落体、质量与空气阻力",
@@ -1457,7 +1495,7 @@ const zh: Messages = {
     displayName: "显示名称",
     displayNamePlaceholder: "你的名字",
     topicLabel: "你想学习什么？",
-    topicPlaceholder: "例如：角动量守恒 或 矩阵特征值",
+    topicPlaceholder: "例如：角动量守恒",
     whoLabel: "你想如何学习？",
     whoGroupDesc: "与同伴实时共学，支持聊天、语音和同伴讲解。",
     whoSoloDesc: "无干扰专注模式，不含语音、转录和侧边栏。",
@@ -1518,6 +1556,7 @@ const zh: Messages = {
     "Need another example": "再看一个例子",
   },
   room: {
+    demo: "演示",
     notFound: "未找到房间",
     notFoundDesc: "房间码由六位字母或数字组成。",
     backHome: "返回首页",
@@ -1545,7 +1584,7 @@ const zh: Messages = {
     endSession: "结束会话",
     reconnecting: "正在重新连接房间…",
     conversation: "对话",
-    newMessages: "新消息",
+    newMessages: (n: number) => `${n} 条新消息`,
     endDialogTitle: "结束本次学习会话？",
     endDialogGroup:
       "所有成员将进入会话 Memory，之后你可以基于它开启新房间。",
@@ -1572,6 +1611,10 @@ const zh: Messages = {
     },
   },
   stage: {
+    preparingProblem: "正在准备下一道题",
+    reviewingAnswers: "正在批改答案",
+    revisiting: "正在复习这个概念",
+    stillWorking: "仍在处理中，请保持此标签页打开。",
     studyProgress: "学习阶段进度",
     answerStep: "作答",
     creatingMemory: "正在创建你的会话 Memory",
@@ -1699,6 +1742,8 @@ const zh: Messages = {
     continueAnyway: "仍然继续",
   },
   chat: {
+    resize: "调整聊天宽度",
+    explain: "在聊天中讲解",
     title: "对话",
     aiFacilitator: "AI 引导者",
     practiceFacilitator: "练习引导者",
@@ -1836,6 +1881,7 @@ const zh: Messages = {
     spoken: "发言时长",
   },
   memory: {
+    noObservations: "暂无观察记录。",
     title: "Memory",
     sessionMemory: "会话 Memory",
     guestLead: "保存你的学习会话，随时从上次停下的地方继续。",

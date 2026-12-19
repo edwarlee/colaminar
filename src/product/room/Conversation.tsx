@@ -1,13 +1,12 @@
+import { useMemo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  memo,
-  useMemo,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useId,
-} from "react";
-import { ArrowDown, ArrowUp, Maximize2, Reply, X } from "lucide-react";
+  ArrowDown,
+  ArrowUp,
+  Maximize2,
+  MessagesSquare,
+  Reply,
+  X,
+} from "lucide-react";
 import { Button, IconButton, glass, tones } from "@/design/components";
 import type { Message, RoomView } from "@/lib/contracts";
 import { textLimits } from "@/lib/config/limits";
@@ -19,41 +18,6 @@ import { ReadingSheet, ResizeChat } from "./ConversationFrame";
 const clock = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
   minute: "2-digit",
-});
-const Currents = memo(function Currents() {
-  const id = useId();
-  return (
-    <svg
-      className="chat-currents"
-      viewBox="0 0 360 52"
-      preserveAspectRatio="none"
-      aria-hidden
-    >
-      <defs>
-        <linearGradient id={id}>
-          <stop stopColor="var(--mint)" />
-          <stop offset=".33" stopColor="var(--sky)" />
-          <stop offset=".57" stopColor="var(--accent)" />
-          <stop offset=".81" stopColor="var(--iris)" />
-          <stop offset="1" stopColor="var(--rose)" />
-        </linearGradient>
-      </defs>
-      {[0, 1, 2].map((band) => (
-        <g key={band} fill="none" stroke={"url(#" + id + ")"} strokeWidth=".85">
-          {Array.from({ length: 6 }, (_, i) => {
-            const n = band * 6 + i;
-            return (
-              <path
-                key={i}
-                opacity={0.22 + i * 0.083}
-                d={`M-8 ${26 + n * 0.8} C60 ${-22 + n * 4} 96 ${75 - n * 3} 178 ${24 + n * 0.25} S282 ${62 - n * 5} 368 ${18 + n * 1.35}`}
-              />
-            );
-          })}
-        </g>
-      ))}
-    </svg>
-  );
 });
 
 function preview(message: Message) {
@@ -74,6 +38,7 @@ export function Conversation({
   close,
   compact,
   open,
+  composeRequest,
   hidden = false,
   userId,
   busy = false,
@@ -84,6 +49,7 @@ export function Conversation({
   close: () => void;
   compact: boolean;
   open: boolean;
+  composeRequest: number;
   hidden?: boolean;
   userId: string;
   busy?: boolean;
@@ -96,7 +62,6 @@ export function Conversation({
   const [draft, setDraft] = useState("");
   const [reply, setReply] = useState<Message>();
   const [sending, setSending] = useState(false);
-  const [pulse, setPulse] = useState(0);
   const [unread, setUnread] = useState(0);
   const [away, setAway] = useState(false);
   const log = useRef<HTMLDivElement>(null),
@@ -185,6 +150,11 @@ export function Conversation({
     observer.observe(el);
     return () => observer.disconnect();
   }, [visible, modal]);
+  // The teaching shortcut is an explicit request to write. Other ways of
+  // opening the conversation keep the reading sheet's default close focus.
+  useLayoutEffect(() => {
+    if (composeRequest && !compact) composer.current?.focus();
+  }, [composeRequest]);
   useLayoutEffect(() => {
     if (!visible) return;
     const el = log.current!;
@@ -226,7 +196,6 @@ export function Conversation({
     setError("");
     setReply(undefined);
     setSending(true);
-    setPulse((n) => n + 1);
     setDraft("");
     bottom();
     try {
@@ -354,7 +323,10 @@ export function Conversation({
       data-asking={asking}
     >
       <header className="notebook-head">
-        <h3>{m.chat.title}</h3>
+        <h2 className="rail-title">
+          <MessagesSquare size={17} />
+          {soloRoom ? m.room.aiChat : m.chat.title}
+        </h2>
         {modal ? (
           <IconButton
             variant="ghost"
@@ -375,10 +347,6 @@ export function Conversation({
           >
             <Maximize2 size={17} />
           </IconButton>
-        )}
-        <Currents />
-        {pulse > 0 && (
-          <span aria-hidden key={pulse} className="current-glint" />
         )}
       </header>
       <div
@@ -500,6 +468,7 @@ export function Conversation({
   return modal ? (
     <ReadingSheet
       compact={compact}
+      compose={compact && composeRequest > 0}
       close={() => {
         savePosition();
         if (compact) close();

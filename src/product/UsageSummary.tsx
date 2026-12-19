@@ -7,9 +7,7 @@ export function Provider() {
   const { m } = useI18n();
   return (
     <div className="activity-provider">
-      <span className="activity-lens" aria-hidden>
-        <Activity size={23} />
-      </span>
+      <Activity size={18} aria-hidden />
       <span>
         {m.activity.powered} <strong>Nebius Token Factory</strong>
       </span>

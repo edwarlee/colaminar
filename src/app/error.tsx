@@ -1,22 +1,28 @@
 "use client";
 import Link from "next/link";
+import { RotateCw } from "lucide-react";
 import { Button } from "@/design/components";
+import { useI18n } from "@/product/i18n";
 import { Page, Shell } from "@/product/shell";
 
 export default function AppError({
-  reset,
+  retry,
 }: {
-  error: Error & { digest?: string };
-  reset: () => void;
+  error: unknown;
+  retry: () => void;
 }) {
+  const { m } = useI18n();
   return (
     <Shell>
-      <Page title="Something went wrong">
-        <p>This page hit an unexpected error. Try again or return home.</p>
+      <Page title={m.nav.pageError} className="route-issue">
+        <p role="alert">{m.nav.pageErrorDesc}</p>
         <div className="cl-row">
-          <Button onClick={reset}>Try again</Button>
+          <Button onClick={retry}>
+            <RotateCw size={16} aria-hidden />
+            {m.nav.retry}
+          </Button>
           <Link className="cl-button cl-secondary" href="/">
-            Back to home
+            {m.room.backHome}
           </Link>
         </div>
       </Page>

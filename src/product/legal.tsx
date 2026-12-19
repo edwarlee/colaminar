@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { PRIVACY_VERSION, retention } from "@/lib/config/limits";
 import { Page } from "./shell";
 import { useI18n } from "./i18n";
@@ -44,13 +44,33 @@ export function LegalLinks() {
   );
 }
 
-function Status() {
+function LegalPage({
+  title,
+  sections,
+  children,
+}: {
+  title: string;
+  sections: Record<string, string>;
+  children: ReactNode;
+}) {
   const { m } = useI18n();
   return (
-    <>
-      {m.legal.englishOnly && <p className="small">{m.legal.englishOnly}</p>}
-      <p className="small">Version {PRIVACY_VERSION}</p>
-    </>
+    <Page wide title={title} className="legal-page">
+      <div className="legal-status small">
+        <span lang="en">Version {PRIVACY_VERSION}</span>
+        {m.legal.englishOnly && <span>{m.legal.englishOnly}</span>}
+      </div>
+      <div className="legal-content" lang="en">
+        <nav aria-label="Contents">
+          {Object.entries(sections).map(([id, label]) => (
+            <a href={`#${id}`} key={id}>
+              {label}
+            </a>
+          ))}
+        </nav>
+        <article>{children}</article>
+      </div>
+    </Page>
   );
 }
 
@@ -73,22 +93,31 @@ const processors: [string, string, string][] = [
   ],
 ];
 
+const privacySections = {
+  controllers: "Who is responsible",
+  data: "What we store and why",
+  storage: "Where it goes",
+  retention: "How long we keep it",
+  providers: "Who processes it",
+  rights: "Your rights",
+  changes: "Changes",
+};
+
 export function Privacy() {
   return (
-    <Page title="Privacy notice">
-      <Status />
+    <LegalPage title="Privacy notice" sections={privacySections}>
       <p>
         Colaminar is a peer study tool. This notice explains what we store, why,
         for how long and what you can do about it.
       </p>
-      <h2>Who is responsible</h2>
+      <h2 id="controllers">{privacySections.controllers}</h2>
       <p>
         {controller.name}, {controller.place}, run Colaminar together and are
         joint controllers (Art. 26 GDPR). You can exercise your rights against
         either of us. Privacy contact:{" "}
         <a href={"mailto:" + controller.contact}>{controller.contact}</a>.
       </p>
-      <h2>What we store and why</h2>
+      <h2 id="data">{privacySections.data}</h2>
       <ul>
         <li>
           <strong>Account or guest profile</strong>: display name, optional
@@ -128,7 +157,7 @@ export function Privacy() {
         automated means alone (Art. 22 GDPR). Colaminar is for people aged 16
         and older.
       </p>
-      <h2>Where it goes</h2>
+      <h2 id="storage">{privacySections.storage}</h2>
       <p>
         Your data is stored and processed in the EU, except for the optional
         Google sign-in and the speech model download listed below. Students in a
@@ -136,7 +165,7 @@ export function Privacy() {
         Memory content, never each other&apos;s private answers, feedback or
         transcripts. We do not sell data or share it for advertising.
       </p>
-      <h2>How long we keep it</h2>
+      <h2 id="retention">{privacySections.retention}</h2>
       <ul>
         <li>
           Guest profiles: deleted after {days(retention.guestInactiveMs)} days
@@ -156,19 +185,19 @@ export function Privacy() {
         </li>
         <li>Accounts and Memories: until you delete them.</li>
       </ul>
-      <h2>Who processes it</h2>
+      <h2 id="providers">{privacySections.providers}</h2>
       <table className="legal-table">
         <thead>
           <tr>
-            <th>Provider</th>
-            <th>Purpose</th>
-            <th>Location</th>
+            <th scope="col">Provider</th>
+            <th scope="col">Purpose</th>
+            <th scope="col">Location</th>
           </tr>
         </thead>
         <tbody>
           {processors.map(([name, purpose, place]) => (
             <tr key={name}>
-              <td>{name}</td>
+              <th scope="row">{name}</th>
               <td>{purpose}</td>
               <td>{place}</td>
             </tr>
@@ -179,7 +208,7 @@ export function Privacy() {
         We use no analytics or advertising trackers. Your browser stores only
         your sign-in, appearance settings and unsent drafts.
       </p>
-      <h2>Your rights</h2>
+      <h2 id="rights">{privacySections.rights}</h2>
       <p>
         In <Link href="/settings">Settings</Link> you can correct your profile,
         download all your data as JSON, withdraw training consent and delete
@@ -198,25 +227,32 @@ export function Privacy() {
         </a>
         ) or the authority where you live.
       </p>
-      <h2>Changes</h2>
+      <h2 id="changes">{privacySections.changes}</h2>
       <p>
         We update this notice when our processing changes and show the new
         version date above. We ask again before relying on consent for anything
         new.
       </p>
-    </Page>
+    </LegalPage>
   );
 }
 
+const termsSections = {
+  rules: "Using Colaminar",
+  content: "Your content",
+  availability: "Availability",
+  liability: "Liability",
+  contact: "Law and contact",
+};
+
 export function Terms() {
   return (
-    <Page title="Terms of use">
-      <Status />
+    <LegalPage title="Terms of use" sections={termsSections}>
       <p>
         Colaminar helps students study together with an AI facilitator. By using
         it you confirm you are 16 or older and agree to these terms.
       </p>
-      <h2>Using Colaminar</h2>
+      <h2 id="rules">{termsSections.rules}</h2>
       <ul>
         <li>Be respectful. Hosts can remove participants and lock rooms.</li>
         <li>
@@ -231,25 +267,25 @@ export function Terms() {
           Messages marked as AI come from the facilitator, not from a person.
         </li>
       </ul>
-      <h2>Your content</h2>
+      <h2 id="content">{termsSections.content}</h2>
       <p>
         You keep your rights to what you write and upload. We use it only to run
         the service as described in the{" "}
         <Link href="/privacy">privacy notice</Link>.
       </p>
-      <h2>Availability</h2>
+      <h2 id="availability">{termsSections.availability}</h2>
       <p>
         Colaminar is free to use and provided without guarantees of
         availability. We may suspend accounts that misuse the service, and you
         can delete your account at any time in Settings.
       </p>
-      <h2>Liability</h2>
+      <h2 id="liability">{termsSections.liability}</h2>
       <p>
         We are liable without limit for intent and gross negligence and for
         personal injury. For slight negligence we are not liable, as far as the
         law allows. Mandatory consumer protection rules always apply.
       </p>
-      <h2>Law and contact</h2>
+      <h2 id="contact">{termsSections.contact}</h2>
       <p>
         Austrian law applies, without depriving consumers of the protection of
         the law of their country of residence. Colaminar is run by{" "}
@@ -257,6 +293,6 @@ export function Terms() {
         <a href={"mailto:" + controller.contact}>{controller.contact}</a>. The
         English version of these terms and the privacy notice is binding.
       </p>
-    </Page>
+    </LegalPage>
   );
 }

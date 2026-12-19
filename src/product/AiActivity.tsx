@@ -4,8 +4,7 @@ import Link from "next/link";
 import { summarizeCalls } from "@/lib/usage";
 import { Provider, UsageSummary } from "./UsageSummary";
 import { Activity, ArrowUpRight, RefreshCw, Timer } from "lucide-react";
-import { Button, Dialog, IconButton, glass } from "@/design/components";
-import { specularProps } from "@/design/appearance";
+import { Button, Dialog, IconButton } from "@/design/components";
 import type { AiCall } from "@/lib/contracts";
 import { useI18n } from "./i18n";
 import { roomRequest } from "./room/requests";
@@ -102,12 +101,14 @@ function ActivityLog({ code, history }: Source) {
           </IconButton>
         </div>
       ) : !calls ? (
-        <p role="status">{copy.loading}</p>
+        <p role="status" className="library-loading">
+          {copy.loading}
+        </p>
       ) : calls.length === 0 ? (
         <p>{copy.empty}</p>
       ) : null}
       {!!calls?.length && (
-        <ol className={glass("clear") + " activity-calls"} {...specularProps()}>
+        <ol className="activity-calls">
           {calls.map(({ stage, model, ms, input, output, thinking, at }, i) => (
             <li key={at + "-" + i}>
               <div className="activity-line">

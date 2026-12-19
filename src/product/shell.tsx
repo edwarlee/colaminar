@@ -32,6 +32,8 @@ import type { Profile, Config } from "@/lib/contracts";
 import { api, configure } from "./client";
 import { LanguageSwitcher, useI18n } from "./i18n";
 import "./product.css";
+import "./library.css";
+import "./room/workspace.css";
 import "./motion.css";
 import "./conversation.css";
 import { LegalLinks } from "./legal";

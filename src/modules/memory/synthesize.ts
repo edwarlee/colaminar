@@ -41,11 +41,15 @@ export async function synthesizeMemory(
   log: (typeof events.$inferSelect)[],
   discussion: (typeof summaries.$inferSelect)[] = [],
 ) {
-  const concepts = room.plan.concepts.slice(0, room.idx + 1).map((c, i) => ({
-    ...c,
-    concept_id: "c" + (i + 1),
-    group_mastery_score: mastery(rows.filter((a) => a.idx === i)),
-  }));
+  const concepts = room.plan.concepts.slice(0, room.idx + 1).map((c, i) => {
+    const checked = rows.filter((a) => a.idx === i && a.check);
+    return {
+      ...c,
+      concept_id: "c" + (i + 1),
+      group_mastery_score: mastery(checked),
+      check_in_count: checked.length,
+    };
+  });
   const pairs = new Map(
     log
       .filter((e) => e.type === "pair")
@@ -74,20 +78,18 @@ export async function synthesizeMemory(
   });
   const generated = await structured(
     schema,
-    prompts.memory,
+    prompts.memory +
+      " Check-ins and confidence are self-reports. Never infer mastery from them or override graded answers and revisions with them.",
     {
       title: room.title,
       subject: room.plan.subject,
-      concepts: concepts.map(
-        ({ concept_id, name, question, options, group_mastery_score }, i) => ({
-          concept_id,
-          name,
-          question,
-          group_mastery_score,
-          options: keys[i] ? undefined : options,
-          gradedAnswer: keys[i]?.answer,
-        }),
-      ),
+      concepts: concepts.map(({ concept_id, name, question, options }, i) => ({
+        concept_id,
+        name,
+        question,
+        options: keys[i] ? undefined : options,
+        gradedAnswer: keys[i]?.answer,
+      })),
       students: [...aliases.values()],
       // Students the host removed have no label and stay out of the Memory.
       submissions: rows
@@ -166,9 +168,15 @@ export async function synthesizeMemory(
           for (const response of rows.filter((a) => a.user === user)) {
             const target = concepts[response.idx];
             if (!target) continue;
-            const understood = response.check
-              ? response.check === "Got it"
-              : (response.level ?? 0) >= 4;
+            const evaluation = response.evaluation;
+            const verdict =
+              evaluation?.revision?.feedback.verdict ??
+              evaluation?.feedback?.verdict;
+            const graded = verdict && verdict !== "Self-review";
+            if (!graded && !response.check) continue;
+            const understood = graded
+              ? verdict === "Correct"
+              : response.check === "Got it";
             const topics = understood ? strengths : weaknesses;
             if (topics.length < 24)
               topics.push((target.name + " · " + room.title).slice(0, 2400));

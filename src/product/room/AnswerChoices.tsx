@@ -51,9 +51,9 @@ export function AnswerChoices({
             <Mark size={16} aria-hidden />
             {selected
               ? result === "Correct"
-                ? "Your answer is correct"
-                : "Your answer is incorrect"
-              : "Correct answer"}
+                ? m.stage.choseCorrectly
+                : m.stage.choseIncorrectly
+              : m.stage.correctChoice}
           </strong>
         )}
       </li>

@@ -39,7 +39,7 @@ export function Participants({
 }: {
   room: RoomView;
   userId: string;
-  manage: (command: HostCommand) => Promise<unknown>;
+  manage?: (command: HostCommand) => Promise<unknown>;
 }) {
   const { busy } = useApp();
   const { m } = useI18n();
@@ -73,7 +73,7 @@ export function Participants({
                 <span>{m.participants.status[state]}</span>
               </p>
             </div>
-            {isHost && open && member.id !== userId && (
+            {isHost && open && manage && member.id !== userId && (
               <IconButton
                 variant="ghost"
                 label={m.participants.remove(member.name)}
@@ -89,7 +89,7 @@ export function Participants({
           </div>
         );
       })}
-      {isHost && open && (
+      {isHost && open && manage && (
         <Button
           variant="secondary"
           className="room-lock-btn"

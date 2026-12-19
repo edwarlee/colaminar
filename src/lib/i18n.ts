@@ -168,6 +168,9 @@ const en = {
   home: {
     heading: "Study together.",
     lead: "Bring a question, compare your reasoning and teach each other. Keep what you learn in a shared session Memory.",
+    tryDemo: "Try demo",
+    demoDuration: "1 min",
+    demoTopic: "Free fall, mass and air resistance",
     consoleLabel: "Start or join a study room",
     createRoom: "Create a room",
     roomCode: "Room code",
@@ -324,6 +327,9 @@ const en = {
     previewOnly: "Preview only. Choose your answer during the private step.",
     waitingHost: "Waiting for the host to continue.",
     chooseOne: "Choose one answer",
+    correctChoice: "Correct answer",
+    choseCorrectly: "Your answer is correct",
+    choseIncorrectly: "Your answer is incorrect",
     privateAnswer: "Private answer",
     yourAnswer: "Your answer",
     privateHint: "Only you and the AI can see this answer before discussion.",
@@ -356,7 +362,7 @@ const en = {
     checkInSaved: "Check-in saved",
     checkedInCount: (checks: number, total: number) =>
       `${checks}/${total} checked in`,
-    gotItPercent: (pct: number) => `${pct}% got it`,
+    choseGotIt: (share: string) => `${share} selected “Got it”`,
     retrySaving: "Retry saving",
   },
   agenda: {
@@ -604,7 +610,6 @@ const en = {
       "Complete a problem or check-in to collect personal takeaways here.",
     conceptsCovered: "Concepts covered",
     conceptCount: (n: number) => (n === 1 ? "1 concept" : `${n} concepts`),
-    groupMastery: (pct: number) => `${pct}% group mastery`,
     questionsAndAnswers: (n: number) =>
       n > 1
         ? `Questions and worked answers (${n})`
@@ -794,6 +799,9 @@ const de: Messages = {
   home: {
     heading: "Gemeinsam lernen.",
     lead: "Bring eine Frage mit, vergleicht eure Lösungswege und erklärt euch Konzepte gegenseitig. Haltet euer Wissen im gemeinsamen Session-Memory fest.",
+    tryDemo: "Demo ausprobieren",
+    demoDuration: "1 Min.",
+    demoTopic: "Freier Fall, Masse und Luftwiderstand",
     consoleLabel: "Lernraum erstellen oder beitreten",
     createRoom: "Raum erstellen",
     roomCode: "Raumcode",
@@ -956,6 +964,9 @@ const de: Messages = {
       "Nur Vorschau. Wähle deine Antwort im nächsten Schritt aus.",
     waitingHost: "Warte darauf, dass der Host fortfährt.",
     chooseOne: "Eine Antwort auswählen",
+    correctChoice: "Richtige Antwort",
+    choseCorrectly: "Deine Antwort ist richtig",
+    choseIncorrectly: "Deine Antwort ist falsch",
     privateAnswer: "Private Antwort",
     yourAnswer: "Deine Antwort",
     privateHint:
@@ -990,7 +1001,7 @@ const de: Messages = {
     checkInSaved: "Check-in gespeichert",
     checkedInCount: (checks: number, total: number) =>
       `${checks}/${total} eingecheckt`,
-    gotItPercent: (pct: number) => `${pct}% verstanden`,
+    choseGotIt: (share: string) => `${share} wählten „Verstanden“`,
     retrySaving: "Speichern wiederholen",
   },
   agenda: {
@@ -1245,7 +1256,6 @@ const de: Messages = {
       "Bearbeite eine Aufgabe oder einen Check-in, um hier persönliche Erkenntnisse zu sammeln.",
     conceptsCovered: "Behandelte Konzepte",
     conceptCount: (n: number) => (n === 1 ? "1 Konzept" : `${n} Konzepte`),
-    groupMastery: (pct: number) => `${pct}% Gruppenverständnis`,
     questionsAndAnswers: (n: number) =>
       n > 1
         ? `Fragen und Musterlösungen (${n})`
@@ -1428,6 +1438,9 @@ const zh: Messages = {
   home: {
     heading: "一起学习。",
     lead: "带着问题而来，比较彼此的思路并互相讲解。把学到的内容保存在共享的会话 Memory 中。",
+    tryDemo: "体验演示",
+    demoDuration: "1 分钟",
+    demoTopic: "自由落体、质量与空气阻力",
     consoleLabel: "创建或加入学习房间",
     createRoom: "创建房间",
     roomCode: "房间码",
@@ -1579,6 +1592,9 @@ const zh: Messages = {
     previewOnly: "仅供预览。请在私密作答阶段选择你的答案。",
     waitingHost: "正在等待房主继续。",
     chooseOne: "请选择一个答案",
+    correctChoice: "正确答案",
+    choseCorrectly: "你的答案正确",
+    choseIncorrectly: "你的答案有误",
     privateAnswer: "私密答案",
     yourAnswer: "你的答案",
     privateHint: "在讨论开始前，只有你和 AI 能看到这份答案。",
@@ -1611,7 +1627,7 @@ const zh: Messages = {
     checkInSaved: "掌握确认已保存",
     checkedInCount: (checks: number, total: number) =>
       `已确认 ${checks}/${total}`,
-    gotItPercent: (pct: number) => `${pct}% 已掌握`,
+    choseGotIt: (share: string) => `${share} 选择了“明白了”`,
     retrySaving: "重试保存",
   },
   agenda: {
@@ -1846,7 +1862,6 @@ const zh: Messages = {
     noProgressYet: "完成一道题目或掌握确认后，这里会汇总你的个人收获。",
     conceptsCovered: "涵盖的概念",
     conceptCount: (n: number) => `${n} 个概念`,
-    groupMastery: (pct: number) => `小组掌握率 ${pct}%`,
     questionsAndAnswers: (n: number) =>
       n > 1 ? `题目与详解 (${n})` : "题目与详解",
     clarified: "已澄清",

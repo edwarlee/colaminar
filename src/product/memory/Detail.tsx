@@ -18,8 +18,8 @@ import { DiscussionInsightView } from "./Discussion";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function Detail() {
-  const { me, fail, config } = useApp(),
-    { locale, m } = useI18n(),
+  const { me, fail } = useApp(),
+    { m } = useI18n(),
     { id } = useParams<{ id: string }>();
   const valid = !!id && uuid.test(id);
   const [record, setRecord] = useState<RecordView>();
@@ -83,7 +83,20 @@ export function Detail() {
       </Page>
     );
 
-  const { summary: memory } = record;
+  return <MemoryView record={record} />;
+}
+
+export function MemoryView({
+  record,
+  continueHref,
+}: {
+  record: RecordView;
+  continueHref?: string;
+}) {
+  const { me, config } = useApp();
+  const { locale, m } = useI18n();
+  const { id, summary: memory } = record;
+  const archived = continueHref === undefined;
   const profile = memory.participant_profiles[0];
   const formattedDate = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
@@ -128,14 +141,19 @@ export function Detail() {
             <time className="small" dateTime={record.date}>
               {formattedDate}
             </time>
-            <AiActivity history={record.activity ?? []} />
+            {(archived || !!record.activity?.length) && (
+              <AiActivity history={record.activity ?? []} />
+            )}
             <div className="memory-actions">
-              {me.guest ? (
+              {archived && me?.guest ? (
                 <Claim id={id} />
               ) : (
                 <Link
                   className="cl-button cl-primary"
-                  href={"/rooms/new?from=" + encodeURIComponent(id)}
+                  href={
+                    continueHref ?? "/rooms/new?from=" + encodeURIComponent(id)
+                  }
+                  prefetch={archived ? undefined : false}
                 >
                   {m.memory.continueFrom}
                 </Link>
@@ -157,9 +175,14 @@ export function Detail() {
                 <h2 id="memory-concepts-heading">{m.memory.conceptsCovered}</h2>
                 <div className="memory-concepts">
                   {memory.concepts_covered.map((concept) => {
-                    const masteryPct = Math.round(
-                      concept.group_mastery_score * 100,
-                    );
+                    const count = concept.check_in_count;
+                    const share = concept.group_mastery_score;
+                    // Older records lack a count. A zero could also mean no check-ins.
+                    const checkIns = count
+                      ? `${Math.round(share * count)}/${count}`
+                      : share > 0
+                        ? `${Math.round(share * 100)}%`
+                        : null;
                     const qas = qaByConcept.get(concept.concept_id) ?? [];
                     const review = record.reviews?.[concept.concept_id];
                     const peers = peerByConcept.get(concept.concept_id) ?? [];
@@ -193,9 +216,11 @@ export function Detail() {
                                 </>
                               )}
                             <span className="small">{concept.difficulty}</span>
-                            <span className="small">
-                              {m.memory.groupMastery(masteryPct)}
-                            </span>
+                            {checkIns && (
+                              <span className="small">
+                                {m.stage.choseGotIt(checkIns)}
+                              </span>
+                            )}
                           </div>
                         </div>
                         <RichText

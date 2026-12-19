@@ -101,7 +101,9 @@ export const memorySchema = z.object({
       concept_id: line,
       name: line,
       difficulty: line,
+      // Legacy v1 key for the share of "Got it" check-ins, not a grade.
       group_mastery_score: z.number().min(0).max(1),
+      check_in_count: z.number().int().nonnegative().optional(),
       key_takeaway: line,
     }),
   ),

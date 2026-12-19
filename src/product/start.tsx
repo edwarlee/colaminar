@@ -1,6 +1,15 @@
 "use client";
 import Link from "next/link";
-import { Activity, ArrowRight, Plus, FileText, BookOpen, Upload, X } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  BookOpen,
+  FileText,
+  Play,
+  Plus,
+  Upload,
+  X,
+} from "lucide-react";
 import { useState, useEffect, useId } from "react";
 import { Lens } from "./Lens";
 import { Progress } from "./Progress";
@@ -57,10 +66,15 @@ export function Home() {
         <Lens />
         <h1>{m.home.heading}</h1>
         <p className="home-lead">{m.home.lead}</p>
-        <Link href="/usage" className={glass("frosted") + " cl-button home-usage"} {...specularProps()}>
-          <Activity size={18} aria-hidden />
-          {m.activity.view}
-          <ArrowRight size={16} aria-hidden />
+        <Link
+          href="/demo"
+          className={glass("frosted") + " cl-button home-demo"}
+          aria-describedby="demo-duration"
+          {...specularProps()}
+        >
+          <Play size={16} fill="currentColor" aria-hidden />
+          <span>{m.home.tryDemo}</span>
+          <small id="demo-duration" aria-hidden>{m.home.demoDuration}</small>
         </Link>
       </section>
 
@@ -121,8 +135,8 @@ export function Home() {
         </form>
       </section>
 
-      {me && !me.guest && (
-        <div className="home-return">
+      <div className="home-return">
+        {me && !me.guest && (
           <Link
             className={glass("frosted") + " home-memory-link"}
             href="/memory"
@@ -132,8 +146,12 @@ export function Home() {
             {m.home.yourMemories}
             <ArrowRight size={15} />
           </Link>
-        </div>
-      )}
+        )}
+        <Link href="/usage" className="home-usage">
+          <Activity size={16} aria-hidden />
+          {m.activity.view}
+        </Link>
+      </div>
     </main>
   );
 }
@@ -151,8 +169,8 @@ export function NewRoom() {
   const uploadId = useId();
   const error = checkUploads(uploads, m.create);
   const solo = sessionType === "Solo";
+  const params = new URLSearchParams(location.search);
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
     if (params.get("solo") === "1") setSessionType("Solo");
     if (me && !me.guest) {
       setSelected(params.get("from") ?? "");
@@ -213,6 +231,9 @@ export function NewRoom() {
           {!me && <AgeConfirm />}
           <Field
             name="topic"
+            defaultValue={
+              params.get("demo") === "free-fall" ? m.home.demoTopic : undefined
+            }
             label={m.create.topicLabel}
             placeholder={m.create.topicPlaceholder}
             required

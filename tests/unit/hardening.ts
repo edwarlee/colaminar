@@ -12,6 +12,8 @@ import { limit } from "@/lib/rate-limit";
 import { Problem } from "@/lib/contracts";
 import { createRoom, joinRoom, moderate } from "@/modules/session-engine/rooms";
 import { saveUtterance } from "@/modules/session-engine/discussion";
+import { gradeChoice } from "@/modules/session-engine/grading";
+import { synthesizeMemory } from "@/modules/memory/synthesize";
 import { database } from "@/db";
 
 let db: DB;
@@ -31,6 +33,37 @@ async function room(host: Awaited<ReturnType<typeof student>>) {
 }
 const status = (status: number) => (error: unknown) =>
   error instanceof Problem && error.status === status;
+
+test("a unanimous Got it check-in cannot turn a graded mistake into a strength", async () => {
+  const host = await student("Host");
+  const study = await room(host);
+  const submission = { user: host.id, answer: "3", level: 5 };
+  const evaluation = gradeChoice(submission, {
+    answer: "4",
+    explanation: "Add the two values.",
+    hint: "Check the sum.",
+  });
+  const result = await synthesizeMemory(
+    study,
+    [submission],
+    [
+      {
+        ...submission,
+        room: study.id,
+        idx: 0,
+        check: "Got it",
+        takeaway: null,
+        created: new Date(),
+        evaluation,
+      },
+    ],
+    [],
+    [],
+  );
+  assert.equal(result.concepts_covered[0].check_in_count, 1);
+  assert.deepEqual(result.participant_profiles[0].strengths, []);
+  assert.equal(result.participant_profiles[0].weaknesses.length, 1);
+});
 
 test("stored limits count across calls and reset after the window", async () => {
   for (let i = 0; i < 3; i++) await limit(db, "t:a", [3, 60_000]);

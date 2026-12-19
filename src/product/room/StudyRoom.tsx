@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Button, Dialog, Field, IconButton, glass } from "@/design/components";
 import { specularProps } from "@/design/appearance";
-import type { Profile } from "@/lib/contracts";
+import type { AiCall, Profile } from "@/lib/contracts";
 import { ROOM_CODE, textLimits } from "@/lib/config/limits";
 import { api, guest } from "../client";
 import { Page, useApp } from "../shell";
@@ -115,12 +115,30 @@ function Elapsed({ started, label }: { started: number; label: string }) {
 }
 
 function Workspace({ code, me }: { code: string; me: Profile }) {
+  const controller = useRoom(code, me.id);
+  return <RoomWorkspace code={code} userId={me.id} controller={controller} />;
+}
+
+type ConnectedRoom = ReturnType<typeof useRoom>;
+export type RoomController = Omit<ConnectedRoom, "manage"> & {
+  manage?: ConnectedRoom["manage"];
+  activity?: AiCall[];
+  chatBusy?: boolean;
+  chatLimit?: number;
+};
+
+export function RoomWorkspace({
+  code,
+  userId,
+  controller,
+}: {
+  code?: string;
+  userId: string;
+  controller: RoomController;
+}) {
   const { run, notify, busy, pause } = useApp();
   const { m } = useI18n();
-  const { room, disconnected, act, sendChat, manage, progress } = useRoom(
-    code,
-    me.id,
-  );
+  const { room, disconnected, act, sendChat, manage, progress } = controller;
   const [pendingEdit, setPendingEdit] = useState(false);
   const [ending, setEnding] = useState(false);
   const [chat, setChatOpen] = useState(false);
@@ -177,7 +195,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
     const incoming = room.messages.filter(
       (message) =>
         message.kind !== "system" &&
-        message.author !== me.id &&
+        message.author !== userId &&
         message.text !== "…",
     );
     const id = incoming.at(-1)?.id ?? null;
@@ -193,7 +211,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
       setUnread((n) => n + incoming.length - previous - 1);
     }
     lastMessage.current = id;
-  }, [room, chatVisible, me.id]);
+  }, [room, chatVisible, userId]);
   if (!room)
     return (
       <Page title={m.room.joiningRoom}>
@@ -250,7 +268,11 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                 {m.phases[room.phase]}
               </span>
             )}
-            <AiActivity code={code} />
+            {controller.activity ? (
+              <AiActivity history={controller.activity} />
+            ) : (
+              code && <AiActivity code={code} />
+            )}
             {collapsible && (
               <Button
                 variant="ghost"
@@ -274,7 +296,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         </div>
         {showControls && (
           <div className="cl-row room-head-actions">
-            {!soloRoom && (
+            {code && !soloRoom && (
               <>
                 <Button
                   variant="secondary"
@@ -327,7 +349,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
                 )}
               </Button>
             )}
-            {me.id === room.host &&
+            {userId === room.host &&
               room.phase !== "LOBBY" &&
               room.phase !== "SYNTHESIZING_MEMORY" && (
                 <Button
@@ -352,7 +374,7 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         data-chat={showChatDesktop ? "visible" : "hidden"}
       >
         {showPeople && (
-          <Participants room={room} userId={me.id} manage={manage} />
+          <Participants room={room} userId={userId} manage={manage} />
         )}
         <div className="center stack">
           <section
@@ -366,16 +388,17 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
               <StudyStage
                 key={room.phase + room.index}
                 room={room}
-                userId={me.id}
+                userId={userId}
                 act={act}
+                fixedAgenda={!code}
                 onPendingEdit={setPendingEdit}
               />
             )}
           </section>
-          {(!soloRoom || compact) && (
+          {((code && !soloRoom) || compact) && (
             <div ref={dock} className="toolbar">
-              {!soloRoom && room.phase !== "SYNTHESIZING_MEMORY" && (
-                <VoiceControls view={room} user={me.id} />
+              {code && !soloRoom && room.phase !== "SYNTHESIZING_MEMORY" && (
+                <VoiceControls view={room} user={userId} />
               )}
               {compact && (
                 <div className="mobile-chat">
@@ -400,7 +423,10 @@ function Workspace({ code, me }: { code: string; me: Profile }) {
         </div>
         <Conversation
           room={room}
+          userId={userId}
           send={sendChat}
+          busy={controller.chatBusy}
+          maxLength={controller.chatLimit}
           compact={compact}
           open={chat}
           hidden={chatHidden}

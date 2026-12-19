@@ -239,6 +239,8 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   for (const page of [host, student])
     await expect(page.getByText("Your discussion")).toBeVisible();
   await expect(host.locator(".memory-header")).toBeVisible();
+  await expect(host.getByText("1/2 selected “Got it”")).toBeVisible();
+  await expect(host.getByRole("main")).not.toContainText("group mastery");
   await expect(host.locator(".memory-header .study-lens")).toHaveCount(0);
   const id = host.url().split("/").at(-1)!;
   const [record] = await (await call(host, "memory/" + id)).json();
@@ -250,6 +252,8 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   );
   expect(record.summary.participant_profiles).toHaveLength(1);
   expect(record.summary.concepts_covered[0].group_mastery_score).toBe(0.5);
+  expect(record.summary.concepts_covered[0].check_in_count).toBe(2);
+  expect(record.summary.concepts_covered[1].check_in_count).toBe(0);
   expect((await call(student, "memory")).status()).toBe(403);
   await host.getByText("Claim account to save").click();
   await host.getByLabel("Email").fill("test" + Date.now() + "@example.org");

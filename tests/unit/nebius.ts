@@ -606,3 +606,54 @@ test("Memory uses the fast solver and requests worked answers only for unkeyed q
   assert.equal(guide.match(/ideal_answer/g)?.length, 1);
   assert.doesNotMatch(guide, /peer_explanation/);
 });
+
+test("demo partners predict independently and only the private call gets the visitor's grade", async (t) => {
+  const { demoResponse } = await import("@/modules/demo");
+  const { collectCalls } = await import("@/lib/ai/activity");
+  const calls = mockProvider(t, [
+    JSON.stringify({ vote: "equal", message: "First message" }),
+    JSON.stringify({ vote: "heavy", message: "Second message" }),
+    JSON.stringify({ reason: "Private reason", hint: "Private hint" }),
+    JSON.stringify({ cue: "Compare", Maya: "Explanation", Leo: "Question" }),
+  ]);
+  const context = { locale: "en", index: 0 } as const;
+  const signal = AbortSignal.timeout(5000);
+  const outer: import("@/lib/contracts").AiCall[] = [];
+  const joined = await collectCalls(outer, () =>
+    demoResponse({ type: "join", ...context }, signal),
+  );
+  const { activity, ...visible } = await joined.json();
+  assert.deepEqual(visible, {
+    Maya: "First message",
+    Leo: "Second message",
+    split: true,
+  });
+  assert.equal(activity.length, 2);
+  assert.equal(activity[0].stage, "nudge");
+  assert.doesNotMatch(JSON.stringify(calls[1]), /First message/);
+  const review = await demoResponse(
+    {
+      type: "review",
+      ...context,
+      answer: "light",
+      confidence: 1,
+      history: [{ author: "visitor", text: "Public note" }],
+      split: true,
+    },
+    signal,
+  );
+  const data = await review.json();
+  assert.equal(data.reason, "Private reason");
+  assert.equal(data.Maya, "Explanation");
+  assert.equal(calls.length, 4);
+  const privatePrompt = calls[2].messages.at(-1)!.content;
+  const publicPrompt = calls[3].messages.at(-1)!.content;
+  assert.match(privatePrompt, /unsure/);
+  assert.match(privatePrompt, /Incorrect/);
+  assert.match(publicPrompt, /Public note/);
+  assert.doesNotMatch(
+    publicPrompt,
+    /unsure|Incorrect|Private reason|Private hint|"confidence"|"prediction"/,
+  );
+  assert.deepEqual(outer, []);
+});

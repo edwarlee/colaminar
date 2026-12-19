@@ -24,4 +24,8 @@ Use 120 ms press feedback and 200 ms reveals. Move a selection indicator or reve
 
 ## Verification
 
+[Light home](docs/design/day.png) · [Dark home](docs/design/night.png) · [Desktop study](docs/study-room.png) · [Mobile study](docs/design/mobile.png)
+
+These Chrome captures use Aurora, English and local data. The demo screenshots use sample partner replies. Check the study view at 1440, 1280, 768 and 390 px, with the conversation both open and closed. A saved check-in should reveal the next action without moving the page during an autosave.
+
 The [interactive reference](src/app/design-system/page.tsx) is isolated from real rooms. Run `npm run check` for TypeScript, unit checks, local database and provider simulations, a production build and browser tests. The [codebase map](docs/codebase.md) links each workflow to its owning source.

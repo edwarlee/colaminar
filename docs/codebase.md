@@ -6,12 +6,12 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 
 | Change | Start here | Also check |
 | --- | --- | --- |
-| Home, join code or creation form | [Home and NewRoom](../src/product/start.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) |
+| Home, join code or creation form | [Home and NewRoom](../src/product/start.tsx), [entry layout](../src/product/start.css) and [free fall illustration](../src/product/FreeFallPlate.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) |
 | Interactive demo | [Demo route](../src/app/demo/page.tsx) and [study flow](../src/product/demo/Demo.tsx) | [Room view](../src/product/demo/session.ts), [live model requests](../src/modules/demo.ts), [unit tests](../tests/unit/demo.ts) and [browser tests](../tests/demo.spec.ts) |
 | Uploaded scripts, worksheets or OCR | [Browser extraction](../src/product/material/extract.ts) and [orchestration](../src/product/material/prepare.ts) | [Topic check and OCR endpoint](../src/modules/material.ts), [PaddleOCR client](../src/lib/ai/ocr.ts) and [shared schemas](../src/lib/material.ts) |
 | App navigation, notices or loading state | [Shell](../src/product/shell.tsx) | [Product layout](../src/product/product.css) |
 | Colors, materials, type or motion | [Design tokens](../src/design/tokens.css) | [Appearance](../src/design/appearance.tsx) and [shared controls](../src/design/components.tsx) |
-| Room layout or roster | [StudyRoom](../src/product/room/StudyRoom.tsx) | [Participants](../src/product/room/Participants.tsx) and [room snapshot](../src/modules/session-engine/snapshot.ts) |
+| Room layout or roster | [StudyRoom](../src/product/room/StudyRoom.tsx) and [workspace layout](../src/product/room/workspace.css) | [Participants](../src/product/room/Participants.tsx) and [room snapshot](../src/modules/session-engine/snapshot.ts) |
 | Question, private answer or check-in | [StudyStage](../src/product/room/StudyStage.tsx) | [Submission transaction](../src/modules/session-engine/submissions.ts) |
 | Learn and Exam, agenda and formats | [Agenda](../src/product/room/Agenda.tsx), [new room](../src/product/start.tsx) | [Problem generation](../src/modules/session-engine/problems.ts), [background preparation](../src/modules/session-engine/preparation.ts) and [input schemas](../src/lib/room-commands.ts) |
 | Private follow-ups and revisions | [PersonalFeedback](../src/product/room/PersonalFeedback.tsx) | [Private writes](../src/modules/session-engine/private-work.ts) and [personal projection](../src/modules/session-engine/snapshot.ts) |
@@ -30,7 +30,7 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 | Speech models, languages or engines | [Model registry](../src/lib/speech.ts) | [Voice activity](../src/product/room/speech/activity.ts), [engines](../src/product/room/speech/engines.ts) and [runtime copy](../scripts/vendor.mjs) |
 | Transcripts, crosstalk, summaries or discussion evaluation | [Discussion](../src/modules/session-engine/discussion.ts) | [Summary prompt](../src/lib/ai/prompts.ts), [session end](../src/modules/session-engine/phases.ts) and [timing](../src/lib/config/limits.ts) |
 | Learning profile or personal discussion view | [Progress](../src/product/account/Progress.tsx) | [Discussion view](../src/product/memory/Discussion.tsx) and [personalized reads](../src/modules/memory/archive.ts) |
-| Sign-in, guest claim or profile | [Auth](../src/product/account/Auth.tsx) and [Settings](../src/product/account/Settings.tsx) | [Identity](../src/modules/identity.ts) and [account updates and erasure](../src/modules/account.ts) |
+| Sign-in, guest claim or profile | [Auth](../src/product/account/Auth.tsx), [Settings](../src/product/account/Settings.tsx) and [account and Memory styles](../src/product/library.css) | [Identity](../src/modules/identity.ts) and [account updates and erasure](../src/modules/account.ts) |
 | Memory content or access | [Synthesis](../src/modules/memory/synthesize.ts) | [Personalized reads](../src/modules/memory/archive.ts) and [Memory screens](../src/product/memory/) |
 | Training consent and export | [Operator export](../src/modules/memory/export-training.ts) | [Consent changes](../src/modules/account.ts) and [entry rules](../src/modules/session-engine/rooms.ts) |
 | Data export, erasure and retention | [Export and erasure](../src/modules/account.ts) and [retention job](../src/modules/retention.ts) | [Cron route](../src/app/api/cron/retention/route.ts), [periods](../src/lib/config/limits.ts) and [tests](../tests/unit/privacy.ts) |
@@ -99,5 +99,7 @@ Room creation and lobby edits schedule the first blank problem at the current in
 - **Study UI** uses the design primitives directly. The [showcase](../src/showcase/) is an interactive reference with sample data. Its simulated voice and study interactions are independent of real rooms.
 
 ## Local checks
+
+[Entry and navigation tests](../tests/refresh.spec.ts) cover startup recovery, room codes, profile updates, keyboard focus and compact layouts. [Demo tests](../tests/demo.spec.ts) cover the path from a first prediction through peer teaching to Memory, including mobile check-ins and conversation drafts.
 
 Run `npm run test:unit` for the fast room rules, `npm run verify` for database and provider simulations, or `npm run check` for all checks including TypeScript, the production build and Chrome. The browser suite uses an isolated database and simulated microphones. See the [setup guide](setup.md#connect-real-services-on-localhost) for live provider checks.

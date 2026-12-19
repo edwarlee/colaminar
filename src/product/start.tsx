@@ -56,14 +56,9 @@ function checkUploads(files: File[], c: Messages["create"]) {
 export function Home() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
-  const codeId = "join";
+  const codeId = useId();
   const { me } = useApp();
   const { m } = useI18n();
-
-  // Shell mounts the form after the browser has tried to follow the fragment.
-  useEffect(() => {
-    if (location.hash === "#join") document.getElementById(codeId)?.focus();
-  }, []);
 
   return (
     <main className="home-stage">

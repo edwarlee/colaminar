@@ -1,133 +1,167 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { locales } from "@/lib/i18n";
+import { memorySchema } from "@/lib/contracts";
+import { demoRequest, demoMessageLimit, historyLimit } from "@/lib/demo";
+import { locales, messages } from "@/lib/i18n";
 import { de } from "@/product/demo/de";
 import { en } from "@/product/demo/en";
 import { zh } from "@/product/demo/zh";
 import {
-  coaching,
-  delay,
-  performanceFor,
+  memoryView,
+  roomView,
+  speakers,
   start,
-  transition,
-  type Action,
-  type Session,
+  visitor,
+  type Round,
+  type Study,
 } from "@/product/demo/session";
+import { readReply } from "@/product/demo/client";
 
-function tick(state: Session, expected = state) {
-  return transition(state, { type: "tick", expected });
-}
-
-test("private answers wait for everyone regardless of who submits first", () => {
-  const one = tick(start);
-  const both = tick(one);
-  assert.deepEqual(one, { phase: "private", peers: 1 });
-  assert.deepEqual(both, { phase: "private", peers: 2 });
-  assert.ok(delay(start) && delay(one));
-  assert.equal(delay(both), undefined);
-  assert.equal(tick(both), both);
-
-  const first = { answer: "light", confidence: 2 } as const;
-  for (const [count, waiting] of [start, one, both].entries()) {
-    let state = transition(waiting, { type: "submit", ...first });
-    // A pending timer from before submission or an identical previous run is stale.
-    assert.equal(tick(state, waiting), state);
-    assert.equal(tick(state, { ...state }), state);
-    for (let peers = count; peers <= 2; peers++) {
-      assert.deepEqual(state, { phase: "submitted", peers, ...first });
-      assert.ok(delay(state));
-      state = tick(state);
-    }
-    assert.deepEqual(state, { phase: "opening", ...first });
-  }
+const first: Round = { answer: "equal", confidence: 2, cue: "Ask Leo" };
+const date = "2026-12-19";
+const view = (study: Study) => roomView(study, [], en, messages.en, "en");
+test("a room starts without invented votes and changes phase only when work is complete", () => {
+  const room = view(start);
+  assert.equal(room.submitted, 0);
+  assert.equal(room.personal, undefined);
+  assert.equal(room.phase, "DIAGNOSTIC_SUBMIT");
+  const joined = { ...start, split: true };
+  assert.equal(view(joined).submitted, 2);
+  const explained = view({ ...joined, rounds: [first] });
+  assert.equal(explained.phase, "PEER_EXPLAIN");
+  assert.equal(explained.spotlight?.explainer, visitor);
+  assert.equal(explained.personal?.answer, en.first.equal);
+  const checked = view({
+    ...joined,
+    rounds: [
+      {
+        ...first,
+        answer: "heavy",
+        partners: ["Got it", "Still fuzzy"],
+        check: "Got it",
+      },
+    ],
+  });
+  assert.equal(checked.phase, "COMPREHENSION_CHECK");
+  assert.equal(checked.spotlight?.explainer, "Maya");
+  assert.equal(checked.checks, 3);
+  assert.equal(checked.mastery, 2 / 3);
+  const next = view({ ...start, rounds: [first], index: 1 });
+  assert.equal(next.phase, "DIAGNOSTIC_SUBMIT");
+  assert.equal(next.personal, undefined);
 });
 
-test("only the intended action advances each step and Memory retains both reply paths", () => {
-  for (const reply of ["force", "bundle"] as const) {
-    const first = { answer: "equal", confidence: 5 } as const;
-    const steps: [Session["phase"], Action?][] = [
-      ["private", { type: "submit", ...first }],
-      ["submitted"],
-      ["opening"],
-      ["reply", { type: "reply", reply }],
-      ["exchange"],
-      ["exchange"],
-      ["exchange"],
-      ["ready", { type: "drop" }],
-      ["falling"],
-      ["drop", { type: "check" }],
-      ["check", { type: "verify", transfer: "heavy" }],
-      ["rising"],
-      ["result", { type: "memory" }],
-    ];
-    let state = tick(tick(start));
-    let elapsed = 0;
-    for (const [phase, action] of steps) {
-      assert.equal(state.phase, phase);
-      for (const [, other] of steps) {
-        if (other && other !== action)
-          assert.equal(
-            transition(state, other),
-            state,
-            `${other.type} during ${phase}`,
-          );
-      }
-      const ms = delay(state);
-      if (action) {
-        assert.equal(ms, undefined);
-        assert.equal(tick(state), state);
-      } else {
-        assert.ok(ms && ms > 0);
-        elapsed += ms;
-      }
-      const event = action ?? { type: "tick", expected: state };
-      state = transition(state, event);
-      assert.equal(transition(state, event), state);
-    }
-    // Leave most of the minute for reading, decisions and the experiment.
-    assert.ok(elapsed >= 8_000 && elapsed <= 20_000);
-    assert.deepEqual(state, {
-      phase: "memory",
-      ...first,
-      reply,
-      transfer: "heavy",
-    });
-    assert.equal(delay(state), undefined);
-    assert.equal(tick(state), state);
-  }
-});
-
-test("coaching uses the prediction for the role and confidence for the prompt", () => {
-  for (const answer of ["equal", "heavy", "light"] as const) {
-    const role = answer === "equal" ? "teach" : "ask";
-    const levels = ["low", "low", "mid", "high", "high"];
-    for (const [i, certainty] of levels.entries()) {
-      assert.deepEqual(coaching({ answer, confidence: i + 1 }), {
-        role,
-        certainty,
-      });
-    }
-  }
-});
-
-test("Memory credits only correct predictions, independently of confidence and reply", () => {
-  for (const [answer, transfer, outcome] of [
+test("Memory uses both predictions independently of chat, confidence and self report", () => {
+  for (const [a, b, outcome] of [
     ["equal", "equal", "both"],
     ["equal", "heavy", "first"],
-    ["light", "equal", "second"],
-    ["heavy", "light", "neither"],
+    ["heavy", "equal", "second"],
+    ["light", "heavy", "neither"],
   ] as const) {
-    for (const reply of ["force", "bundle"] as const) {
-      for (const confidence of [1, 5])
-        assert.equal(
-          performanceFor({ answer, transfer, reply, confidence }),
-          outcome,
-        );
-    }
+    const study: Study = {
+      index: 1,
+      finished: { date },
+      rounds: [
+        {
+          ...first,
+          answer: a,
+          thread: [{ question: "private", reply: "personal" }],
+        },
+        { ...first, answer: b, confidence: 5, check: "Got it" },
+      ],
+    };
+    const result = memoryView(study, view(study), en);
+    const memory = memorySchema.parse(result.summary);
+    assert.equal(
+      memory.participant_profiles[0].strengths[0],
+      en.strength[outcome],
+    );
+    assert.equal(result.reviews?.c1.answer, en.first[a]);
+    assert.equal(result.reviews?.c2.answer, en.second[b]);
+    assert.ok(!JSON.stringify(result).includes("private"));
   }
+  const study = { ...start, finished: { date } };
+  const empty = memoryView(study, view(study), en);
+  assert.deepEqual(empty.summary.concepts_covered, []);
+  assert.deepEqual(empty.summary.participant_profiles[0].strengths, []);
 });
 
-test("changing language keeps answer letters stable and every branch distinct", () => {
+test("mentions, quotes and the facilitator select the right recipients", () => {
+  assert.deepEqual(speakers("What changes?"), ["Maya", "Leo"]);
+  assert.deepEqual(speakers("Leo, help?"), ["Leo"]);
+  assert.deepEqual(speakers("Maya and Leo?"), ["Maya", "Leo"]);
+  assert.deepEqual(speakers("How?", "Maya"), ["Maya"]);
+  assert.deepEqual(speakers("@ai explain Maya's example", "Leo"), ["AI"]);
+  assert.deepEqual(speakers("Let's retry", "visitor"), ["Maya", "Leo"]);
+});
+
+test("demo API restricts the topic, public context, locale and message size", () => {
+  const line = { author: "visitor", text: "Does height matter?" };
+  const chat = {
+    type: "chat",
+    index: 0,
+    locale: "en",
+    phase: "discuss",
+    speaker: "Maya",
+    history: [line],
+  };
+  assert.ok(demoRequest.safeParse(chat).success);
+  for (const change of [
+    { speaker: "system" },
+    { topic: "override" },
+    { index: 2 },
+    { answer: "heavy" },
+    { confidence: 3 },
+    { locale: "xx" },
+    { history: [] },
+    { history: Array(historyLimit + 1).fill(line) },
+    { history: [{ ...line, text: "a".repeat(demoMessageLimit + 1) }] },
+  ])
+    assert.ok(!demoRequest.safeParse({ ...chat, ...change }).success);
+  for (const confidence of [0, 6, 2.5])
+    assert.ok(
+      !demoRequest.safeParse({
+        type: "review",
+        index: 0,
+        locale: "de",
+        answer: "light",
+        history: [],
+        split: true,
+        confidence,
+      }).success,
+    );
+});
+
+test("streamed messages preserve split Unicode and require a final frame", async () => {
+  const bytes = new TextEncoder().encode('"力"\n"量"\n{"activity":[]}\nnull\n');
+  let text = "";
+  const stream = new ReadableStream({
+    start(c) {
+      for (const value of bytes) c.enqueue(Uint8Array.of(value));
+      c.close();
+    },
+  });
+  assert.equal(
+    await readReply(
+      new Response(stream),
+      (part) => {
+        text = part;
+      },
+      () => {},
+    ),
+    "力量",
+  );
+  assert.equal(text, "力量");
+  await assert.rejects(
+    readReply(
+      new Response('"half"\n'),
+      () => {},
+      () => {},
+    ),
+  );
+});
+
+test("translated questions keep answer letters and distinct feedback", () => {
   for (const locale of locales) {
     const copy = { en, de, zh }[locale];
     assert.deepEqual(Object.keys(copy.first), ["heavy", "light", "equal"]);
@@ -135,16 +169,8 @@ test("changing language keeps answer letters stable and every branch distinct", 
     for (const options of [
       copy.first,
       copy.second,
-      copy.diagnosis,
-      copy.review,
-      copy.coach.teach,
-      copy.coach.ask,
-      copy.replies.teach,
-      copy.replies.ask,
-      copy.answer,
       copy.strength,
       copy.practice,
-      copy.next,
     ]) {
       const texts = Object.values(options).map((value) => value.trim());
       assert.ok(texts.every(Boolean), locale);

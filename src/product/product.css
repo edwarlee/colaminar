@@ -1282,6 +1282,9 @@
   overflow-y: auto;
   scroll-padding-block: 16px;
 }
+.study:has(.workspace:not([data-solo])):not(:has(.toolbar)) {
+  --dock-space: 0px;
+}
 .study:has(.workspace) > * {
   flex-shrink: 0;
 }

@@ -53,7 +53,7 @@ export async function structured<T>(
     signal?: AbortSignal;
     temperature?: number;
     stage?: Stage;
-    activity?: "nudge" | "revisit" | "material";
+    activity?: Stage | "nudge" | "revisit" | "material";
     outputLimit?: number;
   } = {},
 ): Promise<T> {
@@ -84,7 +84,7 @@ export async function structured<T>(
       ? AbortSignal.any([overall, AbortSignal.timeout(budget.ms)])
       : overall;
     const start = performance.now();
-    const operation = stage ?? options.activity;
+    const operation = options.activity ?? stage;
     let recorded: ReturnType<typeof recordCall> | undefined;
     const meta = { stage, model: selected.modelId, attempt, native };
     try {
@@ -228,7 +228,11 @@ function providerProblem(status?: number) {
     502,
   );
 }
-export async function* reply(context: unknown, topic: string) {
+export async function* reply(
+  context: unknown,
+  topic: string,
+  options: { signal?: AbortSignal; instruction?: string } = {},
+) {
   if (!config.ai) {
     for (const part of [
       "Try a simple case of " + topic + ". ",
@@ -240,7 +244,10 @@ export async function* reply(context: unknown, topic: string) {
     }
     return;
   }
-  const signal = AbortSignal.timeout(budgets.hint.ms);
+  const timeout = AbortSignal.timeout(budgets.hint.ms);
+  const signal = options.signal
+    ? AbortSignal.any([options.signal, timeout])
+    : timeout;
   const selected = model("fast", "hint");
   const start = performance.now();
   let recorded = false;
@@ -252,7 +259,7 @@ export async function* reply(context: unknown, topic: string) {
     },
     maxOutputTokens: budgets.hint.tokens,
     system: prompts.system,
-    prompt: prompts.reply + JSON.stringify(context),
+    prompt: (options.instruction ?? prompts.reply) + JSON.stringify(context),
     maxRetries: 1,
     abortSignal: signal,
     // Never log raw SDK errors — they embed study material and chat context.

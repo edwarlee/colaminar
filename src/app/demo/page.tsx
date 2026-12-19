@@ -1,11 +1,13 @@
+import { config } from "@/lib/config/server";
 import { Demo } from "@/product/demo/Demo";
-import "@/product/product.css";
-import "@/product/motion.css";
-import "@/product/conversation.css";
-import "@/product/demo/demo.css";
+import { Shell } from "@/product/shell";
 
 export const metadata = { title: "Demo | Colaminar" };
 
 export default function Page() {
-  return <Demo />;
+  return (
+    <Shell initialConfig={config}>
+      <Demo />
+    </Shell>
+  );
 }

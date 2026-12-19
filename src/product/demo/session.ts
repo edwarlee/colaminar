@@ -1,121 +1,225 @@
-// Only visitor choices and the position in the script live here. In particular,
-// there are no classmate answer keys, room IDs, persistence or transport.
-export type Choice = "heavy" | "light" | "equal";
-export type Reply = "force" | "bundle";
-type First = { answer: Choice; confidence: number };
-type Discussion = First & { reply: Reply };
-export type RecordOfStudy = Discussion & { transfer: Choice };
+import type {
+  CheckIn,
+  Message,
+  PersonalWork,
+  RecordView,
+  RoomView,
+} from "@/lib/contracts";
+import type { Choice, Reflection, Speaker } from "@/lib/demo";
+import type { Locale, Messages } from "@/lib/i18n";
+import type { DemoCopy } from "./en";
 
-export type Session =
-  | { phase: "private"; peers: number }
-  | (First & { phase: "submitted"; peers: number })
-  | (First & { phase: "opening" | "reply" })
-  | (Discussion & { phase: "exchange"; lines: number })
-  | (Discussion & { phase: "ready" })
-  | (Discussion & { phase: "falling" | "drop" })
-  | (Discussion & { phase: "check" })
-  | (RecordOfStudy & { phase: "rising" | "result" })
-  | (RecordOfStudy & { phase: "memory" });
+export const visitor = "visitor";
+export type Round = PersonalWork & {
+  answer: Choice;
+  confidence: number;
+  cue: string;
+  partners?: CheckIn[];
+  check?: CheckIn;
+  takeaway?: string;
+};
+export type Study = {
+  startedAt?: number;
+  index: 0 | 1;
+  rounds: Round[];
+  split?: boolean;
+  finished?: { date: string; notes?: Reflection };
+};
+export const start: Study = { index: 0, rounds: [] };
 
-export const start: Session = { phase: "private", peers: 0 };
-
-export type Action =
-  | ({ type: "submit" } & First)
-  | { type: "reply"; reply: Reply }
-  | { type: "drop" }
-  | { type: "check" }
-  | { type: "verify"; transfer: Choice }
-  | { type: "memory" }
-  | { type: "tick"; expected: Session };
-
-export function delay(state: Session): number | undefined {
-  switch (state.phase) {
-    case "private":
-      return [2900, 3700][state.peers];
-    case "submitted":
-      return state.peers < 2 ? 1350 : 1150;
-    case "opening":
-      return 2400;
-    case "exchange":
-      return [3200, 2450, 3000][state.lines];
-    case "falling":
-    case "rising":
-      return 1280;
-  }
+// The phase is derived from completed work. No timers, invented check-ins,
+// or second set of controls advance this room.
+export function phaseOf(study: Study) {
+  if (study.finished) return "COMPLETED";
+  const round = study.rounds[study.index];
+  if (!round) return "DIAGNOSTIC_SUBMIT";
+  return round.partners ? "COMPREHENSION_CHECK" : "PEER_EXPLAIN";
 }
 
-export function transition(state: Session, action: Action): Session {
-  if (action.type === "tick" && action.expected !== state) return state;
-  switch (state.phase) {
-    case "private":
-      if (action.type === "submit")
-        return {
-          phase: "submitted",
-          peers: state.peers,
-          answer: action.answer,
-          confidence: action.confidence,
-        };
-      if (action.type === "tick" && state.peers < 2)
-        return { ...state, peers: state.peers + 1 };
-      break;
-    case "submitted":
-      if (action.type === "tick")
-        return state.peers < 2
-          ? { ...state, peers: state.peers + 1 }
-          : {
-              phase: "opening",
-              answer: state.answer,
-              confidence: state.confidence,
-            };
-      break;
-    case "opening":
-      if (action.type === "tick") return { ...state, phase: "reply" };
-      break;
-    case "reply":
-      if (action.type === "reply")
-        return { ...state, phase: "exchange", lines: 0, reply: action.reply };
-      break;
-    case "exchange":
-      if (action.type === "tick")
-        return state.lines < 2
-          ? { ...state, lines: state.lines + 1 }
-          : {
-              phase: "ready",
-              answer: state.answer,
-              confidence: state.confidence,
-              reply: state.reply,
-            };
-      break;
-    case "ready":
-      if (action.type === "drop") return { ...state, phase: "falling" };
-      break;
-    case "falling":
-      if (action.type === "tick") return { ...state, phase: "drop" };
-      break;
-    case "drop":
-      if (action.type === "check") return { ...state, phase: "check" };
-      break;
-    case "check":
-      if (action.type === "verify")
-        return { ...state, phase: "rising", transfer: action.transfer };
-      break;
-    case "rising":
-      if (action.type === "tick") return { ...state, phase: "result" };
-      break;
-    case "result":
-      if (action.type === "memory") return { ...state, phase: "memory" };
-  }
-  return state;
-}
-
-export function coaching({ answer, confidence }: First) {
+export function checkIns(round?: Round) {
+  const all = [
+    ...(round?.partners ?? []),
+    ...(round?.check ? [round.check] : []),
+  ];
   return {
-    role: answer === "equal" ? "teach" : "ask",
-    certainty: confidence <= 2 ? "low" : confidence === 3 ? "mid" : "high",
-  } as const;
+    checks: all.length,
+    mastery: all.length
+      ? all.filter((value) => value === "Got it").length / all.length
+      : 0,
+  };
 }
 
-export function performanceFor({ answer, transfer }: RecordOfStudy) {
-  if (answer === "equal") return transfer === "equal" ? "both" : "first";
-  return transfer === "equal" ? "second" : "neither";
+export function roomView(
+  study: Study,
+  messages: Message[],
+  d: DemoCopy,
+  m: Messages,
+  locale: Locale,
+): RoomView {
+  const { index, rounds, startedAt } = study;
+  const round = rounds[index];
+  const options = index ? d.second : d.first;
+  const title = m.home.demoTopic;
+  const member = (id: string, name: string, tone: number) => ({
+    id,
+    name,
+    tone,
+    online: true,
+    voice: "off",
+  });
+  const explainer = round?.answer === "equal" ? visitor : "Maya";
+  const members = [
+    member(visitor, d.guest, 0),
+    member("Maya", "Maya (" + d.ai + ")", 1),
+    member("Leo", "Leo (" + d.ai + ")", 3),
+  ];
+  return {
+    id: "demo",
+    code: "",
+    host: visitor,
+    title,
+    plan: {
+      subject: title,
+      subject_tags: [],
+      startedAt,
+      mode: "Learn",
+      concepts: [
+        {
+          name: d.drop,
+          question: d.question,
+          intro: "",
+          difficulty: m.modes.Learn,
+          options: Object.values(d.first),
+        },
+        {
+          name: d.toss,
+          question: d.transfer,
+          intro: "",
+          difficulty: m.stage.problemKind.Verification,
+          practice: "Verification",
+          options: Object.values(d.second),
+        },
+      ],
+    },
+    phase: phaseOf(study),
+    version: index,
+    index,
+    pdf: false,
+    materials: [],
+    language: locale === "de" ? "de" : "en",
+    members,
+    messages,
+    submitted: (study.split === undefined ? 0 : 2) + Number(!!round),
+    answered: !!round,
+    personal: round && {
+      answer: options[round.answer],
+      correctAnswer: options.equal,
+      feedback: round.feedback,
+      revision: round.revision,
+      thread: round.thread,
+    },
+    spotlight: round
+      ? {
+          explainer,
+          partners: members
+            .map((member) => member.id)
+            .filter((id) => id !== explainer),
+          cue: round.cue,
+          misconceptions: [],
+        }
+      : null,
+    check: round?.check ?? null,
+    takeaway: round?.takeaway ?? "",
+    ...checkIns(round),
+    memoryId: null,
+    signals: [],
+    locked: true,
+    retry: false,
+  };
+}
+
+export function memoryView(
+  study: Study,
+  room: RoomView,
+  d: DemoCopy,
+): RecordView {
+  const { rounds, finished } = study;
+  const { date, notes } = finished!;
+  const [first, second] = rounds;
+  const outcome =
+    first?.answer === "equal"
+      ? second?.answer === "equal"
+        ? "both"
+        : "first"
+      : second?.answer === "equal"
+        ? "second"
+        : "neither";
+  const concepts = rounds.map((round, i) => {
+    const concept = room.plan.concepts[i];
+    const options = i ? d.second : d.first;
+    const insight = i ? d.connection : d.insight;
+    const concept_id = "c" + (i + 1);
+    return {
+      concept_id,
+      summary: {
+        concept_id,
+        name: concept.name,
+        difficulty: concept.difficulty,
+        group_mastery_score: checkIns(round).mastery,
+        key_takeaway: i === 0 && notes ? notes.takeaway : insight,
+      },
+      qa: {
+        concept_id,
+        question: concept.question,
+        ideal_answer: insight,
+        misconceptions_resolved: [],
+      },
+      review: {
+        question: concept.question,
+        options: concept.options,
+        answer: options[round.answer],
+        correctAnswer: options.equal,
+        verdict: round.answer === "equal" ? "Correct" : "Incorrect",
+        revision: round.revision,
+      } as const,
+    };
+  });
+  return {
+    id: room.id,
+    date,
+    discussion: null,
+    reviews: Object.fromEntries(concepts.map((c) => [c.concept_id, c.review])),
+    summary: {
+      session_title: room.title,
+      subject: room.plan.subject,
+      subject_tags: [],
+      schema_version: "v1",
+      concepts_covered: concepts.map((c) => c.summary),
+      qa_pairs: concepts.map((c) => c.qa),
+      peer_explanations: [],
+      participant_profiles: [
+        {
+          user_id: visitor,
+          strengths:
+            second || first?.answer === "equal" ? [d.strength[outcome]] : [],
+          weaknesses: second
+            ? [d.practice[outcome]]
+            : first && first.answer !== "equal"
+              ? [d.practice.second]
+              : [],
+          recommended_next_topics: notes ? [notes.next] : [],
+        },
+      ],
+    },
+  };
+}
+
+export function speakers(text: string, quoted?: string | null): Speaker[] {
+  if (/@ai\b/i.test(text)) return ["AI"];
+  const maya = /\bmaya\b/i.test(text);
+  const leo = /\bleo\b/i.test(text);
+  if (maya !== leo) return [maya ? "Maya" : "Leo"];
+  if (!maya && (quoted === "Leo" || quoted === "Maya" || quoted === "AI"))
+    return [quoted];
+  return ["Maya", "Leo"];
 }

@@ -4,17 +4,7 @@ import { Sun, Moon, Monitor, ChevronDown, Check } from "lucide-react";
 import { themes, useAppearance, specularProps } from "./appearance";
 import { Segmented, glass } from "./components";
 
-export function AppearanceControls({
-  labels,
-}: {
-  labels?: {
-    theme: string;
-    appearance: string;
-    light: string;
-    dark: string;
-    system: string;
-  };
-}) {
+export function AppearanceControls() {
   const id = useId();
   const { prefs, update } = useAppearance();
   const picker = useRef<HTMLDivElement>(null);
@@ -24,7 +14,7 @@ export function AppearanceControls({
         type="button"
         className={glass("frosted") + " cl-theme"}
         popoverTarget={id}
-        aria-label={(labels?.theme ?? "Theme") + ": " + prefs.theme}
+        aria-label={"Theme: " + prefs.theme}
         {...specularProps()}
       >
         <i aria-hidden />
@@ -56,16 +46,12 @@ export function AppearanceControls({
       </div>
       <div className={glass("frosted") + " cl-mode"} {...specularProps()}>
         <Segmented
-          label={labels?.appearance ?? "Appearance"}
+          label="Appearance"
           value={prefs.mode}
           options={[
-            { value: "Light", label: labels?.light, icon: <Sun size={17} /> },
-            { value: "Dark", label: labels?.dark, icon: <Moon size={17} /> },
-            {
-              value: "System",
-              label: labels?.system,
-              icon: <Monitor size={17} />,
-            },
+            { value: "Light", icon: <Sun size={17} /> },
+            { value: "Dark", icon: <Moon size={17} /> },
+            { value: "System", icon: <Monitor size={17} /> },
           ]}
           onChange={(mode) => update({ mode })}
         />

@@ -7,7 +7,7 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 | Change | Start here | Also check |
 | --- | --- | --- |
 | Home, join code or creation form | [Home and NewRoom](../src/product/start.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) |
-| Interactive demo | [Demo route](../src/app/demo/page.tsx) and [study flow](../src/product/demo/Demo.tsx) | [Transitions](../src/product/demo/session.ts), [unit tests](../tests/unit/demo.ts) and [browser tests](../tests/demo.spec.ts) |
+| Interactive demo | [Demo route](../src/app/demo/page.tsx) and [study flow](../src/product/demo/Demo.tsx) | [Room view](../src/product/demo/session.ts), [live model requests](../src/modules/demo.ts), [unit tests](../tests/unit/demo.ts) and [browser tests](../tests/demo.spec.ts) |
 | Uploaded scripts, worksheets or OCR | [Browser extraction](../src/product/material/extract.ts) and [orchestration](../src/product/material/prepare.ts) | [Topic check and OCR endpoint](../src/modules/material.ts), [PaddleOCR client](../src/lib/ai/ocr.ts) and [shared schemas](../src/lib/material.ts) |
 | App navigation, notices or loading state | [Shell](../src/product/shell.tsx) | [Product layout](../src/product/product.css) |
 | Colors, materials, type or motion | [Design tokens](../src/design/tokens.css) | [Appearance](../src/design/appearance.tsx) and [shared controls](../src/design/components.tsx) |
@@ -39,9 +39,11 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 
 ## Interactive demo
 
-`/demo` uses the root appearance and language providers. It skips the connected Shell and room client. Only the visitor’s choices and the script position live in React state. [Discussion](../src/product/demo/Discussion.tsx) and [Memory](../src/product/demo/Memory.tsx) read the same choices. The script uses stable choice keys across [English](../src/product/demo/en.ts), [German](../src/product/demo/de.ts) and [Mandarin](../src/product/demo/zh.ts).
+`/demo` uses [Shell](../src/product/shell.tsx), [RoomWorkspace](../src/product/room/StudyRoom.tsx), StudyStage, Conversation and [MemoryView](../src/product/memory/Detail.tsx). The [temporary room controller](../src/product/demo/use-demo-room.ts) supplies the same room view and study commands without loading an identity, connecting to a room, requesting a microphone or saving drafts. Reload to restart. The wordmark returns home. Continuing from Memory opens `/rooms/new?demo=free-fall` with only the editable topic.
 
-The reducer accepts one action at a time. Each timed step owns one timeout, scoped to that state. Restart remounts the run and refresh starts a new one. The two real room links go to `/rooms/new?demo=free-fall` for an editable topic or `/#join` for the code field. Neither carries a demo answer into a real room.
+The two questions and answer keys are fixed. [The demo API](../src/app/api/demo/route.ts) calls Nebius for separate partner predictions, feedback, discussion, check-ins, private questions, revisions and Memory. The browser receives the two opening messages and a disagreement flag. The shared prompt never receives the visitor’s private answer, confidence, feedback, revisions or private follow-ups. Ordinary messages go to both AI partners in sequence. A name or a quoted reply addresses one partner, and `@AI` uses the facilitator. The production streaming client and rich text renderer handle these replies.
+
+The [request schema](../src/lib/demo.ts) limits history to ten public messages and accepts only the preset topic. Model activity stays in the tab for the AI activity panel. The server writes no demo rows, room events or usage ledger entries. Provider calls still incur charges. The in-memory request limits apply per server instance and reset on cold starts. Browser tests intercept this endpoint, and provider tests use a mock transport.
 
 ## AI usage history
 

@@ -52,13 +52,21 @@ export function useApp() {
   return app;
 }
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({
+  children,
+  initialConfig,
+}: {
+  children: ReactNode;
+  initialConfig?: Config;
+}) {
   const pathname = usePathname();
   const { m } = useI18n();
   const [showReleases, setShowReleases] = useState(false);
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [pathname]);
-  const [session, setSession] = useState<Session>();
+  const [session, setSession] = useState<Session | undefined>(
+    initialConfig ? { config: initialConfig, me: null } : undefined,
+  );
   const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState("");
   const [notice, notify] = useState("");
@@ -91,6 +99,7 @@ export function Shell({ children }: { children: ReactNode }) {
     [fail],
   );
   useEffect(() => {
+    if (initialConfig) return;
     let active = true;
     configure()
       .then(async (config) => {
@@ -101,7 +110,7 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [fail]);
+  }, [fail, initialConfig]);
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => notify(""), 3200);
@@ -170,9 +179,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 aria-current={current("/auth")}
               >
                 <LogIn size={16} />
-                <span>
-                  {session?.me ? m.nav.claimAccount : m.nav.signIn}
-                </span>
+                <span>{session?.me ? m.nav.claimAccount : m.nav.signIn}</span>
               </Link>
             )}
           </nav>
@@ -217,8 +224,12 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
             {session.me && <Link href="/usage">{m.activity.usage}</Link>}
             <LegalLinks />
-            {!session.config.cloud && <span>{m.nav.localData}</span>}
-            {!session.config.ai && <span>{m.nav.practiceFacilitator}</span>}
+            {!initialConfig && !session.config.cloud && (
+              <span>{m.nav.localData}</span>
+            )}
+            {!initialConfig && !session.config.ai && (
+              <span>{m.nav.practiceFacilitator}</span>
+            )}
           </footer>
           {showReleases && (
             <Dialog

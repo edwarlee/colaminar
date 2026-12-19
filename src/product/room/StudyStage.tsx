@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
-import { PhaseRail } from "./PhaseRail";
+import { ArrowRight, Check } from "lucide-react";
 import { AnswerChoices } from "./AnswerChoices";
 import { Agenda, FormatPicker } from "./Agenda";
 import { NextProblem } from "./NextProblem";
 import { PersonalFeedback } from "./PersonalFeedback";
 import { Progress } from "../Progress";
 import { roomTiming, textLimits } from "@/lib/config/limits";
-import type { CheckIn, Format, RoomView } from "@/lib/contracts";
+import type { CheckIn, Format, Phase, RoomView } from "@/lib/contracts";
 import { hasUsableProblem } from "@/lib/math";
 import {
   Button,
@@ -23,10 +22,63 @@ import { MathText, RichText } from "../math";
 import { ParticipantAvatar } from "./Participants";
 
 export type StageProps = {
+  fixedAgenda?: boolean;
   room: RoomView;
   userId: string;
   act: (command: StudyCommand) => Promise<boolean>;
 };
+
+const studyBeats: Phase[] = [
+  "CONCEPT_INTRO",
+  "DIAGNOSTIC_SUBMIT",
+  "PEER_EXPLAIN",
+  "COMPREHENSION_CHECK",
+];
+
+function PhaseRail({ room }: { room: RoomView }) {
+  const { m } = useI18n();
+  const soloRoom = !!room.plan.solo;
+  const steps = studyBeats.filter((phase) => {
+    if (soloRoom && phase === "CONCEPT_INTRO" && room.phase !== phase)
+      return false;
+    return (
+      phase !== "PEER_EXPLAIN" ||
+      (!soloRoom && room.members.length > 1) ||
+      room.phase === phase
+    );
+  });
+  const activeIndex = steps.indexOf(room.phase);
+  if (activeIndex < 0) return null;
+  return (
+    <ul className="phase-rail" aria-label={m.stage.studyProgress}>
+      {steps.map((beat, index) => {
+        const state =
+          index < activeIndex
+            ? "done"
+            : index === activeIndex
+              ? "active"
+              : "upcoming";
+        return (
+          <li
+            key={beat}
+            className="phase-step"
+            data-state={state}
+            aria-current={state === "active" ? "step" : undefined}
+          >
+            <span className="phase-step-num" aria-hidden>
+              {state === "done" ? <Check size={11} /> : index + 1}
+            </span>
+            <span>
+              {soloRoom && beat === "DIAGNOSTIC_SUBMIT"
+                ? m.stage.answerStep
+                : m.phases[beat]}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 type CheckProps = StageProps & { onPendingEdit: (pending: boolean) => void };
 export function StudyStage(props: CheckProps) {
@@ -95,11 +147,7 @@ export function StudyStage(props: CheckProps) {
           </div>
         ) : (
           <div className="stage-bar">
-            <PhaseRail
-              phase={room.phase}
-              soloRoom={room.plan.solo}
-              hasPeers={room.members.length > 1}
-            />
+            <PhaseRail room={room} />
             <div className="stage-badges">
               <span className="meta-pill">
                 {m.modes[room.plan.mode ?? "Learn"]}
@@ -218,14 +266,35 @@ function readDraft(key: string): { answer: string; level: number | null } {
   return { answer: "", level: null };
 }
 
-function PrivateSubmission({ room, userId, act }: StageProps) {
+function PrivateSubmission({ room, userId, act, fixedAgenda }: StageProps) {
   const { busy } = useApp();
   const { m } = useI18n();
+  const [saving, setSaving] = useState(false);
   const isHost = room.host === userId;
   const options = room.plan.concepts[room.index].options;
-  const key = `colaminar:answer:${userId}:${room.id}:${room.index}:${room.version}`;
-  const [{ answer, level }, setDraft] = useState(() => readDraft(key));
+  const key = fixedAgenda
+    ? ""
+    : `colaminar:answer:${userId}:${room.id}:${room.index}:${room.version}`;
+  const [draft, setDraft] = useState<{
+    answer: string;
+    level: number | null;
+    position?: number;
+  }>(() => (key ? readDraft(key) : { answer: "", level: null }));
+  // A fixed agenda translates its choices in place when the locale changes.
+  const { level, position } = draft;
+  const answer =
+    position === undefined ? draft.answer : (options?.[position] ?? "");
+  async function submit() {
+    if (busy || !level || !answer.trim()) return;
+    setSaving(true);
+    try {
+      await act({ op: "answer", level, answer });
+    } finally {
+      setSaving(false);
+    }
+  }
   useEffect(() => {
+    if (!key) return;
     try {
       if (room.answered || (!answer && !level)) sessionStorage.removeItem(key);
       else sessionStorage.setItem(key, JSON.stringify({ answer, level }));
@@ -235,6 +304,7 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
   }, [key, answer, level, room.answered]);
   useEffect(
     () => () => {
+      if (!key) return;
       try {
         sessionStorage.removeItem(key);
       } catch {
@@ -251,11 +321,19 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
             <AnswerChoices
               options={options}
               value={answer}
-              onSelect={(answer) => setDraft({ answer, level })}
+              onSelect={(answer) =>
+                setDraft({
+                  answer,
+                  level,
+                  position: fixedAgenda ? options.indexOf(answer) : undefined,
+                })
+              }
             />
           ) : (
             <PrivateAnswer
-              label={room.plan.solo ? m.stage.yourAnswer : m.stage.privateAnswer}
+              label={
+                room.plan.solo ? m.stage.yourAnswer : m.stage.privateAnswer
+              }
               hint={room.plan.solo ? "" : m.stage.privateHint}
               value={answer}
               maxLength={textLimits.answer}
@@ -269,7 +347,7 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
               low: m.stage.unsure,
               high: m.stage.verySure,
             }}
-            onChange={(level) => setDraft({ answer, level })}
+            onChange={(level) => setDraft({ ...draft, level })}
           />
           {answer.trim() && !level && (
             <p role="status" className="small">
@@ -279,11 +357,9 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
           <div>
             <Button
               disabled={busy || !level || !answer.trim()}
-              onClick={() =>
-                level !== null && act({ op: "answer", level, answer })
-              }
+              onClick={submit}
             >
-              {busy
+              {saving
                 ? m.stage.savingAnswer
                 : room.plan.solo
                   ? m.stage.submitAnswer
@@ -298,7 +374,8 @@ function PrivateSubmission({ room, userId, act }: StageProps) {
             : m.stage.waitingGroupAnswers}
         </p>
       )}
-      {(!room.plan.solo || (isHost && room.submitted === room.members.length)) && (
+      {(!room.plan.solo ||
+        (isHost && room.submitted === room.members.length)) && (
         <div className="between ruled">
           {!room.plan.solo && (
             <span className="small">
@@ -384,7 +461,13 @@ function PeerExplanation({ room, userId, act }: StageProps) {
   );
 }
 
-function UnderstandingCheck({ room, userId, act, onPendingEdit }: CheckProps) {
+function UnderstandingCheck({
+  room,
+  userId,
+  act,
+  onPendingEdit,
+  fixedAgenda,
+}: CheckProps) {
   const { busy } = useApp();
   const { m } = useI18n();
   const [edit, setEdit] = useState<string | null>(null);
@@ -460,7 +543,14 @@ function UnderstandingCheck({ room, userId, act, onPendingEdit }: CheckProps) {
           {m.stage.retrySaving}
         </Button>
       )}
-      {!pending && <NextProblem room={room} userId={userId} act={act} />}
+      {!pending && (
+        <NextProblem
+          room={room}
+          userId={userId}
+          act={act}
+          fixedAgenda={fixedAgenda}
+        />
+      )}
     </>
   );
 }

@@ -18,8 +18,8 @@ import { DiscussionInsightView } from "./Discussion";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function Detail() {
-  const { me, fail, config } = useApp(),
-    { locale, m } = useI18n(),
+  const { me, fail } = useApp(),
+    { m } = useI18n(),
     { id } = useParams<{ id: string }>();
   const valid = !!id && uuid.test(id);
   const [record, setRecord] = useState<RecordView>();
@@ -83,7 +83,22 @@ export function Detail() {
       </Page>
     );
 
-  const { summary: memory } = record;
+  return <MemoryView record={record} />;
+}
+
+export function MemoryView({
+  record,
+  continueHref,
+  hideMastery = false,
+}: {
+  record: RecordView;
+  continueHref?: string;
+  hideMastery?: boolean;
+}) {
+  const { me, config } = useApp();
+  const { locale, m } = useI18n();
+  const { id, summary: memory } = record;
+  const archived = continueHref === undefined;
   const profile = memory.participant_profiles[0];
   const formattedDate = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
@@ -128,14 +143,19 @@ export function Detail() {
             <time className="small" dateTime={record.date}>
               {formattedDate}
             </time>
-            <AiActivity history={record.activity ?? []} />
+            {(archived || !!record.activity?.length) && (
+              <AiActivity history={record.activity ?? []} />
+            )}
             <div className="memory-actions">
-              {me.guest ? (
+              {archived && me?.guest ? (
                 <Claim id={id} />
               ) : (
                 <Link
                   className="cl-button cl-primary"
-                  href={"/rooms/new?from=" + encodeURIComponent(id)}
+                  href={
+                    continueHref ?? "/rooms/new?from=" + encodeURIComponent(id)
+                  }
+                  prefetch={archived ? undefined : false}
                 >
                   {m.memory.continueFrom}
                 </Link>
@@ -193,9 +213,11 @@ export function Detail() {
                                 </>
                               )}
                             <span className="small">{concept.difficulty}</span>
-                            <span className="small">
-                              {m.memory.groupMastery(masteryPct)}
-                            </span>
+                            {!hideMastery && (
+                              <span className="small">
+                                {m.memory.groupMastery(masteryPct)}
+                              </span>
+                            )}
                           </div>
                         </div>
                         <RichText

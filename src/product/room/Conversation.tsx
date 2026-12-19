@@ -1,9 +1,11 @@
 import {
+  memo,
   useMemo,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  useId,
 } from "react";
 import { ArrowDown, ArrowUp, Maximize2, Reply, X } from "lucide-react";
 import { Button, IconButton, glass, tones } from "@/design/components";
@@ -12,13 +14,48 @@ import { textLimits } from "@/lib/config/limits";
 import { useApp } from "../shell";
 import { useI18n } from "../i18n";
 import { MathText, RichText } from "../math";
-import { Currents } from "./Currents";
 import { ReadingSheet, ResizeChat } from "./ConversationFrame";
 
 const clock = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
   minute: "2-digit",
 });
+const Currents = memo(function Currents() {
+  const id = useId();
+  return (
+    <svg
+      className="chat-currents"
+      viewBox="0 0 360 52"
+      preserveAspectRatio="none"
+      aria-hidden
+    >
+      <defs>
+        <linearGradient id={id}>
+          <stop stopColor="var(--mint)" />
+          <stop offset=".33" stopColor="var(--sky)" />
+          <stop offset=".57" stopColor="var(--accent)" />
+          <stop offset=".81" stopColor="var(--iris)" />
+          <stop offset="1" stopColor="var(--rose)" />
+        </linearGradient>
+      </defs>
+      {[0, 1, 2].map((band) => (
+        <g key={band} fill="none" stroke={"url(#" + id + ")"} strokeWidth=".85">
+          {Array.from({ length: 6 }, (_, i) => {
+            const n = band * 6 + i;
+            return (
+              <path
+                key={i}
+                opacity={0.22 + i * 0.083}
+                d={`M-8 ${26 + n * 0.8} C60 ${-22 + n * 4} 96 ${75 - n * 3} 178 ${24 + n * 0.25} S282 ${62 - n * 5} 368 ${18 + n * 1.35}`}
+              />
+            );
+          })}
+        </g>
+      ))}
+    </svg>
+  );
+});
+
 function preview(message: Message) {
   const excerpt = message.text
     .split(/\n\s*\n/)[0]
@@ -38,6 +75,9 @@ export function Conversation({
   compact,
   open,
   hidden = false,
+  userId,
+  busy = false,
+  maxLength = textLimits.message,
 }: {
   room: RoomView;
   send: (text: string, replyTo?: string) => Promise<void>;
@@ -45,8 +85,11 @@ export function Conversation({
   compact: boolean;
   open: boolean;
   hidden?: boolean;
+  userId: string;
+  busy?: boolean;
+  maxLength?: number;
 }) {
-  const { config, me } = useApp();
+  const { config } = useApp();
   const { m } = useI18n();
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -73,7 +116,11 @@ export function Conversation({
     ["LOBBY", "CONCEPT_INTRO", "DIAGNOSTIC_SUBMIT"].includes(room.phase);
   const asking = /@ai\b/i.test(draft);
   const blocked =
-    !draft.trim() || sending || (asking && (examLocked || streaming));
+    !draft.trim() ||
+    draft.length > maxLength ||
+    busy ||
+    sending ||
+    (asking && (examLocked || streaming));
   const rosterKey = JSON.stringify(
     room.members.map(({ id, name, tone }) => [id, name, tone]),
   );
@@ -240,7 +287,7 @@ export function Conversation({
                 )}
                 <strong>
                   {name}
-                  {me?.id === msg.author && m.chat.you}
+                  {userId === msg.author && m.chat.you}
                 </strong>
                 <time dateTime={msg.created}>
                   {clock.format(new Date(msg.created))}
@@ -296,14 +343,14 @@ export function Conversation({
           </article>
         );
       }),
-    [visible, feed, me?.id, members, byId, config.ai, m],
+    [visible, feed, userId, members, byId, config.ai, m],
   );
   if (!visible) return null;
   const soloRoom = !!room.plan.solo;
   const content = (
     <div
       className="chat-content"
-      data-flow={streaming || sending}
+      data-flow={streaming || sending || busy}
       data-asking={asking}
     >
       <header className="notebook-head">
@@ -404,7 +451,7 @@ export function Conversation({
             placeholder={
               soloRoom ? m.chat.placeholderSolo : m.chat.placeholderGroup
             }
-            maxLength={textLimits.message}
+            maxLength={maxLength}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (
@@ -417,7 +464,7 @@ export function Conversation({
               }
             }}
           />
-          {asking && config.ai && (
+          {(asking || (!room.code && draft.trim())) && config.ai && (
             <p className="small" role="note">
               {m.legal.aiNotice}
             </p>
@@ -425,9 +472,7 @@ export function Conversation({
           <div className="between">
             <Button
               variant="ghost"
-              disabled={
-                examLocked || (!asking && draft.length > textLimits.message - 4)
-              }
+              disabled={examLocked || (!asking && draft.length > maxLength - 4)}
               aria-pressed={asking}
               onClick={() => {
                 setDraft(

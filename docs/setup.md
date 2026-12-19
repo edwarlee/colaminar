@@ -40,6 +40,12 @@ Run `npm run config:check` to see which files were loaded and which providers ar
 - `COLAMINAR_MODE=connected` requires all four Supabase values. AI and LiveKit each activate when configured.
 - `npm run dev:local` forces the app to ignore provider keys. Embedded data and Supabase data are separate. Changing modes does not migrate local accounts.
 
+### Live study demo
+
+Open `/demo` or select **Try demo** from home. Use `COLAMINAR_MODE=auto` and the [Nebius settings](#nebius-token-factory) to run with only AI configured. Opening a demo starts two billable model calls. Reloading starts a fresh session. Local mode or a missing provider shows a service error and never substitutes scripted chat. The normal local practice facilitator is unchanged.
+
+The demo uses no database for rate limits. The [route](../src/app/api/demo/route.ts) limits requests per address and instance. Set a provider spending limit or an edge rate limit for a public deployment if you need a budget shared across instances.
+
 ### Supabase
 
 Use a dedicated project in Frankfurt. Fill in the project URL, publishable/anon key, server secret/service role and Postgres URI in [.env.example](../.env.example). Use the **Session pooler** connection string from Connect with the database password URL-encoded. The migration uses an owner connection.

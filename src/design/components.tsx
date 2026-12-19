@@ -22,7 +22,6 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import katex from "katex";
-import { specularProps } from "./appearance";
 
 export type Material = "clear" | "frosted" | "reading";
 export function glass(material: Material) {
@@ -436,7 +435,7 @@ export function VoiceBar({
   };
 }) {
   return (
-    <div className={glass("clear") + " cl-voice cl-row"} {...specularProps()}>
+    <div className={glass("clear") + " cl-voice cl-row"}>
       <div className="cl-voice-actions cl-row">
         {connected && (
           <IconButton

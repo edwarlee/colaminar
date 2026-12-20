@@ -1,0 +1,48 @@
+.study .session-plan .group {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.session-plan .group p {
+  grid-column: 1/-1;
+  min-height: 3.12em;
+  text-wrap: pretty;
+}
+.session-plan .cl-segmented button {
+  min-width: 74px;
+}
+.session-plan .split {
+  align-items: end;
+}
+@media (max-width: 1020px) {
+  .study .session-plan .group {
+    display: flex;
+    align-items: flex-start;
+  }
+  .study .session-plan .split {
+    gap: 10px;
+  }
+}
+@media (max-width: 820px) {
+  .study .session-plan .group {
+    display: grid;
+  }
+  .session-plan .group p {
+    min-height: 0;
+  }
+}
+@media (max-width: 600px) {
+  .study .session-plan .split {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .session-plan .cl-segmented button {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 390px) {
+  .study .session-plan .group {
+    display: flex;
+    gap: 6px;
+  }
+}

@@ -7,25 +7,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px 32px;
 }
-.study .session-plan {
+.session-form .session-plan {
   padding-left: 32px;
   border-left: 1px solid var(--line);
-}
-.session-plan .group {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-}
-.session-plan .group p {
-  grid-column: 1/-1;
-  min-height: 3.12em;
-  text-wrap: pretty;
-}
-.session-plan .cl-segmented button {
-  min-width: 74px;
-}
-.session-form .split {
-  align-items: end;
 }
 .session-form .legal-confirm {
   font-size: var(--label);
@@ -75,18 +59,11 @@
   font-size: 15px;
 }
 @media (max-width: 1020px) {
-  .session-plan .group {
-    display: flex;
-    align-items: flex-start;
-  }
-  .study .session-plan {
+  .session-form .session-plan {
     padding-left: 24px;
   }
   .session-form {
     column-gap: 24px;
-  }
-  .session-form .split {
-    gap: 10px;
   }
 }
 @media (max-width: 820px) {
@@ -97,24 +74,15 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
-  .study .session-plan {
+  .session-form .session-plan {
     padding: 20px 0 0;
     border-left: 0;
     border-top: 1px solid var(--line);
-  }
-  .session-plan .group {
-    display: grid;
-  }
-  .session-plan .group p {
-    min-height: 0;
   }
 }
 @media (max-width: 600px) {
   .study .new-room {
     gap: 20px;
-  }
-  .study .session-form .split {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   }
   .study .session-form .form-footer {
     display: grid;
@@ -122,17 +90,5 @@
   }
   .session-form .form-footer .cl-button {
     width: 100%;
-  }
-  .session-plan .cl-segmented button {
-    min-width: 0;
-    padding-inline: 10px;
-  }
-}
-@media (max-width: 390px) {
-  .session-plan .group {
-    display: flex;
-  }
-  .study .session-plan .group {
-    gap: 6px;
   }
 }

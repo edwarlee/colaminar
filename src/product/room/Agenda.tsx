@@ -12,43 +12,16 @@ import {
 import { AnswerChoices } from "./AnswerChoices";
 import { MAX_AGENDA_ITEMS } from "@/lib/config/limits";
 import { Button, Field, IconButton } from "@/design/components";
-import {
-  formats,
-  type Format,
-  type Plan,
-  type RoomView,
-} from "@/lib/contracts";
+import type { Plan, RoomView } from "@/lib/contracts";
+import { FormatPicker } from "../SessionPlan";
 import { hasUsableProblem } from "@/lib/math";
 import { useApp } from "../shell";
 import { useI18n } from "../i18n";
 import { MathText, RichText } from "../math";
 import type { StageProps } from "./StudyStage";
 
-export function FormatPicker({
-  value,
-  onChange,
-}: {
-  value: Format;
-  onChange: (format: Format) => void;
-}) {
-  const { m } = useI18n();
-  return (
-    <label className="cl-field">
-      {m.agenda.problemFormat}
-      <select
-        className="cl-input"
-        value={value}
-        onChange={(e) => onChange(formats.parse(e.target.value))}
-      >
-        {formats.options.map((f) => (
-          <option key={f} value={f}>
-            {m.formats[f]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+// Keep the existing study imports independent of the creation form.
+export { FormatPicker };
 
 function EditAgenda({
   plan,

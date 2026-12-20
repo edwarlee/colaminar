@@ -11,14 +11,11 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useId } from "react";
 import { Progress } from "./Progress";
-import { FormatPicker } from "./room/Agenda";
-import type { Mode, Format } from "@/lib/contracts";
-import { Button, Field, IconButton, Segmented } from "@/design/components";
+import { SessionPlan } from "./SessionPlan";
+import { Button, Field, IconButton } from "@/design/components";
 import "./start.css";
 import {
   MAX_PARTICIPANTS,
-  MAX_AGENDA_ITEMS,
-  DEFAULT_PROBLEMS,
   materialLimits,
   textLimits,
 } from "@/lib/config/limits";
@@ -46,24 +43,20 @@ function checkUploads(files: File[], c: Messages["create"]) {
 export function NewRoom() {
   const { me, busy, run, fail, config } = useApp();
   const { locale, m } = useI18n();
-  const [sessionType, setSessionType] = useState<"Group" | "Solo">("Group");
-  const [mode, setMode] = useState<Mode>("Learn");
-  const [format, setFormat] = useState<Format>("Auto");
+  const [params] = useState(() => new URLSearchParams(location.search));
+  const [solo, setSolo] = useState(params.get("solo") === "1");
   const [preparing, setPreparing] = useState("");
   const [memories, setMemories] = useState<RecordView[]>([]);
   const [selected, setSelected] = useState("");
   const [uploads, setUploads] = useState<File[]>([]);
   const uploadId = useId();
   const error = checkUploads(uploads, m.create);
-  const solo = sessionType === "Solo";
-  const params = new URLSearchParams(location.search);
   useEffect(() => {
-    if (params.get("solo") === "1") setSessionType("Solo");
     if (me && !me.guest) {
       setSelected(params.get("from") ?? "");
       api<RecordView[]>("memory").then(setMemories).catch(fail);
     }
-  }, [me]);
+  }, [me, params, fail]);
 
   return (
     <Page
@@ -131,7 +124,10 @@ export function NewRoom() {
             />
           )}
           {!me && <AgeConfirm />}
-          <details className="materials-picker ruled">
+          <details
+            className="materials-picker ruled"
+            open={params.get("materials") === "1"}
+          >
             <summary>
               <Paperclip size={17} />
               {m.create.addMaterials}
@@ -220,63 +216,7 @@ export function NewRoom() {
             </fieldset>
           )}
         </div>
-        <div className="session-plan stack">
-          <div className="group">
-            <span className="field-title">{m.create.whoLabel}</span>
-            <div>
-              <Segmented<"Group" | "Solo">
-                label={m.create.whoLabel}
-                value={sessionType}
-                options={[
-                  { value: "Group", label: m.create.group },
-                  { value: "Solo", label: m.create.individual },
-                ]}
-                onChange={setSessionType}
-              />
-            </div>
-            <p className="small">
-              {solo ? m.create.whoSoloDesc : m.create.whoGroupDesc}
-            </p>
-            <input type="hidden" name="solo" value={solo ? "1" : "0"} />
-          </div>
-          <div className="group">
-            <span className="field-title">{m.create.modeLabel}</span>
-            <div>
-              <Segmented<Mode>
-                label={m.create.modeLabel}
-                value={mode}
-                options={[
-                  { value: "Learn", label: m.modes.Learn },
-                  { value: "Exam", label: m.modes.Exam },
-                ]}
-                onChange={setMode}
-              />
-            </div>
-            <p className="small">
-              {mode === "Learn"
-                ? solo
-                  ? m.create.modeLearnSolo
-                  : m.create.modeLearnGroup
-                : solo
-                  ? m.create.modeExamSolo
-                  : m.create.modeExamGroup}
-            </p>
-            <input type="hidden" name="mode" value={mode} />
-          </div>
-          <div className="split">
-            <FormatPicker value={format} onChange={setFormat} />
-            <input type="hidden" name="format" value={format} />
-            <Field
-              label={m.create.problemCount}
-              name="problemCount"
-              type="number"
-              min={1}
-              max={MAX_AGENDA_ITEMS}
-              required
-              defaultValue={DEFAULT_PROBLEMS}
-            />
-          </div>
-        </div>
+        <SessionPlan room={{ params, solo, setSolo }} />
 
         <div className="between form-footer ruled">
           <span className="small">

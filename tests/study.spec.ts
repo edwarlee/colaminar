@@ -718,13 +718,13 @@ test("motion responds to input, stays quiet in private work and respects reduced
   page,
 }, testInfo) => {
   await page.goto("/");
-  const mass = page.locator(".free-fall .mass").first();
+  const play = page.locator(".home-demo .demo-play");
   await page.mouse.move(0, 0);
-  await expect(mass).toHaveCSS("transform", "none");
+  await expect(play).toHaveCSS("transform", "none");
   await page.locator(".home-demo").hover();
-  await expect(mass).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 12)");
+  await expect(play).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, -3)");
   await page.mouse.move(0, 0);
-  await expect(mass).toHaveCSS("transform", "none");
+  await expect(play).toHaveCSS("transform", "none");
   await page.screenshot({ path: testInfo.outputPath("day.png") });
   await button(page, "Dark").click();
   const thumb = page.locator(".cl-mode .cl-thumb");
@@ -741,8 +741,8 @@ test("motion responds to input, stays quiet in private work and respects reduced
   await page.screenshot({ path: testInfo.outputPath("night.png") });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator(".home-demo").hover();
-  await expect(mass).toHaveCSS("transition-duration", "0s");
-  await expect(mass).toHaveCSS("transform", "none");
+  await expect(play).toHaveCSS("transition-duration", "0s");
+  await expect(play).toHaveCSS("transform", "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByText("Create a room").click();
   await page.getByLabel("Display name").fill("Host");
@@ -816,6 +816,7 @@ test("the home page shows the deployment and release in the footer", async ({
     await page.goto("/");
     const release = page.getByRole("contentinfo").locator(".release");
     await expect(release).toHaveText(deployment + " v1.3.1");
+    await release.scrollIntoViewIfNeeded();
     await expect(release).toBeInViewport();
     if (language !== "English") {
       await page.locator(".cl-lang-trigger").click();

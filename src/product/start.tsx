@@ -1,11 +1,7 @@
 "use client";
-import Link from "next/link";
 import {
   ArrowRight,
-  BookOpen,
   FileText,
-  Play,
-  Plus,
   Upload,
   Paperclip,
   ChevronDown,
@@ -14,15 +10,12 @@ import {
   X,
 } from "lucide-react";
 import { useState, useEffect, useId } from "react";
-import { FreeFallPlate } from "./FreeFallPlate";
 import { Progress } from "./Progress";
 import { FormatPicker } from "./room/Agenda";
 import type { Mode, Format } from "@/lib/contracts";
 import { Button, Field, IconButton, Segmented } from "@/design/components";
 import "./start.css";
 import {
-  ROOM_CODE,
-  ROOM_CODE_LENGTH,
   MAX_PARTICIPANTS,
   MAX_AGENDA_ITEMS,
   DEFAULT_PROBLEMS,
@@ -48,106 +41,6 @@ function checkUploads(files: File[], c: Messages["create"]) {
       return c.errFileSize(file.name, materialLimits.fileMb);
   }
   return "";
-}
-
-export function Home() {
-  const [code, setCode] = useState("");
-  const [error, setError] = useState("");
-  const codeId = useId();
-  const { me } = useApp();
-  const { m } = useI18n();
-  const member = me && !me.guest ? me : null;
-
-  return (
-    <main className="home-stage">
-      <section className="home-hero" aria-label={m.home.consoleLabel}>
-        <h1 className={member ? "welcome-back" : undefined}>
-          {member ? m.auth.welcome(member.name) : m.home.heading}
-        </h1>
-        <p className="home-lead">{m.home.lead}</p>
-        <div className="entry-console">
-          <Link className="cl-button cl-primary entry-create" href="/rooms/new">
-            <Plus size={20} />
-            {m.home.createRoom}
-          </Link>
-          <span className="entry-divider">{m.home.or}</span>
-          <form
-            className="entry-join"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (/[^A-Z0-9]/.test(code)) return setError(m.home.errChars);
-              if (!ROOM_CODE.test(code)) return setError(m.home.errLength);
-              location.assign("/rooms/" + code);
-            }}
-          >
-            <div className="entry-code-field">
-              <label htmlFor={codeId} className="entry-code-label">
-                {m.home.roomCode}
-              </label>
-              <input
-                id={codeId}
-                className="cl-input entry-code-input"
-                placeholder="ABC123"
-                autoComplete="off"
-                spellCheck={false}
-                value={code}
-                aria-invalid={!!error}
-                aria-describedby={error ? codeId + "-err" : undefined}
-                onChange={(e) => {
-                  setCode(
-                    e.target.value
-                      .toUpperCase()
-                      .replace(/\s/g, "")
-                      .slice(0, ROOM_CODE_LENGTH),
-                  );
-                  setError("");
-                }}
-              />
-            </div>
-            <Button
-              variant="secondary"
-              type="submit"
-              className="entry-join-btn"
-            >
-              {m.home.joinRoom}
-              <ArrowRight size={17} />
-            </Button>
-            {error && (
-              <span id={codeId + "-err"} role="alert" className="entry-error">
-                {error}
-              </span>
-            )}
-          </form>
-        </div>
-        <div className="home-return">
-          <Link href="/rooms/new?solo=1">
-            <UserRound size={17} aria-hidden />
-            {m.create.titleSolo}
-          </Link>
-          {member && (
-            <Link className="home-memory-link" href="/memory">
-              <BookOpen size={17} />
-              {m.home.yourMemories}
-            </Link>
-          )}
-        </div>
-      </section>
-      <Link className="home-demo" href="/demo">
-        <FreeFallPlate />
-        <div className="demo-caption">
-          <div>
-            <h2>{m.home.demoQuestion}</h2>
-            <p>{m.home.demoPartners}</p>
-          </div>
-          <span className="demo-play">
-            <Play size={16} fill="currentColor" aria-hidden />
-            <span>{m.home.tryDemo}</span>
-            <span className="demo-duration">{m.home.demoDuration}</span>
-          </span>
-        </div>
-      </Link>
-    </main>
-  );
 }
 
 export function NewRoom() {

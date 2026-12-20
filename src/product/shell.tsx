@@ -243,10 +243,8 @@ export function Shell({
             >
               {session.config.deployment} v{session.config.version}
             </button>
-            {pathname === "/" ? (
-              <Link href="/usage">{m.activity.view}</Link>
-            ) : (
-              session.me && <Link href="/usage">{m.activity.usage}</Link>
+            {session.me && pathname !== "/" && (
+              <Link href="/usage">{m.activity.usage}</Link>
             )}
             <LegalLinks />
             {!initialConfig && !session.config.cloud && (

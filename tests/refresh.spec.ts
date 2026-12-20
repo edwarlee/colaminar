@@ -194,3 +194,81 @@ test("the mobile home menu stays anchored and changing language keeps the curren
   await checkAccessibility(page);
   expect(requests).toEqual(["/api/config", "/api/me"]);
 });
+
+test("room creation and AI usage stay in the hero above the real, provider-free tour", async ({
+  page,
+}) => {
+  const inference: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/demo")) inference.push(request.url());
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "Orbit");
+  const hero = page.getByRole("region", { name: m.home.consoleLabel });
+  const usage = hero.getByRole("link", { name: m.activity.view });
+  const create = hero.getByRole("link", { name: m.home.createRoom });
+  await expect(usage).toHaveAttribute("href", "/usage");
+  await expect(create).toHaveAttribute("href", "/rooms/new");
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 800],
+    [768, 1024],
+    [390, 844],
+    [320, 667],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await checkLayout(page);
+    for (const link of [usage, create])
+      await expect(link).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: m.home.tour }).click();
+  const tour = page.locator("#study-tour");
+  await expect(tour).toBeInViewport();
+  for (const [index, file] of ["predict", "discuss", "memory"].entries()) {
+    const select = tour.locator(".tour-steps button").nth(index);
+    await select.press("Enter");
+    await expect(select).toHaveAttribute("aria-pressed", "true");
+    const preview = tour.getByRole("button", { name: "View full screenshot" });
+    await preview.press("Enter");
+    const dialog = page.getByRole("dialog");
+    const image = dialog.getByRole("img");
+    await expect(image).toHaveAttribute("src", "/tour/" + file + ".webp");
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBe(1440);
+    await button(page, "Actual size").click();
+    await expect(image).toHaveCSS("width", "1440px");
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeFocused();
+  }
+  await checkAccessibility(page);
+  expect(inference).toEqual([]);
+});
+
+test("scrolling moves through the tour in either direction without changing a join code", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const input = page.getByLabel(m.home.roomCode);
+  await input.fill("sci123");
+  const tour = page.locator("#study-tour");
+  for (const step of [0, 1, 2, 1, 0]) {
+    await tour.evaluate((section, step) => {
+      const pin = section.querySelector<HTMLElement>(".tour-pin")!;
+      const distance =
+        section.getBoundingClientRect().height - pin.offsetHeight;
+      window.scrollTo(
+        0,
+        scrollY + section.getBoundingClientRect().top + (step / 2) * distance,
+      );
+    }, step);
+    await expect(tour.locator(".tour-steps button").nth(step)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  }
+  await expect(input).toHaveValue("SCI123");
+});

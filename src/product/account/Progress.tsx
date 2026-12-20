@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import type { RecordView } from "@/lib/contracts";
 import { api } from "../client";
 import { Button } from "@/design/components";
-import { Claim, Page, useApp } from "../shell";
+import { Page, useApp } from "../shell";
 import { useI18n } from "../i18n";
+import { StudyInvitation } from "./StudyInvitation";
+import { MathText } from "../math";
+import { ChevronRight } from "lucide-react";
 import { ObservationList } from "../memory/ObservationList";
 import {
   participationSummary,
@@ -37,16 +40,9 @@ export function Progress() {
   if (!me || me.guest)
     return (
       <Page title={m.progress.title}>
-        <p>{m.progress.guestLead}</p>
-        <div>
-          {me ? (
-            <Claim />
-          ) : (
-            <Link className="cl-button cl-primary" href="/auth">
-              {m.nav.signIn}
-            </Link>
-          )}
-        </div>
+        <StudyInvitation>
+          <p>{m.progress.guestLead}</p>
+        </StudyInvitation>
       </Page>
     );
   if (failed)
@@ -60,8 +56,10 @@ export function Progress() {
     );
   if (!records)
     return (
-      <Page title={m.progress.title}>
-        <p>{m.progress.loading}</p>
+      <Page title={m.progress.title} wide>
+        <p className="library-loading" role="status">
+          {m.progress.loading}
+        </p>
       </Page>
     );
   const sessions = records.filter((r) => r.discussion);
@@ -81,12 +79,15 @@ export function Progress() {
   const solid = [...latest].filter(([, c]) => c.grasp === "solid");
   const open = [...latest].filter(([, c]) => c.grasp !== "solid");
   return (
-    <Page title={m.progress.title} wide>
-      <p>{m.progress.intro}</p>
+    <Page title={m.progress.title} wide className="profile-page">
       {!sessions.length ? (
-        <p>{m.progress.empty}</p>
+        <StudyInvitation>
+          <p>{m.progress.intro}</p>
+          <p>{m.progress.empty}</p>
+        </StudyInvitation>
       ) : (
         <>
+          <p>{m.progress.intro}</p>
           <div className="split ruled">
             <ObservationList
               title={m.progress.conceptsThatSit}
@@ -110,14 +111,26 @@ export function Progress() {
                 .slice(0, 12)
                 .map(({ id, date, summary, discussion }) => (
                   <Link key={id} href={"/memory/" + id} className="session-row">
-                    <strong>{summary.session_title}</strong>
-                    <span className="small">
-                      {new Date(date).toLocaleDateString(locale)} ·{" "}
-                      {speakingTime(discussion!.participation.spoken_seconds)}{" "}
-                      {m.progress.spoken} ·{" "}
-                      {participationSummary(discussion!.participation, m.memory)}
-                    </span>
-                    <ShareMeter share={discussion!.participation.share} />
+                    <time className="small" dateTime={date}>
+                      {new Date(date).toLocaleDateString(locale, {
+                        dateStyle: "medium",
+                      })}
+                    </time>
+                    <div className="group">
+                      <strong>
+                        <MathText text={summary.session_title} />
+                      </strong>
+                      <span className="small">
+                        {speakingTime(discussion!.participation.spoken_seconds)}{" "}
+                        {m.progress.spoken} ·{" "}
+                        {participationSummary(
+                          discussion!.participation,
+                          m.memory,
+                        )}
+                      </span>
+                      <ShareMeter share={discussion!.participation.share} />
+                    </div>
+                    <ChevronRight size={18} aria-hidden />
                   </Link>
                 ))}
             </div>

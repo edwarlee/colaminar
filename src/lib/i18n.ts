@@ -78,6 +78,17 @@ const en = {
     title: "Version history",
     entries: [
       {
+        version: "1.4.0",
+        changes: [
+          "Try the new demo mode without an account. Two AI classmates respond live as you work through problems about free fall.",
+          "Redesigned the entire app, from joining a room to reviewing worked solutions in Session Memory.",
+          "Added Orbit as the default theme for new visitors. Your saved theme stays the same.",
+          "Explore the animated homepage tour and zoom in on real screenshots of private answers, group chat and Session Memory.",
+          "Find “View AI usage” next to “Create a room” on the homepage.",
+          "Choose group or solo study, Learn or Exam mode, the problem format and the number of problems right on the homepage.",
+        ],
+      },
+      {
         version: "1.3.1",
         changes: [
           "Fixed a token counting bug that left earlier AI usage out of the project total.",
@@ -127,6 +138,10 @@ const en = {
     ],
   },
   nav: {
+    pageMissing: "Page not found",
+    pageMissingDesc: "This page may have moved. Check the link or return home.",
+    pageError: "Something went wrong",
+    pageErrorDesc: "Try loading this page again or return home.",
     homeLabel: "Colaminar home",
     primaryLabel: "Primary",
     menuToggle: "Account and appearance",
@@ -166,8 +181,16 @@ const en = {
     system: "System",
   },
   home: {
-    heading: "Study together.",
-    lead: "Bring a question, compare your reasoning and teach each other. Keep what you learn in a shared session Memory.",
+    tour: "See how it works",
+    bring: "Bring your notes.",
+    materials: "Paste a syllabus, upload a worksheet or share a photo of your notes. Colaminar uses the pages that match your topic.",
+    demoPartners: "Study free fall with two AI classmates.",
+    heading: "Study",
+    emphasis: "together",
+    lead: "Try a problem on your own. Get private AI feedback, then compare solutions with your group.",
+    tryDemo: "Try demo",
+    demoLive: "Live AI",
+    demoTopic: "Free fall, mass and air resistance",
     consoleLabel: "Start or join a study room",
     createRoom: "Create a room",
     roomCode: "Room code",
@@ -184,7 +207,7 @@ const en = {
     displayName: "Display name",
     displayNamePlaceholder: "Your name",
     topicLabel: "What do you want to study?",
-    topicPlaceholder: "e.g. Conservation of angular momentum",
+    topicPlaceholder: "e.g. Angular momentum",
     whoLabel: "Who is studying?",
     whoGroupDesc:
       "Study live with peers via chat, voice and peer explanations.",
@@ -249,6 +272,7 @@ const en = {
     "Need another example": "Need another example",
   } as Record<CheckIn, string>,
   room: {
+    demo: "Demo",
     notFound: "Room not found",
     notFoundDesc: "Room codes are six letters or numbers.",
     backHome: "Back to home",
@@ -276,7 +300,7 @@ const en = {
     endSession: "End session",
     reconnecting: "Reconnecting to your room…",
     conversation: "Conversation",
-    newMessages: "New messages",
+    newMessages: (n: number) => (n === 1 ? "1 new message" : `${n} new messages`),
     endDialogTitle: "End this session?",
     endDialogGroup:
       "Everyone will move to the session Memory. You can start a new room from it later.",
@@ -304,6 +328,10 @@ const en = {
     },
   },
   stage: {
+    preparingProblem: "Preparing the next problem",
+    reviewingAnswers: "Reviewing answers",
+    revisiting: "Revisiting this concept",
+    stillWorking: "Still working. You can leave this tab open.",
     studyProgress: "Study loop progress",
     answerStep: "Answer",
     creatingMemory: "Creating your session Memory",
@@ -324,6 +352,9 @@ const en = {
     previewOnly: "Preview only. Choose your answer during the private step.",
     waitingHost: "Waiting for the host to continue.",
     chooseOne: "Choose one answer",
+    correctChoice: "Correct answer",
+    choseCorrectly: "Your answer is correct",
+    choseIncorrectly: "Your answer is incorrect",
     privateAnswer: "Private answer",
     yourAnswer: "Your answer",
     privateHint: "Only you and the AI can see this answer before discussion.",
@@ -356,7 +387,7 @@ const en = {
     checkInSaved: "Check-in saved",
     checkedInCount: (checks: number, total: number) =>
       `${checks}/${total} checked in`,
-    gotItPercent: (pct: number) => `${pct}% got it`,
+    choseGotIt: (share: string) => `${share} selected “Got it”`,
     retrySaving: "Retry saving",
   },
   agenda: {
@@ -434,6 +465,8 @@ const en = {
     continueAnyway: "Continue anyway",
   },
   chat: {
+    resize: "Resize conversation",
+    explain: "Explain in chat",
     title: "Conversation",
     aiFacilitator: "AI facilitator",
     practiceFacilitator: "Practice facilitator",
@@ -577,6 +610,7 @@ const en = {
     spoken: "spoken",
   },
   memory: {
+    noObservations: "No observations yet.",
     title: "Memory",
     sessionMemory: "Session Memory",
     guestLead: "Save your sessions and pick up where you left off.",
@@ -604,7 +638,6 @@ const en = {
       "Complete a problem or check-in to collect personal takeaways here.",
     conceptsCovered: "Concepts covered",
     conceptCount: (n: number) => (n === 1 ? "1 concept" : `${n} concepts`),
-    groupMastery: (pct: number) => `${pct}% group mastery`,
     questionsAndAnswers: (n: number) =>
       n > 1
         ? `Questions and worked answers (${n})`
@@ -702,6 +735,17 @@ const de: Messages = {
     title: "Versionsverlauf",
     entries: [
       {
+        version: "1.4.0",
+        changes: [
+          "Im neuen Demomodus löst du ohne Anmeldung Aufgaben zum freien Fall. Zwei KI-Lernpartner gehen in Echtzeit auf deinen Lösungsweg ein.",
+          "Wir haben die gesamte App neu gestaltet, vom Beitritt zum Lernraum bis zum Nachlesen der Lösungswege im Session-Memory.",
+          "Orbit ist das neue Standardfarbschema. Deine gespeicherte Auswahl bleibt erhalten.",
+          "Die animierte Tour auf der Startseite zeigt echte Screenshots von privaten Antworten, Gruppenchat und Session-Memory. Du kannst jedes Bild vergrößern.",
+          "Auf der Startseite findest du „KI-Nutzung ansehen“ jetzt direkt neben „Raum erstellen“.",
+          "Wähle direkt auf der Startseite, ob du allein oder in der Gruppe lernst, und lege Modus, Aufgabenformat und Anzahl fest.",
+        ],
+      },
+      {
         version: "1.3.1",
         changes: [
           "Ein Fehler bei der Tokenzählung wurde behoben. Frühere KI-Nutzung wird jetzt in der Projektsumme berücksichtigt.",
@@ -751,6 +795,10 @@ const de: Messages = {
     ],
   },
   nav: {
+    pageMissing: "Seite nicht gefunden",
+    pageMissingDesc: "Diese Seite wurde möglicherweise verschoben. Prüfe den Link oder kehre zur Startseite zurück.",
+    pageError: "Etwas ist schiefgegangen",
+    pageErrorDesc: "Lade die Seite erneut oder kehre zur Startseite zurück.",
     homeLabel: "Colaminar Startseite",
     primaryLabel: "Hauptnavigation",
     menuToggle: "Konto und Darstellung",
@@ -792,8 +840,16 @@ const de: Messages = {
     system: "System",
   },
   home: {
-    heading: "Gemeinsam lernen.",
-    lead: "Bring eine Frage mit, vergleicht eure Lösungswege und erklärt euch Konzepte gegenseitig. Haltet euer Wissen im gemeinsamen Session-Memory fest.",
+    tour: "So funktioniert’s",
+    bring: "Bring deine Unterlagen mit.",
+    materials: "Füge den Stoffplan ein oder lade ein Übungsblatt oder ein Foto deiner Notizen hoch. Colaminar nutzt die Seiten, die zu deinem Thema passen.",
+    demoPartners: "Erkunde den freien Fall mit zwei KI-Lernpartnern.",
+    heading: "Gemeinsam",
+    emphasis: "lernen",
+    lead: "Löse die Aufgabe zuerst allein. Hol dir persönliches KI-Feedback und vergleiche dann die Lösungswege in der Gruppe.",
+    tryDemo: "Demo ausprobieren",
+    demoLive: "Live-KI",
+    demoTopic: "Freier Fall, Masse und Luftwiderstand",
     consoleLabel: "Lernraum erstellen oder beitreten",
     createRoom: "Raum erstellen",
     roomCode: "Raumcode",
@@ -810,7 +866,7 @@ const de: Messages = {
     displayName: "Anzeigename",
     displayNamePlaceholder: "Dein Name",
     topicLabel: "Was möchtest du lernen?",
-    topicPlaceholder: "z. B. Drehimpulserhaltung oder Eigenwerte von Matrizen",
+    topicPlaceholder: "z. B. Drehimpulserhaltung",
     whoLabel: "Wie möchtest du lernen?",
     whoGroupDesc:
       "Lerne live in der Gruppe mit Chat, Sprachchat und Peer-Erklärungen.",
@@ -878,6 +934,7 @@ const de: Messages = {
     "Need another example": "Noch ein Beispiel",
   },
   room: {
+    demo: "Demo",
     notFound: "Raum nicht gefunden",
     notFoundDesc: "Raumcodes bestehen aus sechs Buchstaben oder Ziffern.",
     backHome: "Zur Startseite",
@@ -905,7 +962,8 @@ const de: Messages = {
     endSession: "Session beenden",
     reconnecting: "Verbindung zum Raum wird wiederhergestellt…",
     conversation: "Chat",
-    newMessages: "Neue Nachrichten",
+    newMessages: (n: number) =>
+      n === 1 ? "1 neue Nachricht" : `${n} neue Nachrichten`,
     endDialogTitle: "Session beenden?",
     endDialogGroup:
       "Alle wechseln zum Session-Memory. Du kannst später einen neuen Raum daraus starten.",
@@ -934,6 +992,10 @@ const de: Messages = {
     },
   },
   stage: {
+    preparingProblem: "Nächste Aufgabe wird vorbereitet",
+    reviewingAnswers: "Antworten werden geprüft",
+    revisiting: "Konzept wird wiederholt",
+    stillWorking: "Noch in Arbeit. Du kannst diesen Tab offen lassen.",
     studyProgress: "Fortschritt der Lernphase",
     answerStep: "Antwort",
     creatingMemory: "Session-Memory wird erstellt",
@@ -956,6 +1018,9 @@ const de: Messages = {
       "Nur Vorschau. Wähle deine Antwort im nächsten Schritt aus.",
     waitingHost: "Warte darauf, dass der Host fortfährt.",
     chooseOne: "Eine Antwort auswählen",
+    correctChoice: "Richtige Antwort",
+    choseCorrectly: "Deine Antwort ist richtig",
+    choseIncorrectly: "Deine Antwort ist falsch",
     privateAnswer: "Private Antwort",
     yourAnswer: "Deine Antwort",
     privateHint:
@@ -990,7 +1055,7 @@ const de: Messages = {
     checkInSaved: "Check-in gespeichert",
     checkedInCount: (checks: number, total: number) =>
       `${checks}/${total} eingecheckt`,
-    gotItPercent: (pct: number) => `${pct}% verstanden`,
+    choseGotIt: (share: string) => `${share} wählten „Verstanden“`,
     retrySaving: "Speichern wiederholen",
   },
   agenda: {
@@ -1068,6 +1133,8 @@ const de: Messages = {
     continueAnyway: "Trotzdem weiter",
   },
   chat: {
+    resize: "Breite des Chats ändern",
+    explain: "Im Chat erklären",
     title: "Chat",
     aiFacilitator: "KI-Moderator",
     practiceFacilitator: "Übungsmoderator",
@@ -1218,6 +1285,7 @@ const de: Messages = {
     spoken: "gesprochen",
   },
   memory: {
+    noObservations: "Noch keine Beobachtungen.",
     title: "Memory",
     sessionMemory: "Session-Memory",
     guestLead: "Speichere deine Sessions und mache dort weiter, wo du aufgehört hast.",
@@ -1245,7 +1313,6 @@ const de: Messages = {
       "Bearbeite eine Aufgabe oder einen Check-in, um hier persönliche Erkenntnisse zu sammeln.",
     conceptsCovered: "Behandelte Konzepte",
     conceptCount: (n: number) => (n === 1 ? "1 Konzept" : `${n} Konzepte`),
-    groupMastery: (pct: number) => `${pct}% Gruppenverständnis`,
     questionsAndAnswers: (n: number) =>
       n > 1
         ? `Fragen und Musterlösungen (${n})`
@@ -1342,6 +1409,17 @@ const zh: Messages = {
     title: "版本历史",
     entries: [
       {
+        version: "1.4.0",
+        changes: [
+          "新增演示模式，无需登录即可与两位 AI 同学一起解答自由落体问题，实时交流解题思路。",
+          "应用界面全面改版，从加入学习房间到在会话 Memory 中回顾解题步骤，都有了全新设计。",
+          "新用户默认使用 Orbit 主题。你之前保存的主题设置保持不变。",
+          "首页新增动画导览，可放大查看私密作答、群聊和会话 Memory 的真实截图。",
+          "首页的「查看 AI 用量」按钮现在就在「创建房间」旁边。",
+          "可直接在首页选择小组或个人学习、学习或考试模式，以及题型和题量。",
+        ],
+      },
+      {
         version: "1.3.1",
         changes: [
           "修复了 Token 计数遗漏早期 AI 使用量的问题。",
@@ -1389,6 +1467,10 @@ const zh: Messages = {
     ],
   },
   nav: {
+    pageMissing: "找不到页面",
+    pageMissingDesc: "页面可能已移动。请检查链接或返回首页。",
+    pageError: "出错了",
+    pageErrorDesc: "请尝试重新加载此页面或返回首页。",
     homeLabel: "Colaminar 首页",
     primaryLabel: "主导航",
     menuToggle: "账户与外观",
@@ -1426,8 +1508,16 @@ const zh: Messages = {
     system: "跟随系统",
   },
   home: {
-    heading: "一起学习。",
-    lead: "带着问题而来，比较彼此的思路并互相讲解。把学到的内容保存在共享的会话 Memory 中。",
+    tour: "了解学习流程",
+    bring: "带上你的笔记。",
+    materials: "粘贴课程大纲，上传习题单或笔记照片。Colaminar 会选取与学习主题相关的页面。",
+    demoPartners: "和两位 AI 同学一起探究自由落体。",
+    heading: "一起",
+    emphasis: "学习",
+    lead: "先独立解题，获得仅自己可见的 AI 反馈，再和同伴交流解题思路。",
+    tryDemo: "体验演示",
+    demoLive: "实时 AI",
+    demoTopic: "自由落体、质量与空气阻力",
     consoleLabel: "创建或加入学习房间",
     createRoom: "创建房间",
     roomCode: "房间码",
@@ -1444,7 +1534,7 @@ const zh: Messages = {
     displayName: "显示名称",
     displayNamePlaceholder: "你的名字",
     topicLabel: "你想学习什么？",
-    topicPlaceholder: "例如：角动量守恒 或 矩阵特征值",
+    topicPlaceholder: "例如：角动量守恒",
     whoLabel: "你想如何学习？",
     whoGroupDesc: "与同伴实时共学，支持聊天、语音和同伴讲解。",
     whoSoloDesc: "无干扰专注模式，不含语音、转录和侧边栏。",
@@ -1505,6 +1595,7 @@ const zh: Messages = {
     "Need another example": "再看一个例子",
   },
   room: {
+    demo: "演示",
     notFound: "未找到房间",
     notFoundDesc: "房间码由六位字母或数字组成。",
     backHome: "返回首页",
@@ -1532,7 +1623,7 @@ const zh: Messages = {
     endSession: "结束会话",
     reconnecting: "正在重新连接房间…",
     conversation: "对话",
-    newMessages: "新消息",
+    newMessages: (n: number) => `${n} 条新消息`,
     endDialogTitle: "结束本次学习会话？",
     endDialogGroup:
       "所有成员将进入会话 Memory，之后你可以基于它开启新房间。",
@@ -1559,6 +1650,10 @@ const zh: Messages = {
     },
   },
   stage: {
+    preparingProblem: "正在准备下一道题",
+    reviewingAnswers: "正在批改答案",
+    revisiting: "正在复习这个概念",
+    stillWorking: "仍在处理中，请保持此标签页打开。",
     studyProgress: "学习阶段进度",
     answerStep: "作答",
     creatingMemory: "正在创建你的会话 Memory",
@@ -1579,6 +1674,9 @@ const zh: Messages = {
     previewOnly: "仅供预览。请在私密作答阶段选择你的答案。",
     waitingHost: "正在等待房主继续。",
     chooseOne: "请选择一个答案",
+    correctChoice: "正确答案",
+    choseCorrectly: "你的答案正确",
+    choseIncorrectly: "你的答案有误",
     privateAnswer: "私密答案",
     yourAnswer: "你的答案",
     privateHint: "在讨论开始前，只有你和 AI 能看到这份答案。",
@@ -1611,7 +1709,7 @@ const zh: Messages = {
     checkInSaved: "掌握确认已保存",
     checkedInCount: (checks: number, total: number) =>
       `已确认 ${checks}/${total}`,
-    gotItPercent: (pct: number) => `${pct}% 已掌握`,
+    choseGotIt: (share: string) => `${share} 选择了“明白了”`,
     retrySaving: "重试保存",
   },
   agenda: {
@@ -1683,6 +1781,8 @@ const zh: Messages = {
     continueAnyway: "仍然继续",
   },
   chat: {
+    resize: "调整聊天宽度",
+    explain: "在聊天中讲解",
     title: "对话",
     aiFacilitator: "AI 引导者",
     practiceFacilitator: "练习引导者",
@@ -1820,6 +1920,7 @@ const zh: Messages = {
     spoken: "发言时长",
   },
   memory: {
+    noObservations: "暂无观察记录。",
     title: "Memory",
     sessionMemory: "会话 Memory",
     guestLead: "保存你的学习会话，随时从上次停下的地方继续。",
@@ -1846,7 +1947,6 @@ const zh: Messages = {
     noProgressYet: "完成一道题目或掌握确认后，这里会汇总你的个人收获。",
     conceptsCovered: "涵盖的概念",
     conceptCount: (n: number) => `${n} 个概念`,
-    groupMastery: (pct: number) => `小组掌握率 ${pct}%`,
     questionsAndAnswers: (n: number) =>
       n > 1 ? `题目与详解 (${n})` : "题目与详解",
     clarified: "已澄清",

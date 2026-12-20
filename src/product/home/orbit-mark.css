@@ -1,0 +1,81 @@
+.orbit-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 5/4;
+  position: relative;
+  pointer-events: none;
+}
+.orbit-mark canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Sandwich the orbits between two halves of the vector mark if WebGL
+   isn't available. The graphic remains legible with all motion off. */
+.orbit-mark canvas[data-fallback] {
+  display: none;
+}
+.orbit-mark:has([data-fallback])::before,
+.orbit-mark:has([data-fallback])::after,
+.orbit-mark canvas[data-fallback] + span {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  aspect-ratio: 1;
+  height: 92%;
+}
+.orbit-mark:has([data-fallback])::before,
+.orbit-mark:has([data-fallback])::after {
+  content: "";
+  mask: url("/design/colaminar-light.svg") left center / auto 100% no-repeat;
+  background:
+    repeating-linear-gradient(148deg, #fff6, transparent 1px 4px),
+    radial-gradient(ellipse farthest-side at 37% 14%, #d8ffff, transparent 46%),
+    linear-gradient(158deg, #41ffff 9%, #347bff 44%, #c885ff 70%, #ff794b 86%);
+}
+.orbit-mark canvas[data-fallback] + span::before,
+.orbit-mark canvas[data-fallback] + span::after {
+  content: "";
+  position: absolute;
+  inset: 0 -12%;
+  margin: auto;
+  height: 50%;
+  border-radius: 50%;
+  border: 2px solid #8fddfc;
+  transform: rotate(-22deg);
+}
+.orbit-mark canvas[data-fallback] + span::after {
+  border-color: #ff8950;
+  transform: rotate(-34deg) scaleY(0.56);
+}
+.orbit-mark:has([data-fallback])::after {
+  clip-path: polygon(0 0, 100% 0, 100% 21%, 0 79%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-still="true"]) .orbit-mark:has([data-fallback]) {
+    animation: orbit-arrival 1s var(--ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-still="true"])
+      .orbit-mark
+      canvas[data-fallback]
+      + span::after {
+      transition: transform var(--settle) var(--ease);
+    }
+    :root:not([data-still="true"])
+      .home-demo:hover
+      .orbit-mark
+      canvas[data-fallback]
+      + span::after {
+      transform: rotate(-18deg) scaleY(0.94);
+    }
+  }
+}
+@keyframes orbit-arrival {
+  from {
+    transform: rotate(-55deg) scale(0.92);
+  }
+}

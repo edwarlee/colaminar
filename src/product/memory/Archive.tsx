@@ -3,10 +3,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RecordView } from "@/lib/contracts";
 import { api } from "../client";
-import { Claim, Page, useApp } from "../shell";
+import { Page, useApp } from "../shell";
 import { useI18n } from "../i18n";
+import { StudyInvitation } from "../account/StudyInvitation";
+import { MathText } from "../math";
 import { ObservationList } from "./ObservationList";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { Button, Field } from "@/design/components";
 
 export function Archive() {
@@ -34,16 +36,17 @@ export function Archive() {
   if (!me || me.guest)
     return (
       <Page title={m.memory.title}>
-        <p>{m.memory.guestLead}</p>
-        <div>
-          {me ? (
-            <Claim />
-          ) : (
-            <Link className="cl-button cl-primary" href="/auth">
-              {m.nav.signIn}
-            </Link>
-          )}
-        </div>
+        <StudyInvitation>
+          <p>{m.memory.guestLead}</p>
+        </StudyInvitation>
+      </Page>
+    );
+  if (memories?.length === 0)
+    return (
+      <Page title={m.memory.title} wide>
+        <StudyInvitation>
+          <p>{m.memory.empty}</p>
+        </StudyInvitation>
       </Page>
     );
   const rows = memories?.filter(
@@ -58,7 +61,7 @@ export function Archive() {
         .join(" ")
         .replaceAll("_", " ")
         .toLowerCase()
-        .includes(query.replaceAll("_", " ").toLowerCase()),
+        .includes(query.replaceAll("_", " ").trim().toLowerCase()),
   );
   function recurring(key: "strengths" | "weaknesses") {
     const counts = new Map<string, number>();
@@ -68,14 +71,12 @@ export function Archive() {
     return [...counts]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4)
-      .map(([s, n]) =>
-        n === 1 ? s : `${s} (${m.memory.sessionsCount(n)})`,
-      );
+      .map(([s, n]) => (n === 1 ? s : `${s} (${m.memory.sessionsCount(n)})`));
   }
   return (
-    <Page title={m.memory.title} wide>
-      <div className="between">
-        <p className="small">{m.memory.archiveLead}</p>
+    <Page title={m.memory.title} wide className="archive-page">
+      <div className="between archive-intro">
+        <p>{m.memory.archiveLead}</p>
         <Link className="cl-button cl-primary" href="/rooms/new">
           <Plus size={17} />
           {m.home.createRoom}
@@ -89,23 +90,14 @@ export function Archive() {
           </div>
         </div>
       ) : !memories ? (
-        <p className="small">{m.memory.loading}</p>
-      ) : !memories.length ? (
-        <p>{m.memory.empty}</p>
+        <p className="library-loading" role="status">
+          {m.memory.loading}
+        </p>
       ) : (
         <>
-          <div className="split ruled">
-            <ObservationList
-              title={m.memory.strengths}
-              items={recurring("strengths")}
-            />
-            <ObservationList
-              title={m.memory.toRevisit}
-              items={recurring("weaknesses")}
-            />
-          </div>
-          <div className="split">
+          <div className="split archive-filters">
             <Field
+              type="search"
               label={m.memory.searchLabel}
               placeholder={m.memory.searchPlaceholder}
               value={query}
@@ -129,30 +121,47 @@ export function Archive() {
               </select>
             </label>
           </div>
-          {!rows?.length && <p>{m.memory.noMatches}</p>}
-          <div>
-            {rows?.map(({ id, summary: memory, date }) => {
-              return (
-                <Link
-                  className="archive-entry entry"
-                  key={id}
-                  href={"/memory/" + id}
-                >
+          {!rows?.length ? (
+            <p role="status" className="archive-no-results">
+              {m.memory.noMatches}
+            </p>
+          ) : (
+            <div>
+              {rows.map(({ id, summary: memory, date }) => (
+                <Link className="archive-entry" key={id} href={"/memory/" + id}>
+                  <time className="small" dateTime={date}>
+                    {new Date(date).toLocaleDateString(locale, {
+                      dateStyle: "medium",
+                    })}
+                  </time>
                   <div className="group">
-                    <h2>{memory.session_title}</h2>
-                    <div className="archive-entry-meta">
-                      <time className="small" dateTime={date}>
-                        {new Date(date).toLocaleDateString(locale)}
-                      </time>
-                      <span className="small">
-                        {memory.subject.replaceAll("_", " ")}
+                    <h2>
+                      <MathText text={memory.session_title} />
+                    </h2>
+                    <div className="archive-entry-meta small">
+                      {memory.subject.replaceAll("_", " ") !==
+                        memory.session_title && (
+                        <span>{memory.subject.replaceAll("_", " ")}</span>
+                      )}
+                      <span>
+                        {m.memory.conceptCount(memory.concepts_covered.length)}
                       </span>
                     </div>
                   </div>
-                  <ArrowUpRight size={19} />
+                  <ChevronRight size={18} aria-hidden />
                 </Link>
-              );
-            })}
+              ))}
+            </div>
+          )}
+          <div className="split ruled">
+            <ObservationList
+              title={m.memory.strengths}
+              items={recurring("strengths")}
+            />
+            <ObservationList
+              title={m.memory.toRevisit}
+              items={recurring("weaknesses")}
+            />
           </div>
         </>
       )}

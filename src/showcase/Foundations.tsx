@@ -1,6 +1,6 @@
-import { useId, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { ArrowUpRight, Copy, Download, Check, Play } from "lucide-react";
-import { useAppearance, specularProps } from "@/design/appearance";
+import { useAppearance } from "@/design/appearance";
 import {
   Button,
   Dialog,
@@ -17,89 +17,42 @@ const samples = [
   {
     id: "clear",
     name: "Clear",
-    usage: "Floating docks and entry",
-    desc: "Floating functional Liquid Glass for compact voice docks, Home entry consoles and short controls over the soft diffused backdrop.",
-    colors: ["#16dbff", "#4564ff"],
+    usage: "Floating docks and controls",
+    desc: "Light transmission keeps the voice dock legible over a moving page.",
   },
   {
     id: "frosted",
     name: "Frosted",
-    usage: "Navigation and overlays",
-    desc: "Regular Liquid Glass for floating navigation capsules, room strips, popovers, dialogs and mobile drawers with Fresnel specular edges.",
-    colors: ["#638aff", "#a455ff"],
+    usage: "Popovers and dialogs",
+    desc: "A nearly opaque panel with a deeper shadow separates a temporary choice from the page beneath.",
   },
   {
     id: "reading",
     name: "Reading",
     usage: "Study stage and Memory",
-    desc: "Architectural reading surface for long prose, equations, private answers, roster, chat and Memories. Calm high contrast with subtle edge transmission.",
-    colors: ["#42d6ce", "#328dd9"],
+    desc: "An opaque background and a fine edge keep questions and equations easy to read. Only the reference sample previews blur on this material.",
   },
 ] as const;
 
 function Sheets({ index }: { index: number }) {
-  const uid = useId().replaceAll(":", ""),
-    [a, b] = samples[index].colors;
-  const path =
-    "M17 53 Q5 47 17 41 L86 10 Q100 4 114 10 L183 41 Q195 47 183 53 L114 85 Q100 91 86 85Z";
   return (
     <svg className="ds-sheet" aria-hidden viewBox="0 0 200 142" fill="none">
-      <defs>
-        <linearGradient id={uid + "face"} x1="0" x2="1" y1=".1" y2=".84">
-          <stop stopColor="white" stopOpacity=".93" />
-          <stop offset=".31" stopColor={a} stopOpacity=".4" />
-          <stop offset=".72" stopColor={b} stopOpacity=".68" />
-          <stop offset="1" stopColor="white" />
-        </linearGradient>
-        <linearGradient id={uid + "rim"}>
-          <stop stopColor={b} />
-          <stop offset=".025" stopColor="#fff" />
-          <stop offset=".09" stopColor={a} />
-          <stop offset=".39" stopColor={b} />
-          <stop offset=".47" stopColor={a} />
-          <stop offset=".5" stopColor="white" />
-          <stop offset=".57" stopColor={a} />
-          <stop offset=".84" stopColor={b} />
-          <stop offset=".985" stopColor="white" />
-          <stop offset="1" stopColor={b} />
-        </linearGradient>
-        <linearGradient id={uid + "light"} x1=".12" x2=".92" y1=".8" y2=".04">
-          <stop stopColor="white" stopOpacity=".12" />
-          <stop offset=".42" stopColor="white" stopOpacity=".03" />
-          <stop offset=".45" stopColor="white" stopOpacity=".33" />
-          <stop offset=".64" stopColor="white" stopOpacity=".04" />
-          <stop offset="1" stopColor="white" stopOpacity=".95" />
-        </linearGradient>
-      </defs>
       {Array.from({ length: index + 1 }, (_, i) => (
-        <g key={i} transform={`translate(0 ${18 + index * 10 - i * 20})`}>
+        <g key={i} transform={`translate(0 ${(index - 2 * i) * 16})`}>
           <path
-            d={path}
-            transform="translate(0 11)"
-            fill={b}
-            opacity=".34"
-            style={{ filter: "blur(9px)" }}
+            d="M10 71L100 24L190 71L100 118Z"
+            fill={["#c3e2ff", "#ffc48a", "#c6d0ff"][index]}
+            stroke="#243e9b"
           />
-          <path
-            d="M11 47v5q0 4 6 7l69 32q14 6 28 0l69-32q6-3 6-7v-5L100 82Z"
-            fill={`url(#${uid}rim)`}
-            stroke="#fff9"
-            strokeWidth=".8"
-          />
-          <path
-            d={path}
-            fill={`url(#${uid}face)`}
-            stroke="white"
-            strokeWidth="1.6"
-          />
-          <path d={path} fill="white" opacity={i * 0.26} />
-          <path
-            d={path}
-            fill={`url(#${uid}light)`}
-            stroke="white"
-            strokeOpacity=".64"
-            transform="translate(4 2) scale(.96)"
-          />
+          {Array.from({ length: 13 }, (_, j) => (
+            <path
+              key={j}
+              transform={`translate(${16 + j * 6.5} ${74 + j * 3.4})`}
+              d="M0 0Q28 0 44 -24T89 -47"
+              stroke="#243e9b"
+              strokeWidth=".9"
+            />
+          ))}
         </g>
       ))}
     </svg>
@@ -118,7 +71,6 @@ export function Materials({ detail = false }: { detail?: boolean }) {
               key={id}
               onClick={() => setChosen(index)}
               className={glass(id) + " ds-sample"}
-              {...(id !== "reading" ? specularProps() : {})}
             >
               <Sheets index={index} />
               <span>
@@ -388,7 +340,7 @@ export function Foundation({ page, copy }: { page: Page; copy: CopyText }) {
             />
           </div>
           <p>
-            Reserve this small glass sphere for AI cues. Students keep their own
+            Reserve the Colaminar symbol for AI cues. Students keep their own
             initials and colors.
           </p>
         </Panel>
@@ -415,10 +367,9 @@ export function Foundation({ page, copy }: { page: Page; copy: CopyText }) {
           )}
         </div>
         <p>
-          Buttons respond in 120 ms. Dialogs and reveals settle in 240 ms;
-          segmented thumbs, switches and phase reveals settle on a 360 ms
-          critically damped spring. The soft diffused backdrop drifts slowly
-          over 70 seconds and pauses during private work.
+          Buttons respond in 120 ms. Reveals take 200 ms. Dialogs, switches and
+          selection indicators settle in 260 ms. Reduce motion to skip these
+          transitions.
         </p>
       </Panel>
     );
@@ -447,7 +398,7 @@ export function Foundation({ page, copy }: { page: Page; copy: CopyText }) {
                 borderRadius: "var(--radius-" + s + ")",
               }}
             />
-            {[10, 14, 20, 26][i]} px
+            {[8, 10, 14, 16][i]} px
           </div>
         ))}
         <p>

@@ -2,8 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
-import { Button, Segmented, glass } from "@/design/components";
-import { specularProps } from "@/design/appearance";
+import { Button, Segmented } from "@/design/components";
 import type { UsageReport } from "@/lib/usage";
 import { Provider, UsageSummary } from "../UsageSummary";
 import { Page, useApp } from "../shell";
@@ -36,41 +35,43 @@ export function Usage() {
   const numbers = new Intl.NumberFormat(locale);
   const count = (n: number | null) => (n === null ? "—" : numbers.format(n));
   return (
-    <Page wide title={copy.total}>
-      {me && (
-        <div>
-          <Segmented<"site" | "mine">
-            label={copy.usage}
-            value={scope}
-            onChange={(next) => {
-              if (next !== scope) {
-                setReport(undefined);
-                setScope(next);
-              }
-            }}
-            options={[
-              { value: "site", label: copy.site },
-              { value: "mine", label: copy.mine },
-            ]}
-          />
-        </div>
-      )}
-      <div className={glass("frosted") + " usage-hero"} {...specularProps()}>
-        <div className="between">
-          <Provider />
-          <Button
-            variant="ghost"
-            disabled={!report && !failed}
-            onClick={() => setRefresh((r) => r + 1)}
-          >
-            <RefreshCw size={15} />
-            {copy.refresh}
-          </Button>
-        </div>
+    <Page wide title={copy.total} className="usage-page">
+      <div className="between usage-controls">
+        {me && (
+          <div>
+            <Segmented<"site" | "mine">
+              label={copy.usage}
+              value={scope}
+              onChange={(next) => {
+                if (next !== scope) {
+                  setReport(undefined);
+                  setScope(next);
+                }
+              }}
+              options={[
+                { value: "site", label: copy.site },
+                { value: "mine", label: copy.mine },
+              ]}
+            />
+          </div>
+        )}
+        {!me && <Provider />}
+        <Button
+          variant="ghost"
+          disabled={!report && !failed}
+          onClick={() => setRefresh((r) => r + 1)}
+        >
+          <RefreshCw size={15} />
+          {copy.refresh}
+        </Button>
+      </div>
+      <div className="usage-hero">
         {failed ? (
           <p role="alert">{copy.failed}</p>
         ) : !report ? (
-          <p role="status">{copy.loading}</p>
+          <p role="status" className="library-loading">
+            {copy.loading}
+          </p>
         ) : (
           <>
             <UsageSummary
@@ -94,6 +95,7 @@ export function Usage() {
             )}
           </>
         )}
+        {me && <Provider />}
         <p className="small">
           {scope === "mine"
             ? copy.scope
@@ -161,7 +163,7 @@ export function Usage() {
             )}
           </div>
         ) : (
-          <div className="stack">
+          <div className="between usage-empty">
             <p>{copy.none}</p>
             <div>
               <Link className="cl-button cl-primary" href="/rooms/new">

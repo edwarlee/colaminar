@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Lens } from "./Lens";
+import { useI18n } from "./i18n";
 import { Facilitator } from "@/design/components";
 
 // Offset the crests across each ribbon so the two currents weave together.
@@ -45,32 +45,31 @@ export function Progress({
     const timer = setInterval(() => setSeconds(elapsed()), 1000);
     return () => clearInterval(timer);
   }, [since]);
-  const problem =
-    label === "Preparing the next problem" || label === "Writing a new problem";
+  const { m } = useI18n();
+  // Pending jobs arrive from the room snapshot in English. Translate at the
+  // point of display so a language change also updates an in-flight task.
+  const jobs: Record<string, string> = {
+    "Preparing the next problem": m.stage.preparingProblem,
+    "Writing a new problem": m.stage.preparingProblem,
+    "Reviewing answers": m.stage.reviewingAnswers,
+    "Revisiting this concept": m.stage.revisiting,
+    "Creating your session Memory": m.stage.creatingMemory,
+  };
   return (
-    <div
-      className={
-        problem ? "problem-progress" : large ? "stack task-progress" : "cl-row"
-      }
-    >
-      {problem ? (
+    <div className={large ? "problem-progress" : "cl-row"}>
+      {large ? (
         <>
           <Currents />
           <span className="cl-orb" data-thinking="true" aria-hidden />
         </>
-      ) : large && label.includes("Memory") ? (
-        <Lens />
       ) : (
         <Facilitator thinking />
       )}
       <div className="group">
-        <strong role="status">{label}…</strong>
+        <strong role="status">{jobs[label] ?? label}…</strong>
         {seconds >= 5 && (
           <span className="small">
-            {seconds}s
-            {seconds >= 15
-              ? " · Still working. You can leave this tab open."
-              : ""}
+            {seconds}s{seconds >= 15 && " · " + m.stage.stillWorking}
           </span>
         )}
       </div>

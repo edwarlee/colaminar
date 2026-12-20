@@ -19,7 +19,7 @@
   line-height: 1.25;
   min-height: 40px;
   padding: 9px 18px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   transition:
     transform var(--settle) var(--spring),
     background-color var(--press) var(--ease),
@@ -70,30 +70,18 @@
 
 .cl-primary,
 .cl-confidence input:checked + span {
-  background:
-    linear-gradient(to bottom, #ffffff24, transparent 58%), var(--accent);
-  color: #ffffff;
-  box-shadow:
-    inset 0 1px 0.5px #ffffff47,
-    inset 0 -1px 1px #06143a24,
-    0 3px 10px color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 1px 2px #111c4517;
 }
-.cl-primary:enabled:hover {
-  filter: brightness(1.04);
-  box-shadow:
-    inset 0 1px 0.5px #ffffff57,
-    inset 0 -1px 1px #06143a24,
-    0 5px 14px color-mix(in srgb, var(--accent) 24%, transparent);
+.cl-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 89%, black);
 }
-
 .cl-secondary,
 .cl-danger,
 .cl-confidence label span {
-  background: var(--surface);
-  box-shadow:
-    inset 0 1px 0 light-dark(#ffffffb8, #ffffff18),
-    inset 0 0 0 1px var(--line-strong),
-    0 1px 3px light-dark(#0e24520a, #00031029);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .cl-danger {
   color: var(--danger);
@@ -101,26 +89,26 @@
 .cl-danger:hover:enabled {
   background-color: color-mix(in srgb, var(--danger) 11%, var(--surface));
 }
-.cl-secondary:hover:enabled,
+.cl-secondary:hover:not(:disabled),
 .cl-confidence label:hover span {
   background-color: var(--hover);
 }
 .cl-ghost {
   color: var(--ink);
 }
-.cl-ghost:hover:enabled {
+.cl-ghost:hover:not(:disabled) {
   background-color: var(--surface);
 }
 
 .cl-icon {
-  border-radius: var(--round);
+  border-radius: var(--radius-sm);
   width: 40px;
   min-width: 40px;
   padding: 0;
   flex-shrink: 0;
 }
 
-/* Tactile Apple-grade switch */
+/* Switch */
 .cl-toggle {
   display: flex;
   align-items: center;
@@ -189,9 +177,9 @@
 .cl-input {
   padding: 11px 14px;
   min-height: 44px;
-  background: light-dark(#ffffffcf, #0a12248a);
+  background: var(--panel);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   width: 100%;
   font-size: 15px;
   font-weight: 450;
@@ -206,7 +194,7 @@
 }
 .cl-input:focus {
   border-color: var(--active);
-  background: light-dark(#ffffff, #0c162cc4);
+  background-color: var(--panel);
   box-shadow:
     inset 0 1px 2px light-dark(#0f224708, #00041438),
     0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent);
@@ -237,7 +225,7 @@ textarea.cl-input {
 }
 .cl-input::placeholder {
   color: var(--muted);
-  opacity: 0.85;
+  opacity: 1;
 }
 .cl-field > span:last-child {
   font-size: var(--caption);
@@ -252,16 +240,16 @@ textarea.cl-input {
   font-weight: 500;
 }
 
-/* Segmented control with fluid sliding Liquid Glass thumb */
+/* Sliding selection, measured from each localized label. */
 .cl-segmented {
   position: relative;
   display: inline-flex;
-  align-items: center;
+  max-width: 100%;
+  align-items: stretch;
   gap: 2px;
-  background: light-dark(#0f255212, #d4e4ff14);
-  box-shadow: inset 0 1px 2px light-dark(#0f255212, #00041438);
+  background: var(--surface);
   padding: 3px;
-  border-radius: var(--round);
+  border-radius: var(--radius-md);
   isolation: isolate;
 }
 .cl-thumb {
@@ -269,16 +257,11 @@ textarea.cl-input {
   top: 3px;
   bottom: 3px;
   left: 0;
-  border-radius: var(--round);
-  background: linear-gradient(
-    180deg,
-    light-dark(#fffffffa, #42537acc) 0%,
-    light-dark(#f2f6ffeb, #2d3c5ec2) 100%
-  );
+  border-radius: var(--radius-sm);
+  background: var(--panel);
   box-shadow:
-    inset 0 1px 0.5px light-dark(#ffffff, #ffffff38),
-    inset 0 0 0 1px light-dark(#0f255212, #ffffff18),
-    0 2px 8px light-dark(#0d265c1f, #00041447);
+    0 1px 4px light-dark(#0d265c1c, #00041450),
+    0 0 0 1px var(--line);
   transition:
     transform var(--settle) var(--spring),
     width var(--settle) var(--spring);
@@ -289,7 +272,7 @@ textarea.cl-input {
   position: relative;
   z-index: 1;
   min-width: 34px;
-  border-radius: var(--round);
+  border-radius: var(--radius-sm);
   min-height: 34px;
   padding: 5px 13px;
   color: var(--muted);
@@ -301,7 +284,7 @@ textarea.cl-input {
   color: var(--ink);
 }
 .cl-segmented [aria-pressed="true"] {
-  color: var(--ink);
+  color: var(--active);
   font-weight: 600;
 }
 .cl-segmented[data-ready="false"] [aria-pressed="true"] {
@@ -309,7 +292,7 @@ textarea.cl-input {
   box-shadow: 0 2px 6px light-dark(#0d265c1c, #00041442);
 }
 
-/* Floating Liquid Glass dialog */
+/* Dialog */
 body:has(.cl-dialog[open]) {
   overflow: hidden;
 }
@@ -363,7 +346,7 @@ body:has(.cl-dialog[open]) {
   }
 }
 
-/* Floating Clear Liquid Glass voice & language dock */
+/* Voice and language */
 .cl-voice {
   width: fit-content;
   max-width: 100%;
@@ -413,17 +396,12 @@ body:has(.cl-dialog[open]) {
   position: relative;
   width: 46px;
   height: 46px;
-  background:
-    radial-gradient(circle at 30% 22%, #ffffff94, transparent 58%), var(--tone);
-  color: #0b1428;
+  background: color-mix(in srgb, var(--tone) 44%, white);
+  color: color-mix(in srgb, var(--tone) 30%, #071333);
   border-radius: 50%;
-  font-weight: 640;
+  font-weight: 650;
   font-size: 18px;
   letter-spacing: -0.02em;
-  box-shadow:
-    inset 0 1px 1.5px #ffffffbf,
-    inset 0 -1px 2px #0a17331f,
-    0 2px 6px light-dark(#0d214f14, #0003103d);
 }
 [data-tone="mint"] {
   --tone: #56dcbf;
@@ -565,7 +543,7 @@ body:has(.cl-dialog[open]) {
   }
 }
 
-/* Appearance capsules & popover */
+/* Appearance and popovers */
 .cl-appearance,
 .cl-theme,
 .cl-menu button {
@@ -584,8 +562,8 @@ body:has(.cl-dialog[open]) {
 }
 .cl-theme {
   padding: 0 13px 0 10px;
-  height: 42px;
-  border-radius: var(--round);
+  height: 40px;
+  border-radius: var(--radius-sm);
   anchor-name: --theme-button;
 }
 .cl-theme svg {
@@ -600,10 +578,6 @@ body:has(.cl-dialog[open]) {
   height: 20px;
   border-radius: 50%;
   background: var(--sweep);
-  box-shadow:
-    inset 0 1px 2px #ffffffb5,
-    inset 0 -1px 2px #08183a26,
-    0 1px 3px #08183a21;
   flex-shrink: 0;
 }
 .cl-menu {
@@ -614,32 +588,30 @@ body:has(.cl-dialog[open]) {
   min-width: 196px;
   color: var(--ink);
   border: none;
-  border-radius: 20px;
-  overflow: visible;
-  transform-origin: 24px top;
+  border-radius: var(--radius-lg);
+  max-height: calc(100dvh - 116px);
+  overflow: auto;
 }
 .cl-menu:popover-open {
-  transition:
-    opacity var(--press) var(--ease),
-    transform var(--reveal) var(--ease);
+  /* Leave every swatch in place from the first frame, even on rapid reopens. */
+  transition: opacity var(--press) var(--ease);
 }
 @starting-style {
   .cl-menu:popover-open {
     opacity: 0;
-    transform: translateY(-6px) scale(0.96);
   }
 }
 @supports (top: anchor(bottom)) {
   .cl-menu {
     position-anchor: --theme-button;
-    inset: calc(anchor(bottom) + 10px) auto auto anchor(left);
+    inset: calc(anchor(bottom) + 10px) anchor(right) auto auto;
     position-try-fallbacks: flip-inline, flip-block;
   }
 }
 .cl-menu button {
   padding: 9px 11px;
   width: 100%;
-  border-radius: 13px;
+  border-radius: var(--radius-sm);
   transition: background-color var(--press) var(--ease);
 }
 .cl-menu button svg {
@@ -665,7 +637,7 @@ body:has(.cl-dialog[open]) {
   box-shadow: none;
 }
 
-/* Floating Liquid Glass toast notification */
+/* Notifications */
 .cl-notice {
   position: fixed;
   bottom: 24px;
@@ -677,7 +649,7 @@ body:has(.cl-dialog[open]) {
 }
 .cl-notice > div {
   padding: 6px 6px 6px 14px;
-  border-radius: var(--round);
+  border-radius: var(--radius-md);
   font-size: var(--label);
   font-weight: 540;
   gap: 10px;
@@ -694,7 +666,7 @@ body:has(.cl-dialog[open]) {
   flex-shrink: 0;
 }
 
-/* Optical AI facilitator glass sphere (secondary to human peers) */
+/* Facilitator mark */
 .cl-facilitator {
   display: inline-flex;
   align-items: center;
@@ -709,14 +681,7 @@ body:has(.cl-dialog[open]) {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 32% 24%, #ffffffeb 0%, #ffffff52 24%, transparent 52%),
-    radial-gradient(circle at 70% 78%, #ffffff66 0%, transparent 45%),
-    var(--sweep);
-  box-shadow:
-    inset 0 1px 2px #ffffffeb,
-    inset 0 -3px 6px light-dark(#15378038, #040d2970),
-    0 4px 12px color-mix(in srgb, var(--accent) 26%, transparent);
+  background: url("/design/colaminar.svg") center / contain no-repeat;
   flex-shrink: 0;
 }
 .cl-orb[data-thinking="true"] {
@@ -750,9 +715,6 @@ body:has(.cl-dialog[open]) {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .cl-button:not(:disabled):hover:not(:active) {
-    transform: translateY(-1px);
-  }
   .cl-button svg {
     transition: translate var(--reveal) var(--ease);
   }

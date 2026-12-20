@@ -1,45 +1,27 @@
 import { useState } from "react";
-import { ArrowUp, ArrowDown, Trash2, FileText } from "lucide-react";
+import {
+  ArrowUp,
+  ArrowDown,
+  ArrowRight,
+  PencilLine,
+  Plus,
+  RefreshCw,
+  Trash2,
+  FileText,
+} from "lucide-react";
 import { AnswerChoices } from "./AnswerChoices";
 import { MAX_AGENDA_ITEMS } from "@/lib/config/limits";
 import { Button, Field, IconButton } from "@/design/components";
-import {
-  formats,
-  type Format,
-  type Plan,
-  type RoomView,
-} from "@/lib/contracts";
+import type { Plan, RoomView } from "@/lib/contracts";
+import { FormatPicker } from "../SessionPlan";
 import { hasUsableProblem } from "@/lib/math";
 import { useApp } from "../shell";
 import { useI18n } from "../i18n";
 import { MathText, RichText } from "../math";
 import type { StageProps } from "./StudyStage";
 
-export function FormatPicker({
-  value,
-  onChange,
-}: {
-  value: Format;
-  onChange: (format: Format) => void;
-}) {
-  const { m } = useI18n();
-  return (
-    <label className="cl-field">
-      {m.agenda.problemFormat}
-      <select
-        className="cl-input"
-        value={value}
-        onChange={(e) => onChange(formats.parse(e.target.value))}
-      >
-        {formats.options.map((f) => (
-          <option key={f} value={f}>
-            {m.formats[f]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+// Keep the existing study imports independent of the creation form.
+export { FormatPicker };
 
 function EditAgenda({
   plan,
@@ -140,7 +122,7 @@ function EditAgenda({
             ])
           }
         >
-          {m.agenda.addConcept}
+          <Plus size={16} /> {m.agenda.addConcept}
         </Button>
       </div>
       <div className="cl-row">
@@ -197,59 +179,62 @@ export function Agenda({ room, userId, act }: StageProps) {
       ) : (
         <>
           {host ? (
-            <div className="cl-row ruled">
+            <div className="cl-row agenda-actions">
               <Button disabled={busy} onClick={() => act({ op: "advance" })}>
-                {m.agenda.startSession}
+                {m.agenda.startSession} <ArrowRight size={16} />
               </Button>
               <Button
                 disabled={busy}
                 variant="secondary"
                 onClick={() => setEditing(true)}
               >
-                {m.agenda.editAgenda}
+                <PencilLine size={15} /> {m.agenda.editAgenda}
               </Button>
             </div>
           ) : (
-            <p className="small ruled">{m.agenda.waitingStart}</p>
+            <p className="small" role="status">
+              {m.agenda.waitingStart}
+            </p>
           )}
           <ol className="agenda">
             {room.plan.concepts.map((item, i) => (
               <li key={i}>
                 <span className="agenda-index">{i + 1}</span>
                 <div className="group agenda-item-body">
-                  <h3>
-                    <MathText text={item.name} />
-                  </h3>
-                  <div className="stage-badges">
-                    <span className="meta-pill">{item.difficulty}</span>
-                    <span className="meta-pill">
-                      {m.formats[item.format ?? "Auto"]}
-                    </span>
+                  <div className="agenda-item-info">
+                    <h3>
+                      <MathText text={item.name} />
+                    </h3>
+                    <div className="stage-badges">
+                      <span className="meta-pill">{item.difficulty}</span>
+                      <span className="meta-pill">
+                        {m.formats[item.format ?? "Auto"]}
+                      </span>
+                    </div>
                   </div>
+                  {host && (
+                    <Button
+                      variant="ghost"
+                      aria-label={`${prepared[i] ? m.agenda.regenerateProblem : m.agenda.prepareProblem} ${i + 1} · ${item.name}`}
+                      disabled={busy}
+                      onClick={() =>
+                        act({
+                          op: "problem",
+                          kind: "Replace",
+                          index: i,
+                          format: item.format ?? "Auto",
+                        })
+                      }
+                    >
+                      {prepared[i] && <RefreshCw size={14} />}
+                      {prepared[i]
+                        ? m.agenda.regenerateProblem
+                        : m.agenda.prepareProblem}
+                    </Button>
+                  )}
                   {prepared[i] && <RichText text={item.question} />}
                   {prepared[i] && !!item.options?.length && (
                     <AnswerChoices options={item.options} />
-                  )}
-                  {host && (
-                    <div>
-                      <Button
-                        variant="ghost"
-                        aria-label={`${prepared[i] ? m.agenda.regenerateProblem : m.agenda.prepareProblem} ${i + 1} · ${item.name}`}
-                        disabled={busy}
-                        onClick={() =>
-                          act({
-                            op: "problem",
-                            kind: "Replace",
-                            index: i,
-                            format: item.format ?? "Auto",
-                          })
-                        }
-                      >
-                        {prepared[i]
-                          ? m.agenda.regenerateProblem
-                          : m.agenda.prepareProblem}
-                      </Button>
-                    </div>
                   )}
                 </div>
               </li>

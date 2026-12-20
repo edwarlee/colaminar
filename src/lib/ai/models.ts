@@ -53,8 +53,9 @@ export async function structured<T>(
     signal?: AbortSignal;
     temperature?: number;
     stage?: Stage;
-    activity?: "nudge" | "revisit" | "material";
+    activity?: Stage | "nudge" | "revisit" | "material";
     outputLimit?: number;
+    attemptTimeoutMs?: number;
   } = {},
 ): Promise<T> {
   if (!config.ai) {
@@ -81,10 +82,13 @@ export async function structured<T>(
     options.signal ?? AbortSignal.timeout(budget ? 30000 : 110000);
   for (let attempt = 1; attempt <= 2; attempt++) {
     const signal = budget
-      ? AbortSignal.any([overall, AbortSignal.timeout(budget.ms)])
+      ? AbortSignal.any([
+          overall,
+          AbortSignal.timeout(options.attemptTimeoutMs ?? budget.ms),
+        ])
       : overall;
     const start = performance.now();
-    const operation = stage ?? options.activity;
+    const operation = options.activity ?? stage;
     let recorded: ReturnType<typeof recordCall> | undefined;
     const meta = { stage, model: selected.modelId, attempt, native };
     try {
@@ -228,8 +232,17 @@ function providerProblem(status?: number) {
     502,
   );
 }
-export async function* reply(context: unknown, topic: string) {
+export async function* reply(
+  context: unknown,
+  topic: string,
+  options: {
+    signal?: AbortSignal;
+    instruction?: string;
+    requireComplete?: boolean;
+  } = {},
+) {
   if (!config.ai) {
+    if (options.requireComplete) throw new Problem("Live AI unavailable", 503);
     for (const part of [
       "Try a simple case of " + topic + ". ",
       "Which assumption matters most? ",
@@ -240,7 +253,10 @@ export async function* reply(context: unknown, topic: string) {
     }
     return;
   }
-  const signal = AbortSignal.timeout(budgets.hint.ms);
+  const timeout = AbortSignal.timeout(budgets.hint.ms);
+  const signal = options.signal
+    ? AbortSignal.any([options.signal, timeout])
+    : timeout;
   const selected = model("fast", "hint");
   const start = performance.now();
   let recorded = false;
@@ -252,7 +268,7 @@ export async function* reply(context: unknown, topic: string) {
     },
     maxOutputTokens: budgets.hint.tokens,
     system: prompts.system,
-    prompt: prompts.reply + JSON.stringify(context),
+    prompt: (options.instruction ?? prompts.reply) + JSON.stringify(context),
     maxRetries: 1,
     abortSignal: signal,
     // Never log raw SDK errors — they embed study material and chat context.
@@ -265,6 +281,10 @@ export async function* reply(context: unknown, topic: string) {
   });
   try {
     yield* result.textStream;
+    // A valid HTTP stream can still end at the provider's token limit.
+    // Only send the demo's final frame for a completed model turn.
+    if (options.requireComplete && (await result.finishReason) !== "stop")
+      throw new Problem("Incomplete AI response", 502);
   } finally {
     if (!recorded)
       recordCall(

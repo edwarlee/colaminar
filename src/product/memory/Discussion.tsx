@@ -57,7 +57,7 @@ export function DiscussionInsightView({
     >
       <div className="between">
         <h2 id="memory-discussion-heading">{m.memory.yourDiscussion}</h2>
-        <span className="meta-pill memory-private">
+        <span className="small memory-private">
           <LockKeyhole size={13} aria-hidden />
           {m.memory.privateToYou}
         </span>

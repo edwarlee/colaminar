@@ -6,7 +6,7 @@ import { useApp } from "../shell";
 import { useI18n } from "../i18n";
 import type { StageProps } from "./StudyStage";
 
-export function NextProblem({ room, userId, act }: StageProps) {
+export function NextProblem({ room, userId, act, fixedAgenda }: StageProps) {
   const { busy } = useApp();
   const { m } = useI18n();
   const [confirm, setConfirm] = useState(false);
@@ -17,12 +17,7 @@ export function NextProblem({ room, userId, act }: StageProps) {
   const last = room.index === room.plan.concepts.length - 1;
   const request = (kind: "Practice" | "Verification" | "Simpler") =>
     act({ op: "problem", kind, index: room.index, format });
-  if (!done)
-    return (
-      <p className="small">
-        {room.check ? m.nextProblem.waitingOthers : m.nextProblem.chooseCheckIn}
-      </p>
-    );
+  if (!done) return <p className="small">{m.nextProblem.waitingOthers}</p>;
   if (room.host !== userId)
     return (
       <p className="small">
@@ -32,12 +27,10 @@ export function NextProblem({ room, userId, act }: StageProps) {
     );
   return (
     <section className="stack ruled">
-      {uncertain && (
+      {uncertain && !fixedAgenda && (
         <div className="group">
           <h3>{m.nextProblem.revisitTitle}</h3>
-          <p>
-            {solo ? m.nextProblem.revisitSolo : m.nextProblem.revisitGroup}
-          </p>
+          <p>{solo ? m.nextProblem.revisitSolo : m.nextProblem.revisitGroup}</p>
           <div>
             <Button disabled={busy} onClick={() => request("Simpler")}>
               {m.nextProblem.trySimpler}
@@ -56,56 +49,58 @@ export function NextProblem({ room, userId, act }: StageProps) {
           {last ? m.nextProblem.finishMemory : m.nextProblem.nextConcept}
         </Button>
       </div>
-      <details>
-        <summary>{m.nextProblem.morePractice}</summary>
-        <div className="stack">
-          {uncertain && (
-            <div className="cl-row">
-              <Button
-                disabled={busy}
-                variant="secondary"
-                onClick={() => act({ op: "revisit", method: "AI" })}
-              >
-                {m.nextProblem.explainDifferently}
-              </Button>
-              {!solo && (
+      {!fixedAgenda && (
+        <details>
+          <summary>{m.nextProblem.morePractice}</summary>
+          <div className="stack">
+            {uncertain && (
+              <div className="cl-row">
                 <Button
                   disabled={busy}
                   variant="secondary"
-                  onClick={() => act({ op: "revisit", method: "Peer" })}
+                  onClick={() => act({ op: "revisit", method: "AI" })}
                 >
-                  {m.nextProblem.askPartner}
+                  {m.nextProblem.explainDifferently}
                 </Button>
-              )}
+                {!solo && (
+                  <Button
+                    disabled={busy}
+                    variant="secondary"
+                    onClick={() => act({ op: "revisit", method: "Peer" })}
+                  >
+                    {m.nextProblem.askPartner}
+                  </Button>
+                )}
+              </div>
+            )}
+            <FormatPicker value={format} onChange={setFormat} />
+            <div className="group">
+              <p className="small">{m.nextProblem.practiceHint}</p>
+              <div>
+                <Button
+                  disabled={busy}
+                  variant="secondary"
+                  onClick={() => request("Practice")}
+                >
+                  {m.nextProblem.anotherProblem}
+                </Button>
+              </div>
             </div>
-          )}
-          <FormatPicker value={format} onChange={setFormat} />
-          <div className="group">
-            <p className="small">{m.nextProblem.practiceHint}</p>
-            <div>
-              <Button
-                disabled={busy}
-                variant="secondary"
-                onClick={() => request("Practice")}
-              >
-                {m.nextProblem.anotherProblem}
-              </Button>
+            <div className="group">
+              <p className="small">{m.nextProblem.verifyHint}</p>
+              <div>
+                <Button
+                  disabled={busy}
+                  variant="secondary"
+                  onClick={() => request("Verification")}
+                >
+                  {m.nextProblem.verifyUnderstanding}
+                </Button>
+              </div>
             </div>
           </div>
-          <div className="group">
-            <p className="small">{m.nextProblem.verifyHint}</p>
-            <div>
-              <Button
-                disabled={busy}
-                variant="secondary"
-                onClick={() => request("Verification")}
-              >
-                {m.nextProblem.verifyUnderstanding}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </details>
+        </details>
+      )}
       {confirm && (
         <Dialog
           title={

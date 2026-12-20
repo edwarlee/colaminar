@@ -2,7 +2,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import {
+  ChevronDown,
+  ArrowRight,
+  BookOpen,
+  LockKeyhole,
+  CalendarDays,
+} from "lucide-react";
 import { AnswerChoices } from "../room/AnswerChoices";
 import { AiActivity } from "../AiActivity";
 import { Verdict } from "../Verdict";
@@ -18,8 +24,8 @@ import { DiscussionInsightView } from "./Discussion";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function Detail() {
-  const { me, fail, config } = useApp(),
-    { locale, m } = useI18n(),
+  const { me, fail } = useApp(),
+    { m } = useI18n(),
     { id } = useParams<{ id: string }>();
   const valid = !!id && uuid.test(id);
   const [record, setRecord] = useState<RecordView>();
@@ -79,11 +85,26 @@ export function Detail() {
   if (!record)
     return (
       <Page title={m.memory.sessionMemory}>
-        <p>{m.memory.openingMemory}</p>
+        <p role="status" className="library-loading">
+          {m.memory.openingMemory}
+        </p>
       </Page>
     );
 
-  const { summary: memory } = record;
+  return <MemoryView record={record} />;
+}
+
+export function MemoryView({
+  record,
+  continueHref,
+}: {
+  record: RecordView;
+  continueHref?: string;
+}) {
+  const { me, config } = useApp();
+  const { locale, m } = useI18n();
+  const { id, summary: memory } = record;
+  const archived = continueHref === undefined;
   const profile = memory.participant_profiles[0];
   const formattedDate = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
@@ -124,27 +145,40 @@ export function Detail() {
     <main className="memory-layout stack">
       <article className={glass("reading") + " memory-panel stack"}>
         <header className="memory-header">
-          <div className="memory-meta">
-            <time className="small" dateTime={record.date}>
-              {formattedDate}
-            </time>
-            <AiActivity history={record.activity ?? []} />
-            <div className="memory-actions">
-              {me.guest ? (
-                <Claim id={id} />
-              ) : (
-                <Link
-                  className="cl-button cl-primary"
-                  href={"/rooms/new?from=" + encodeURIComponent(id)}
-                >
-                  {m.memory.continueFrom}
-                </Link>
+          <div className="memory-heading group">
+            <h1>
+              <MathText text={memory.session_title} />
+            </h1>
+            <div className="memory-meta small">
+              <time dateTime={record.date}>
+                <CalendarDays size={15} aria-hidden />
+                {formattedDate}
+              </time>
+              <span>
+                <BookOpen size={15} aria-hidden />
+                {m.memory.conceptCount(memory.concepts_covered.length)}
+              </span>
+              {(archived || !!record.activity?.length) && (
+                <AiActivity history={record.activity ?? []} />
               )}
             </div>
           </div>
-          <h1>
-            <MathText text={memory.session_title} />
-          </h1>
+          <div className="memory-actions">
+            {archived && me?.guest ? (
+              <Claim id={id} />
+            ) : (
+              <Link
+                className="cl-button cl-primary"
+                href={
+                  continueHref ?? "/rooms/new?from=" + encodeURIComponent(id)
+                }
+                prefetch={archived ? undefined : false}
+              >
+                {m.memory.continueFrom}
+                <ArrowRight size={17} aria-hidden />
+              </Link>
+            )}
+          </div>
         </header>
 
         <div className="memory-spread">
@@ -156,10 +190,15 @@ export function Detail() {
               >
                 <h2 id="memory-concepts-heading">{m.memory.conceptsCovered}</h2>
                 <div className="memory-concepts">
-                  {memory.concepts_covered.map((concept) => {
-                    const masteryPct = Math.round(
-                      concept.group_mastery_score * 100,
-                    );
+                  {memory.concepts_covered.map((concept, index) => {
+                    const count = concept.check_in_count;
+                    const share = concept.group_mastery_score;
+                    // Older records lack a count. A zero could also mean no check-ins.
+                    const checkIns = count
+                      ? `${Math.round(share * count)}/${count}`
+                      : share > 0
+                        ? `${Math.round(share * 100)}%`
+                        : null;
                     const qas = qaByConcept.get(concept.concept_id) ?? [];
                     const review = record.reviews?.[concept.concept_id];
                     const peers = peerByConcept.get(concept.concept_id) ?? [];
@@ -169,6 +208,9 @@ export function Detail() {
                         className="memory-concept"
                         key={concept.concept_id}
                       >
+                        <span className="memory-index" aria-hidden>
+                          {index + 1}
+                        </span>
                         <div className="memory-concept-head">
                           <h3>
                             <MathText text={concept.name} />
@@ -193,9 +235,11 @@ export function Detail() {
                                 </>
                               )}
                             <span className="small">{concept.difficulty}</span>
-                            <span className="small">
-                              {m.memory.groupMastery(masteryPct)}
-                            </span>
+                            {checkIns && (
+                              <span className="small">
+                                {m.stage.choseGotIt(checkIns)}
+                              </span>
+                            )}
                           </div>
                         </div>
                         <RichText
@@ -305,25 +349,32 @@ export function Detail() {
             className="memory-progress stack"
             aria-labelledby="memory-progress-heading"
           >
-            <h2 id="memory-progress-heading">{m.memory.yourProgress}</h2>
+            <div className="group">
+              <h2 id="memory-progress-heading">{m.memory.yourProgress}</h2>
+              <span className="memory-private small">
+                <LockKeyhole size={14} aria-hidden />
+                {m.memory.privateToYou}
+              </span>
+            </div>
             <ObservationList
+              heading="h3"
               title={m.memory.strengths}
               items={profile.strengths}
               empty={null}
             />
             <ObservationList
+              heading="h3"
               title={m.memory.toRevisit}
               items={profile.weaknesses}
               empty={null}
             />
             <ObservationList
+              heading="h3"
               title={m.memory.upNext}
               items={profile.recommended_next_topics}
               empty={null}
             />
-            {!hasProgress && (
-              <p className="small">{m.memory.noProgressYet}</p>
-            )}
+            {!hasProgress && <p className="small">{m.memory.noProgressYet}</p>}
           </aside>
         </div>
       </article>

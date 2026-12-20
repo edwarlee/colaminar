@@ -607,20 +607,20 @@ test("Memory uses the fast solver and requests worked answers only for unkeyed q
   assert.doesNotMatch(guide, /peer_explanation/);
 });
 
-test("demo partners predict independently and only the private call gets the visitor's grade", async (t) => {
+test("demo votes stay private and only a topic-blind writer can open chat", async (t) => {
   const { demoResponse } = await import("@/modules/demo");
   const { collectCalls } = await import("@/lib/ai/activity");
   const calls = mockProvider(t, [
-    JSON.stringify({ vote: "equal", message: "First message" }),
-    JSON.stringify({ vote: "heavy", message: "Second message" }),
-    JSON.stringify({ reason: "Private reason", hint: "Private hint" }),
-    JSON.stringify({ cue: "Compare", Maya: "Explanation", Leo: "Question" }),
+    JSON.stringify({ vote: "equal", message: "Both balls land together" }),
+    JSON.stringify({ vote: "heavy", message: "My prediction" }),
+    JSON.stringify({ Maya: "First message", Leo: "Second message" }),
   ]);
-  const context = { locale: "en", index: 0 } as const;
-  const signal = AbortSignal.timeout(5000);
   const outer: import("@/lib/contracts").AiCall[] = [];
   const joined = await collectCalls(outer, () =>
-    demoResponse({ type: "join", ...context }, signal),
+    demoResponse(
+      { type: "join", locale: "en", index: 0 },
+      AbortSignal.timeout(5000),
+    ),
   );
   const { activity, ...visible } = await joined.json();
   assert.deepEqual(visible, {
@@ -628,26 +628,52 @@ test("demo partners predict independently and only the private call gets the vis
     Leo: "Second message",
     split: true,
   });
-  assert.equal(activity.length, 2);
+  assert.equal(activity.length, 3);
   assert.equal(activity[0].stage, "nudge");
-  assert.doesNotMatch(JSON.stringify(calls[1]), /First message/);
+  assert.equal(calls.length, 3);
+  for (const solver of calls.slice(0, 2)) {
+    const schema = solver.response_format?.json_schema?.schema;
+    assert.deepEqual(Object.keys(schema?.properties ?? {}), ["vote"]);
+    const prompt = solver.messages.at(-1)!.content;
+    assert.match(prompt, /Which lands first/);
+    assert.doesNotMatch(prompt, /Both balls land together|My prediction/);
+  }
+  const writer = calls[2];
+  assert.doesNotMatch(
+    JSON.stringify(writer),
+    /free fall|gravity|physics|kg ball|vacuum|vote|heavy|equal|split|Both balls land together|My prediction/i,
+  );
+  assert.deepEqual(
+    JSON.parse(writer.messages.at(-1)!.content.split("\nInput: ").at(-1)!),
+    { language: "English", round: 1 },
+  );
+  assert.deepEqual(outer, []);
+});
+
+test("only the private demo review gets the visitor's grade", async (t) => {
+  const { demoResponse } = await import("@/modules/demo");
+  const calls = mockProvider(t, [
+    JSON.stringify({ reason: "Private reason", hint: "Private hint" }),
+    JSON.stringify({ cue: "Compare", Maya: "Explanation", Leo: "Question" }),
+  ]);
   const review = await demoResponse(
     {
       type: "review",
-      ...context,
+      locale: "en",
+      index: 0,
       answer: "light",
       confidence: 1,
       history: [{ author: "visitor", text: "Public note" }],
       split: true,
     },
-    signal,
+    AbortSignal.timeout(5000),
   );
   const data = await review.json();
   assert.equal(data.reason, "Private reason");
   assert.equal(data.Maya, "Explanation");
-  assert.equal(calls.length, 4);
-  const privatePrompt = calls[2].messages.at(-1)!.content;
-  const publicPrompt = calls[3].messages.at(-1)!.content;
+  assert.equal(calls.length, 2);
+  const privatePrompt = calls[0].messages.at(-1)!.content;
+  const publicPrompt = calls[1].messages.at(-1)!.content;
   assert.match(privatePrompt, /unsure/);
   assert.match(privatePrompt, /Incorrect/);
   assert.match(publicPrompt, /Public note/);
@@ -655,5 +681,99 @@ test("demo partners predict independently and only the private call gets the vis
     publicPrompt,
     /unsure|Incorrect|Private reason|Private hint|"confidence"|"prediction"/,
   );
-  assert.deepEqual(outer, []);
+});
+
+test("demo Memory repairs omitted problems through the provider and never fills missing fields locally", async (t) => {
+  const { demoResponse } = await import("@/modules/demo");
+  const notes = {
+    concepts: [
+      {
+        takeaway: "Insight from the first attempt",
+        solution: "Worked answer one",
+      },
+      { takeaway: "Insight from transfer", solution: "Worked answer two" },
+    ],
+    strengths: ["First observation"],
+    revisit: ["Second observation"],
+    next: "What should we try next?",
+  };
+  const single = { ...notes, concepts: notes.concepts.slice(0, 1) };
+  const calls = mockProvider(t, [
+    JSON.stringify(single),
+    JSON.stringify(notes),
+    JSON.stringify(single),
+    "{}",
+    "{}",
+  ]);
+  const signal = AbortSignal.timeout(5000);
+  const first = {
+    type: "memory" as const,
+    locale: "en" as const,
+    history: [],
+    answer: "equal" as const,
+    confidence: 4,
+    takeaways: ["My prediction"],
+  };
+  const both = await demoResponse({ ...first, transfer: "heavy" }, signal);
+  const { activity, ...output } = await both.json();
+  assert.deepEqual(output, notes);
+  assert.equal(activity.length, 2);
+  assert.equal(activity[0].failure, "invalid");
+  assert.equal(activity[1].stage, "memory");
+  const prompt = calls[0].messages.at(-1)!.content;
+  assert.match(prompt, /My prediction/);
+  assert.match(prompt, /3 kg ball rises higher/);
+  assert.match(prompt, /Both reach the same height/);
+  assert.equal(prompt.match(/Which lands first\?/g)?.length, 1);
+  assert.match(prompt, /Incorrect/);
+  const early = await demoResponse(first, signal);
+  assert.deepEqual((await early.json()).concepts, single.concepts);
+  assert.doesNotMatch(calls[2].messages.at(-1)!.content, /Which rises higher/);
+  await assert.rejects(demoResponse(first, signal), /invalid response/);
+  assert.equal(calls.length, 5);
+});
+
+test("the demo commits a streamed reply only when the model finishes normally", async (t) => {
+  const { demoResponse } = await import("@/modules/demo");
+  const { readReply } = await import("@/product/demo/client");
+  let reason: string | null = "stop";
+  t.mock.method(globalThis, "fetch", async () => {
+    const chunk = JSON.stringify({
+      id: "test",
+      object: "chat.completion.chunk",
+      created: 1,
+      model: "fast",
+      choices: [
+        {
+          index: 0,
+          delta: { role: "assistant", content: "A model response" },
+          finish_reason: reason,
+        },
+      ],
+    });
+    return new Response("data: " + chunk + "\n\ndata: [DONE]\n\n", {
+      headers: { "Content-Type": "text/event-stream" },
+    });
+  });
+  const ask = async () =>
+    readReply(
+      await demoResponse(
+        {
+          type: "chat",
+          index: 0,
+          locale: "en",
+          speaker: "AI",
+          phase: "predict",
+          history: [{ author: "visitor", text: "A hint?" }],
+        },
+        AbortSignal.timeout(5000),
+      ),
+      () => {},
+      () => {},
+    );
+  assert.equal(await ask(), "A model response");
+  reason = "length";
+  await assert.rejects(ask());
+  reason = null;
+  await assert.rejects(ask());
 });

@@ -42,7 +42,7 @@ Run `npm run config:check` to see which files were loaded and which providers ar
 
 ### Live study demo
 
-Open `/demo` or select **Try demo** from home. Use `COLAMINAR_MODE=auto` and the [Nebius settings](#nebius-token-factory) to run with only AI configured. Opening a demo starts two billable model calls. Reloading starts a fresh session. Local mode or a missing provider shows a service error and never substitutes scripted chat. The normal local practice facilitator is unchanged.
+Open `/demo` or select **Try demo** from home. Use `COLAMINAR_MODE=auto` and the [Nebius settings](#nebius-token-factory) to run with only AI configured. Each round starts three billable model calls for two private predictions and a separate public greeting. Feedback, replies, check-ins and Memory use additional calls. Browsing the homepage tour makes no model calls. Reloading starts a fresh session. Local mode or a missing provider shows a service error and never substitutes scripted chat. The normal local practice facilitator is unchanged.
 
 The demo uses no database for rate limits. The [route](../src/app/api/demo/route.ts) limits requests per address and instance. Set a provider spending limit or an edge rate limit for a public deployment if you need a budget shared across instances.
 

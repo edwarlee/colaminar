@@ -1,7 +1,12 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { memorySchema } from "@/lib/contracts";
-import { demoRequest, demoMessageLimit, historyLimit } from "@/lib/demo";
+import {
+  demoRequest,
+  demoMessageLimit,
+  historyLimit,
+  reflection,
+} from "@/lib/demo";
 import { locales, messages } from "@/lib/i18n";
 import { de } from "@/product/demo/de";
 import { en } from "@/product/demo/en";
@@ -51,16 +56,26 @@ test("a room starts without invented votes and changes phase only when work is c
   assert.equal(next.personal, undefined);
 });
 
-test("Memory uses both predictions independently of chat, confidence and self report", () => {
-  for (const [a, b, outcome] of [
-    ["equal", "equal", "both"],
-    ["equal", "heavy", "first"],
-    ["heavy", "equal", "second"],
-    ["light", "heavy", "neither"],
+const notes = {
+  concepts: [
+    { takeaway: "First insight", solution: "First solution" },
+    { takeaway: "Second insight", solution: "Second solution" },
+  ],
+  strengths: ["Observation from the provider"],
+  revisit: ["Specific point to revisit"],
+  next: "New practice question",
+};
+test("Memory projects model output and keeps graded predictions independent of chat and self report", () => {
+  for (const [a, b] of [
+    ["equal", "equal"],
+    ["equal", "heavy"],
+    ["heavy", "equal"],
+    ["light", "heavy"],
   ] as const) {
+    const strengths = [a, b].includes("equal") ? notes.strengths : [];
     const study: Study = {
       index: 1,
-      finished: { date },
+      finished: { date, notes: { ...notes, strengths } },
       rounds: [
         {
           ...first,
@@ -72,9 +87,26 @@ test("Memory uses both predictions independently of chat, confidence and self re
     };
     const result = memoryView(study, view(study), en);
     const memory = memorySchema.parse(result.summary);
+    assert.deepEqual(memory.participant_profiles[0].strengths, strengths);
+    assert.deepEqual(memory.participant_profiles[0].weaknesses, notes.revisit);
+    assert.deepEqual(memory.participant_profiles[0].recommended_next_topics, [
+      notes.next,
+    ]);
+    assert.deepEqual(
+      memory.concepts_covered.map((c) => c.key_takeaway),
+      notes.concepts.map((c) => c.takeaway),
+    );
+    assert.deepEqual(
+      memory.qa_pairs.map((c) => c.ideal_answer),
+      notes.concepts.map((c) => c.solution),
+    );
     assert.equal(
-      memory.participant_profiles[0].strengths[0],
-      en.strength[outcome],
+      result.reviews?.c1.verdict,
+      a === "equal" ? "Correct" : "Incorrect",
+    );
+    assert.equal(
+      result.reviews?.c2.verdict,
+      b === "equal" ? "Correct" : "Incorrect",
     );
     assert.equal(result.reviews?.c1.answer, en.first[a]);
     assert.equal(result.reviews?.c2.answer, en.second[b]);
@@ -84,6 +116,31 @@ test("Memory uses both predictions independently of chat, confidence and self re
   const empty = memoryView(study, view(study), en);
   assert.deepEqual(empty.summary.concepts_covered, []);
   assert.deepEqual(empty.summary.participant_profiles[0].strengths, []);
+});
+
+test("Memory accepts exactly the attempted questions and rejects canned progress after incorrect answers", () => {
+  const single = { ...notes, concepts: notes.concepts.slice(0, 1) };
+  const study = {
+    ...start,
+    rounds: [first],
+    finished: { date, notes: reflection(1).parse(single) },
+  };
+  const result = memoryView(study, view(study), en);
+  assert.equal(result.summary.qa_pairs.length, 1);
+  assert.equal(
+    result.summary.qa_pairs[0].ideal_answer,
+    notes.concepts[0].solution,
+  );
+  assert.ok(!reflection(1).safeParse(notes).success);
+  assert.ok(!reflection(2).safeParse(single).success);
+  assert.ok(!reflection(2, 0).safeParse(notes).success);
+  assert.ok(
+    !reflection(1).safeParse({ takeaway: "Missing solution", next: notes.next })
+      .success,
+  );
+  assert.throws(() =>
+    memoryView({ ...study, finished: { date } }, view(study), en),
+  );
 });
 
 test("mentions, quotes and the facilitator select the right recipients", () => {
@@ -161,17 +218,12 @@ test("streamed messages preserve split Unicode and require a final frame", async
   );
 });
 
-test("translated questions keep answer letters and distinct feedback", () => {
+test("translated questions keep answer letters and distinct choices", () => {
   for (const locale of locales) {
     const copy = { en, de, zh }[locale];
     assert.deepEqual(Object.keys(copy.first), ["heavy", "light", "equal"]);
     assert.deepEqual(Object.keys(copy.second), ["light", "equal", "heavy"]);
-    for (const options of [
-      copy.first,
-      copy.second,
-      copy.strength,
-      copy.practice,
-    ]) {
+    for (const options of [copy.first, copy.second]) {
       const texts = Object.values(options).map((value) => value.trim());
       assert.ok(texts.every(Boolean), locale);
       assert.equal(new Set(texts).size, texts.length, locale);

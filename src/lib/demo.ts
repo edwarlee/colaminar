@@ -71,9 +71,19 @@ export const guidance = z.object({
   Leo: text,
 });
 export const peerChecks = z.object({ Maya: choices, Leo: choices });
-export const reflection = z.object({ takeaway: text, next: text });
+// An early finish must never produce a worked answer for an unseen problem.
+export function reflection(attempts: number, correct = attempts) {
+  return z.object({
+    concepts: z
+      .array(z.object({ takeaway: text, solution: text }))
+      .length(attempts),
+    strengths: z.array(text).max(correct),
+    revisit: z.array(text).max(2),
+    next: text,
+  });
+}
 export const followup = z.object({ reply: text });
 export const revision = feedbackSchema.extend({
   verdict: z.enum(["Correct", "Incorrect", "Partially correct"]),
 });
-export type Reflection = z.infer<typeof reflection>;
+export type Reflection = z.infer<ReturnType<typeof reflection>>;

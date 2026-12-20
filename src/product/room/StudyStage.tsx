@@ -10,7 +10,6 @@ import { AnswerChoices } from "./AnswerChoices";
 import { Agenda, FormatPicker } from "./Agenda";
 import { NextProblem } from "./NextProblem";
 import { PersonalFeedback } from "./PersonalFeedback";
-import { FreeFallDiagram } from "../demo/FreeFallDiagram";
 import { Progress } from "../Progress";
 import { roomTiming, textLimits } from "@/lib/config/limits";
 import type { CheckIn, Format, Phase, RoomView } from "@/lib/contracts";
@@ -176,7 +175,6 @@ export function StudyStage(props: CheckProps & ExplainProps) {
           room.plan.mode !== "Exam" &&
           concept.intro && <RichText text={concept.intro} />}
         <RichText className="question" text={concept.question} />
-        {props.fixedAgenda && <FreeFallDiagram tossed={room.index === 1} />}
       </div>
       {room.phase === "PEER_EXPLAIN" && <PeerExplanation {...props} />}
       {afterDiscussion && checkIn}

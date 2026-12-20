@@ -149,7 +149,10 @@ export function useDemoRoom() {
             transfer: second?.answer,
             takeaways: rounds.map((item) => item.takeaway ?? ""),
           },
-          reflection,
+          reflection(
+            rounds.length,
+            rounds.filter((r) => r.answer === "equal").length,
+          ),
           signal,
         )
       : undefined;

@@ -265,19 +265,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
-.study .exercise:has(.mass-diagram) {
-  grid-template-columns: minmax(0, 1fr) clamp(108px, 23cqi, 144px);
-  column-gap: clamp(12px, 4cqi, 24px);
-}
 .study .exercise h2 {
   font-size: clamp(28px, 5.6cqi, 36px);
   letter-spacing: -0.025em;
-}
-.study .mass-diagram {
-  grid-column: 2;
-  grid-row: 1 / 4;
-  width: 100%;
-  align-self: center;
 }
 .study .stage .question {
   font-size: 17px;
@@ -987,20 +977,9 @@
   .phase-step:not(:last-child)::after {
     margin-inline: 1px 6px;
   }
-  .study .exercise:has(.mass-diagram) {
-    grid-template-columns: minmax(0, 1fr) 90px;
-    column-gap: 8px;
-    row-gap: 6px;
-  }
-  .study .mass-diagram {
-    grid-row: 1 / 3;
-  }
   .study .exercise .question {
     grid-column: 1 / -1;
     font-size: 16px;
-  }
-  .study .exercise:has(.mass-diagram) .phase-track {
-    display: none;
   }
   .study .spotlight-panel {
     padding: 16px;

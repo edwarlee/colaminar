@@ -39,7 +39,18 @@ const responses = {
   AI: "**Compare the forces** per kilogram. $a=F/m$ ![sketch](https://example.invalid/sketch.svg)",
 };
 const reflection = {
-  takeaway: "Gravity changes the speed of either ball equally each second.",
+  concepts: [
+    {
+      takeaway: "Gravity changes the speed of either ball equally each second.",
+      solution: "Divide weight by mass. Both land at the same time.",
+    },
+    {
+      takeaway: "The upward speeds decrease together.",
+      solution: "The same initial speed and acceleration give equal heights.",
+    },
+  ],
+  strengths: ["You recognized both ties."],
+  revisit: ["Compare the force on each ball."],
   next: "Predict the motion of a cube dropped beside the two balls.",
 };
 
@@ -70,7 +81,13 @@ async function mockDemo(page: Page) {
       case "ready":
         return route.fulfill({ json: { Maya: "Got it", Leo: "Got it" } });
       case "memory":
-        return route.fulfill({ json: reflection });
+        return route.fulfill({
+          json: {
+            ...reflection,
+            strengths: input.answer === "equal" ? reflection.strengths : [],
+            concepts: reflection.concepts.slice(0, input.transfer ? 2 : 1),
+          },
+        });
       default:
         throw new Error("Unexpected demo request: " + input.type);
     }
@@ -129,16 +146,20 @@ async function expectMemory(page: Page, outcome: "both" | "neither") {
     verdict,
     verdict,
   ]);
-  await expect(memory).toContainText(reflection.takeaway);
+  await expect(memory.locator(".memory-takeaway")).toHaveText(
+    reflection.concepts.map((concept) => concept.takeaway),
+  );
+  await expect(memory.locator(".memory-answer")).toHaveText(
+    reflection.concepts.map((concept) => concept.solution),
+  );
   // AI partners' check-ins do not establish the visitor's mastery.
   await expect(memory).not.toContainText("group mastery");
   await expect(memory.getByText(m.stage.choseGotIt("3/3"))).toHaveCount(2);
   const progress = memory.locator(".memory-progress");
-  for (const line of [
-    en.strength[outcome],
-    en.practice[outcome],
-    reflection.next,
-  ])
+  if (outcome === "both")
+    await expect(progress).toContainText(reflection.strengths[0]);
+  else await expect(progress).not.toContainText(m.memory.strengths);
+  for (const line of [...reflection.revisit, reflection.next])
     await expect(progress).toContainText(line);
   return memory;
 }
@@ -420,6 +441,45 @@ test("mobile dark mode uses the room chat sheet and records both incorrect choic
       .filter((input) => input.type === "review")
       .map((input) => input.answer),
   ).toEqual(["heavy", "light"]);
+});
+
+test("an incomplete Memory keeps the room open for retry and an early finish covers only the attempted question", async ({
+  page,
+}) => {
+  const calls = await mockDemo(page);
+  await page.goto("/demo");
+  await answer(page, 2, 4);
+  const finish = async () => {
+    await button(page, m.room.endSession).click();
+    await button(page, m.room.endConfirm).click();
+  };
+  await page.route(
+    "**/api/demo",
+    async (route) => {
+      if (route.request().postDataJSON().type !== "memory")
+        return route.fallback();
+      await route.fulfill({
+        json: {
+          takeaway: "Incomplete provider response",
+          next: reflection.next,
+        },
+      });
+    },
+    { times: 1 },
+  );
+  await finish();
+  await expect(page.locator(".study [role=alert]")).toContainText(
+    en.unavailable,
+  );
+  await expect(page.locator(".memory-panel")).toHaveCount(0);
+  await expect(stage(page)).toHaveAttribute("data-phase", "PEER_EXPLAIN");
+  await finish();
+  await expect(page.locator(".memory-concept")).toHaveCount(1);
+  await expect(page.locator(".memory-takeaway")).toHaveText(
+    reflection.concepts[0].takeaway,
+  );
+  expect(calls.at(-1)).toMatchObject({ type: "memory", answer: "equal" });
+  expect(calls.at(-1)).not.toHaveProperty("transfer");
 });
 
 test("refresh cancels the previous conversation, and the wordmark exits the room", async ({

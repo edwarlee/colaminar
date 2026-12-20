@@ -7,8 +7,9 @@ import {
   type ReactNode,
 } from "react";
 
-import { key } from "./boot";
+import { defaultTheme, key } from "./boot";
 export const themes = [
+  defaultTheme,
   "Aurora",
   "Abyss",
   "Racing Green",
@@ -26,7 +27,7 @@ type Preferences = {
   solid: boolean;
 };
 export const defaults: Preferences = {
-  theme: "Aurora",
+  theme: defaultTheme,
   mode: "System",
   still: false,
   solid: false,

@@ -57,6 +57,7 @@
   --iris: #6e59b8;
   --rose: #b86c8b;
   --honey: #f4ac63;
+  --flare: #ff642f;
 
   --blur-clear: 14px;
   --blur-frosted: 26px;
@@ -110,6 +111,27 @@
   color-scheme: dark;
 }
 /* Accents and reading grounds */
+[data-theme="Orbit"] {
+  --canvas: light-dark(#faf8f2, #0c0e20);
+  --panel: light-dark(#fffefa, #181b35);
+  --ink: light-dark(#121637, #f9f8ff);
+  --muted: light-dark(#515372, #bbbfdc);
+  --line: light-dark(#211c4a29, #c6ccff30);
+  --line-strong: light-dark(#211c4a4a, #c6ccff60);
+  --surface: light-dark(#eff0ff, #242949);
+  --surface-strong: light-dark(#e1e4ff, #323969);
+  --hover: light-dark(#e7e9ff, #2a3058);
+  --accent: light-dark(#3636ed, #5152e2);
+  --active: light-dark(#3030da, #b4bbff);
+  --focus: light-dark(#3f39f3, #b7caff);
+  --sweep: linear-gradient(145deg, #859fff, #3636ed 54%, #ff642f 73%);
+  --weight-heading: 560;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+}
+
 [data-theme="Aurora"] {
   --sweep: var(--aurora-sweep);
 }

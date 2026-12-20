@@ -23,6 +23,7 @@ test("appearance, glass and accessibility preferences persist", async ({
   for (const theme of [
     "Abyss",
     "Racing Green",
+    "Orbit",
     "Iris",
     "Glacier",
     "Monochrome",

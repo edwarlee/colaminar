@@ -495,6 +495,14 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+:root[data-theme="Orbit"] .study .memory-index {
+  background: var(--accent);
+  color: white;
+  border-radius: 50%;
+}
+:root[data-theme="Orbit"] .study .memory-progress {
+  border-top: 4px solid var(--accent);
+}
 .study .memory-concept:first-child {
   padding-top: 0;
   border-top: 0;

@@ -370,6 +370,31 @@
   border-color: transparent;
 }
 
+/* Orbit uses the dark strip to keep group progress distinct from private work. */
+:root[data-theme="Orbit"] .study .phase-rail {
+  background: light-dark(#191d47, #292f66);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  --line-strong: #a6b0ed69;
+  --surface-strong: #434a87;
+  --muted: #c9cff8;
+  --active: #fff;
+}
+:root[data-theme="Orbit"]
+  .study
+  .phase-step[data-state="active"]
+  .phase-step-num,
+:root[data-theme="Orbit"] .study .demo-label {
+  color: #10142c;
+  background: #ff8956;
+  font-weight: 720;
+}
+:root[data-theme="Orbit"] .study .exercise h2 {
+  font-size: clamp(30px, 6.25cqi, 44px);
+}
+:root[data-theme="Orbit"] .study .phase-track [data-step="current"] {
+  background: var(--flare);
+}
+
 /* Multiple choice and answer review. */
 .study .answers {
   display: grid;

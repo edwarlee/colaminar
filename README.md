@@ -9,7 +9,7 @@
 
 ![Free fall demo with two AI classmates, a study agenda, a private prediction and confidence rating, and group conversation](docs/study-room.png)
 
-Choose **Try demo** on the homepage to make a prediction, compare explanations and see a Session Memory. The screenshot shows the local browser test with sample replies. The live demo uses Nebius.
+Choose **Try demo** to study free fall with two AI classmates. The two problems and answer keys are fixed. Nebius generates the predictions, discussion, private feedback and Session Memory live. The screenshot above and the three examples below the homepage controls come from real demo sessions. Viewing the examples makes no AI calls.
 
 ## Inside a study session
 
@@ -43,7 +43,7 @@ The [server integration](src/lib/ai/models.ts) calls the OpenAI-compatible Token
 3. Submit an answer, finish the session and open **AI activity** in Session Memory. The original measurements remain available alongside the summary request. Scoring a keyed choice uses the saved answer and makes no grading request.
 4. Check the same project, models and time window in Token Factory to confirm usage. Each returned response has its own entry, including background generation and responses that require a retry. The duration includes the server's wait for the full response, which can differ from the student's wait. A dash means usage was unavailable. Offline practice produces no model calls.
 
-Choose **View AI usage** in the homepage footer for site-wide totals by model and task. The public view counts each recorded response once across all users in this deployment’s database. It exposes aggregate counts only. **My sessions** includes shared responses and your own private requests in rooms and Memories you can access.
+Choose **View AI usage** beside **Create a room** on the homepage for totals by model and task. The public view counts each recorded response once across all users in this deployment’s database. It exposes aggregate counts only. **My sessions** includes shared responses and your own private requests in rooms and Memories you can access. Demo calls appear only in the demo’s AI activity panel until you leave or reload the demo. They still incur provider charges.
 
 Thinking tokens are included in output tokens. A dash means no breakdown was reported or saved. Coverage shows how many responses include that detail. Totals exclude activity before logging began, deleted records and calls outside recorded sessions, so they can differ from project billing.
 

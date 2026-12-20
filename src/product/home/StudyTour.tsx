@@ -17,14 +17,14 @@ const tour = {
     steps: [
       [
         "Predict",
-        "Make your",
-        "own call.",
-        "Everyone gets the same problem. Choose an answer, rate your confidence and submit both privately.",
+        "Think for",
+        "yourself.",
+        "Start with the same question as your classmates. Pick an answer and rate your confidence in private.",
       ],
       [
         "Explain",
-        "Talk it",
-        "through.",
+        "Teach each",
+        "other.",
         "Explain your reasoning in the group chat. Ask a classmate about a specific step or tag @AI for a hint.",
       ],
       [
@@ -125,10 +125,41 @@ function Screenshot({ index, close }: { index: number; close: () => void }) {
   );
 }
 
+// A family of Bézier curves twists into a ribbon behind the captures.
+// Generate the engraving once. Its projection changes as a single layer.
+const folds = (
+  <svg viewBox="0 0 1000 670" className="tour-folds" fill="none">
+    <defs>
+      <linearGradient id="fold-ink" x1="0" y1="0" x2="0.9" y2="1">
+        <stop stopColor="#71ceff" />
+        <stop offset=".29" stopColor="#474dff" />
+        <stop offset=".54" stopColor="#2510af" />
+        <stop offset=".83" stopColor="#6551ff" />
+        <stop offset="1" stopColor="#2999ff" />
+      </linearGradient>
+    </defs>
+    <g stroke="url(#fold-ink)" strokeWidth="2.5">
+      {Array.from({ length: 68 }, (_, i) => {
+        const t = i / 67;
+        return (
+          <path
+            key={i}
+            d={`M -62 355
+          C -62 ${-245 + t * 220} ${566 - t * 530} ${202 - t * 660} 932 68
+          S ${1205 - t * 160} ${1125 - t * 960} 600 727
+          S -62 ${942 - t * 455} -62 355Z`}
+          />
+        );
+      })}
+    </g>
+  </svg>
+);
+
 export function StudyTour() {
   const { locale } = useI18n();
   const copy = tour[locale];
   const [selected, setSelected] = useState(0);
+  const lastChapter = useRef(0);
   const [viewer, setViewer] = useState<number | null>(null);
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -144,10 +175,12 @@ export function StudyTour() {
       const bounds = root.getBoundingClientRect();
       const length = bounds.height - pin.offsetHeight;
       if (length < 1 || bounds.top > innerHeight || bounds.bottom < 0) return;
-      const chapter = Math.round(
-        (-bounds.top / length) * (captures.length - 1),
-      );
-      setSelected(Math.max(0, Math.min(captures.length - 1, chapter)));
+      const progress = Math.min(1, Math.max(0, -bounds.top / length));
+      const chapter = Math.round(progress * (captures.length - 1));
+      if (chapter !== lastChapter.current) {
+        lastChapter.current = chapter;
+        setSelected(chapter);
+      }
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -180,53 +213,63 @@ export function StudyTour() {
         behavior: "instant",
       });
     }
+    lastChapter.current = index;
     setSelected(index);
   }
 
   return (
     <section
       id="study-tour"
+      tabIndex={-1}
       className="study-tour"
       ref={section}
       aria-labelledby="tour-heading"
     >
       <div className="tour-pin" ref={stage}>
-        <div className="tour-layout">
-          <h2 id="tour-heading">{copy.title}</h2>
-          <div
-            className="tour-steps"
-            role="group"
-            aria-labelledby="tour-heading"
-          >
-            {copy.steps.map(([label], i) => (
-              <button
-                type="button"
-                key={i}
-                aria-pressed={selected === i}
-                onClick={() => choose(i)}
-              >
-                <span aria-hidden>0{i + 1}</span>
-                {label}
-              </button>
-            ))}
-            <i
-              aria-hidden
-              style={{ transform: `translateX(${selected * 100}%)` }}
-            />
-          </div>
-          <div className="tour-script" aria-live="polite">
-            {copy.steps.map(([, line, emphasis, description], i) => (
-              <div
-                key={i}
-                aria-hidden={i !== selected}
-                data-before={i < selected}
-              >
-                <h3>
-                  <span>{line}</span> <span>{emphasis}</span>
-                </h3>
-                <p>{description}</p>
-              </div>
-            ))}
+        <div className="tour-layout" data-chapter={captures[selected]}>
+          <div className="tour-story">
+            <h2 id="tour-heading">{copy.title}</h2>
+            <div
+              className="tour-steps"
+              role="group"
+              aria-labelledby="tour-heading"
+            >
+              {copy.steps.map(([label], i) => (
+                <button
+                  type="button"
+                  key={i}
+                  aria-pressed={selected === i}
+                  onClick={() => choose(i)}
+                >
+                  <span aria-hidden>0{i + 1}</span>
+                  {label}
+                </button>
+              ))}
+              <i
+                aria-hidden
+                style={{ transform: `translateX(${selected * 100}%)` }}
+              />
+            </div>
+            <div className="tour-script" aria-live="polite">
+              {copy.steps.map(([, line, emphasis, description], i) => (
+                <div
+                  key={i}
+                  aria-hidden={i !== selected}
+                  data-before={i < selected}
+                >
+                  <h3>
+                    <span>
+                      <span>{line}</span>
+                    </span>
+                    {locale !== "zh" && " "}
+                    <span>
+                      <span>{emphasis}</span>
+                    </span>
+                  </h3>
+                  <p>{description}</p>
+                </div>
+              ))}
+            </div>
           </div>
           <button
             type="button"
@@ -235,22 +278,21 @@ export function StudyTour() {
             onClick={() => setViewer(selected)}
           >
             <span className="tour-orbit" aria-hidden>
+              {folds}
               <svg
-                className="tour-trails"
-                viewBox="0 0 1200 900"
+                viewBox="0 0 1000 670"
+                className="tour-satellite"
                 fill="none"
-                aria-hidden
               >
-                {Array.from({ length: 18 }, (_, i) => (
-                  <ellipse
-                    key={i}
-                    cx="600"
-                    cy="450"
-                    rx={650 - i * 6}
-                    ry={265 + i * 8}
-                    transform={`rotate(${-12 - i * 1.6} 600 450)`}
-                  />
-                ))}
+                <ellipse
+                  cx="500"
+                  cy="335"
+                  rx="657"
+                  ry="340"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+                <circle cx="34" cy="575" r="13" fill="currentColor" />
               </svg>
             </span>
             <span className="tour-deck" aria-hidden>

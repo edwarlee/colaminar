@@ -591,23 +591,20 @@ body:has(.cl-dialog[open]) {
   border-radius: var(--radius-lg);
   max-height: calc(100dvh - 116px);
   overflow: auto;
-  transform-origin: 24px top;
 }
 .cl-menu:popover-open {
-  transition:
-    opacity var(--press) var(--ease),
-    transform var(--reveal) var(--ease);
+  /* Leave every swatch in place from the first frame, even on rapid reopens. */
+  transition: opacity var(--press) var(--ease);
 }
 @starting-style {
   .cl-menu:popover-open {
     opacity: 0;
-    transform: translateY(-6px) scale(0.96);
   }
 }
 @supports (top: anchor(bottom)) {
   .cl-menu {
     position-anchor: --theme-button;
-    inset: calc(anchor(bottom) + 10px) auto auto anchor(left);
+    inset: calc(anchor(bottom) + 10px) anchor(right) auto auto;
     position-try-fallbacks: flip-inline, flip-block;
   }
 }

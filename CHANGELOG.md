@@ -7,6 +7,7 @@
 - Added Orbit as the default theme for new visitors. Your saved theme stays the same.
 - Explore the animated homepage tour and zoom in on real screenshots of private answers, group chat and Session Memory.
 - Find “View AI usage” next to “Create a room” on the homepage.
+- Choose group or solo study, Learn or Exam mode, the problem format and the number of problems right on the homepage.
 
 ## v1.3.1 — Token counting bug fix
 

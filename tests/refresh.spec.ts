@@ -272,3 +272,93 @@ test("scrolling moves through the tour in either direction without changing a jo
   }
   await expect(input).toHaveValue("SCI123");
 });
+
+test("the live room settings on home carry into topic and material setup", async ({
+  page,
+}) => {
+  for (const materials of [false, true]) {
+    await page.setViewportSize(
+      materials ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await page.goto("/");
+    const plan = page.locator("#room-plan");
+    await plan.getByRole("button", { name: m.create.individual }).click();
+    await plan.getByRole("button", { name: m.modes.Exam }).click();
+    await plan.getByLabel(m.agenda.problemFormat).selectOption("Short answer");
+    await plan.getByLabel(m.create.problemCount).fill("5");
+    await page.getByLabel(m.home.roomCode).fill("abc123");
+    await button(
+      page,
+      materials ? m.create.addMaterials : "Choose a topic",
+    ).click();
+    await expect(page).toHaveURL(/\/rooms\/new\?/);
+    expect(page.url()).not.toContain("ABC123");
+    await expect(
+      page.getByRole("heading", { name: m.create.titleSolo }),
+    ).toBeVisible();
+    await expect(button(page, m.modes.Exam)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByLabel(m.agenda.problemFormat)).toHaveValue(
+      "Short answer",
+    );
+    await expect(page.getByLabel(m.create.problemCount)).toHaveValue("5");
+    const picker = page.locator(".materials-picker");
+    await expect(picker).toHaveJSProperty("open", materials);
+    if (materials) await picker.locator("summary").click();
+    await button(page, m.create.group).click();
+    await expect(picker).toHaveJSProperty("open", false);
+    await expect(
+      page.getByRole("heading", { name: m.create.titleGroup }),
+    ).toBeVisible();
+  }
+  await page.goto(
+    "/rooms/new?mode=constructor&format=bad&solo=2&problemCount=999",
+  );
+  await expect(button(page, m.modes.Learn)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(button(page, m.create.group)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByLabel(m.agenda.problemFormat)).toHaveValue("Auto");
+  await expect(page.getByLabel(m.create.problemCount)).toHaveValue("3");
+});
+
+test("the conversation capture can be inspected by keyboard with WebGL unavailable", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const native = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = new Proxy(native, {
+      apply(fn, canvas, args) {
+        return args[0] === "webgl2" ? null : Reflect.apply(fn, canvas, args);
+      },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  await page.goto("/");
+  await expect(page.locator(".orbit-mark canvas")).toHaveAttribute(
+    "data-fallback",
+    "",
+  );
+  await expect(page.locator(".orbit-plane").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  const view = page.locator(".home-chat .feature-copy button");
+  await view.press("Enter");
+  const dialog = page.getByRole("dialog", { name: m.chat.title });
+  await expect(dialog.getByRole("img")).toHaveAttribute(
+    "src",
+    "/tour/notebook.webp",
+  );
+  await checkAccessibility(page);
+  await page.keyboard.press("Escape");
+  await expect(view).toBeFocused();
+  await checkAccessibility(page);
+});

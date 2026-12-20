@@ -9,11 +9,11 @@
 
 ![Free fall demo with two AI classmates, a study agenda, a private prediction and confidence rating, and group conversation](docs/study-room.png)
 
-Choose **Try demo** to study free fall with two AI classmates. The two problems and answer keys are fixed. Nebius generates the predictions, discussion, private feedback and Session Memory live. The screenshot above and the three examples below the homepage controls come from real demo sessions. Viewing the examples makes no AI calls.
+Choose **Try demo** to study free fall with two AI classmates. The two problems and answer keys are fixed. Nebius generates the predictions, discussion, private feedback and Session Memory live. The screenshot above and the three examples below the homepage controls come from real demo sessions. The separate math conversation shows a local room with three test participants. Viewing the examples makes no AI calls.
 
 ## Inside a study session
 
-1. **Bring a topic.** Start with a question, lecture notes or a worksheet. Colaminar builds an editable agenda. Invite classmates with a six-character code. Guests can join without an account.
+1. **Bring a topic.** Choose a group or solo session, study mode, question format and problem count on the homepage or in room setup. Start with a question, lecture notes or a worksheet. Colaminar builds an editable agenda. Invite classmates with a six-character code. Guests can join without an account.
 2. **Think independently.** Each student submits an answer and a confidence rating. Everyone gets private feedback once the group has answered. In Exam mode, AI hints stay locked until then.
 3. **Teach each other.** Colaminar can invite someone who got it right to explain their reasoning. Talk over voice, write equations in chat or ask `@AI` for a hint.
 4. **Check understanding.** Students can revise their answers and say what still feels unclear. The group can try a simpler example, test the idea on a new problem or move on.

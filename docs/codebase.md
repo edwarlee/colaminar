@@ -6,7 +6,7 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 
 | Change | Start here | Also check |
 | --- | --- | --- |
-| Home, join code or creation form | [Home](../src/product/home/Home.tsx), [hero](../src/product/home/hero.css), [Orbit mark](../src/product/home/OrbitMark.tsx), [study tour](../src/product/home/StudyTour.tsx) and [NewRoom](../src/product/start.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) and [entry tests](../tests/refresh.spec.ts) |
+| Home, join code or creation form | [Home](../src/product/home/Home.tsx), [hero](../src/product/home/hero.css), [Orbit mark](../src/product/home/OrbitMark.tsx), [study tour](../src/product/home/StudyTour.tsx), [conversation and setup](../src/product/home/RoomFeatures.tsx), [shared session settings](../src/product/SessionPlan.tsx) and [NewRoom](../src/product/start.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) and [entry tests](../tests/refresh.spec.ts) |
 | Interactive demo | [Demo route](../src/app/demo/page.tsx) and [study flow](../src/product/demo/Demo.tsx) | [Room view](../src/product/demo/session.ts), [live model requests](../src/modules/demo.ts), [unit tests](../tests/unit/demo.ts) and [browser tests](../tests/demo.spec.ts) |
 | Uploaded scripts, worksheets or OCR | [Browser extraction](../src/product/material/extract.ts) and [orchestration](../src/product/material/prepare.ts) | [Topic check and OCR endpoint](../src/modules/material.ts), [PaddleOCR client](../src/lib/ai/ocr.ts) and [shared schemas](../src/lib/material.ts) |
 | App navigation, notices or loading state | [Shell](../src/product/shell.tsx) | [Product layout](../src/product/product.css) |
@@ -36,6 +36,10 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 | Data export, erasure and retention | [Export and erasure](../src/modules/account.ts) and [retention job](../src/modules/retention.ts) | [Cron route](../src/app/api/cron/retention/route.ts), [periods](../src/lib/config/limits.ts) and [tests](../tests/unit/privacy.ts) |
 | Privacy notice, terms and 16+ confirmation | [Legal pages and AgeConfirm](../src/product/legal.tsx) | [Notices](../src/lib/i18n.ts) under `legal` |
 | Provider selection or schema | [Environment checks](../src/lib/config/server.ts) and [database connection](../src/db/index.ts) | [Drizzle schema](../src/db/schema.ts), [migrations](../drizzle/) and [Supabase setup](../scripts/supabase.sql) |
+
+## Landing page
+
+Home and NewRoom share the same session controls. The homepage submits only `solo`, `mode`, `format` and `problemCount` to `/rooms/new` via GET. The materials button also sends `materials=1` to expand the picker. NewRoom checks values against the available options and problem limits. A topic, join code, notes and uploads stay out of these links. Opening the setup form neither creates a room nor calls a model.
 
 ## Interactive demo
 

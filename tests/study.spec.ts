@@ -146,9 +146,14 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   await button(student, "Join room").click();
   await student.getByLabel("Display name").fill("Alex");
   await student.getByLabel(/16 or older/).check();
+  let joins = 0;
+  student.on("request", (request) => {
+    if (request.url().endsWith("/api/" + room + "join")) joins++;
+  });
   await button(student, "Join room").click();
   await expect(student.getByText("Alex (you)")).toBeVisible();
   await expect(host.getByText("Students (2)")).toBeVisible();
+  expect(joins).toBe(1);
   expect((await call(student, room + "advance", { version: 0 })).status()).toBe(
     403,
   );
@@ -199,7 +204,7 @@ test("Script, two private students, voice, peer teaching, claim and continue", a
   await host.getByLabel("Message", { exact: true }).fill("Ready to start?");
   await button(host, "Send message").click();
   await expect(button(student, "Conversation")).toHaveAccessibleDescription(
-    "New messages",
+    "1 new message",
   );
   await button(student, "Conversation").click();
   await expect(student.locator(".unread-dot")).toHaveCount(0);
@@ -713,10 +718,13 @@ test("motion responds to input, stays quiet in private work and respects reduced
   page,
 }, testInfo) => {
   await page.goto("/");
-  const lens = page.locator(".lens-core i").first();
-  await expect(lens).toHaveCSS("animation-name", "lens-current");
-  await page.mouse.move(380, 350);
-  await expect(page.locator(".cl-light")).toHaveCSS("opacity", "1");
+  const play = page.locator(".home-demo .demo-play");
+  await page.mouse.move(0, 0);
+  await expect(play).toHaveCSS("transform", "none");
+  await page.locator(".home-demo").hover();
+  await expect(play).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, -3)");
+  await page.mouse.move(0, 0);
+  await expect(play).toHaveCSS("transform", "none");
   await page.screenshot({ path: testInfo.outputPath("day.png") });
   await button(page, "Dark").click();
   const thumb = page.locator(".cl-mode .cl-thumb");
@@ -732,8 +740,9 @@ test("motion responds to input, stays quiet in private work and respects reduced
     .toBeLessThan(1);
   await page.screenshot({ path: testInfo.outputPath("night.png") });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(lens).toHaveCSS("animation-name", "none");
-  await expect(page.locator(".cl-light")).toHaveCSS("opacity", "0");
+  await page.locator(".home-demo").hover();
+  await expect(play).toHaveCSS("transition-duration", "0s");
+  await expect(play).toHaveCSS("transform", "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByText("Create a room").click();
   await page.getByLabel("Display name").fill("Host");
@@ -747,9 +756,21 @@ test("motion responds to input, stays quiet in private work and respects reduced
     "data-phase",
     "DIAGNOSTIC_SUBMIT",
   );
-  await expect(page.locator(".cl-wall")).toHaveAttribute("data-paused", "true");
+  // Private work has no ambient motion, even while the pointer is active.
   await page.mouse.move(200, 150);
-  await expect(page.locator(".cl-light")).toHaveCSS("opacity", "0");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation.effect?.getTiming().iterations === Infinity,
+            ).length,
+      ),
+    )
+    .toBe(0);
   await page.getByLabel("Check a limiting case").check();
   await expect(page.getByLabel("Check a limiting case")).toBeChecked();
   await page.screenshot({
@@ -795,6 +816,7 @@ test("the home page shows the deployment and release in the footer", async ({
     await page.goto("/");
     const release = page.getByRole("contentinfo").locator(".release");
     await expect(release).toHaveText(deployment + " v1.3.1");
+    await release.scrollIntoViewIfNeeded();
     await expect(release).toBeInViewport();
     if (language !== "English") {
       await page.locator(".cl-lang-trigger").click();

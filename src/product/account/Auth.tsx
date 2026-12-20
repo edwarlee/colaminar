@@ -1,12 +1,13 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Mail, CircleCheck } from "lucide-react";
+import { Mail, CircleCheck, TriangleAlert, Info } from "lucide-react";
 import Link from "next/link";
 import { Button, Field, Segmented } from "@/design/components";
 import { textLimits } from "@/lib/config/limits";
 import { Page, useApp } from "../shell";
 import { useI18n } from "../i18n";
 import { api, supabase, logout } from "../client";
+import { OpenBook } from "./StudyInvitation";
 import { AgeConfirm } from "../legal";
 
 type PendingEmail = {
@@ -54,7 +55,7 @@ function Inbox({
   }
 
   return (
-    <Page title={m.auth.inbox}>
+    <Page className="auth-status" title={m.auth.inbox}>
       <div className="group email-status" role="status">
         <Mail aria-hidden size={32} strokeWidth={1.6} />
         <p>{m.auth.sentTo}</p>
@@ -164,7 +165,7 @@ export function Auth() {
     return <Inbox pending={pending} onChange={() => setPending(undefined)} />;
   if (confirmed && !needsPassword)
     return (
-      <Page title={m.auth.confirmed}>
+      <Page className="auth-status" title={m.auth.confirmed}>
         <div className="group email-status">
           <CircleCheck aria-hidden size={32} strokeWidth={1.6} />
           <p>{m.auth.ready}</p>
@@ -176,7 +177,7 @@ export function Auth() {
     );
   if (me && !me.guest && !needsPassword)
     return (
-      <Page title={m.auth.welcome(me.name)}>
+      <Page className="auth-status" title={m.auth.welcome(me.name)}>
         {failed && <p role="alert">{m.auth.verificationFailed}</p>}
         <div className="cl-row">
           <Link className="cl-button cl-primary" href={destination()}>
@@ -190,6 +191,8 @@ export function Auth() {
     );
   return (
     <Page
+      wide
+      className="auth-page"
       title={
         needsPassword
           ? m.auth.confirmed
@@ -200,90 +203,112 @@ export function Auth() {
               : m.auth.signIn
       }
     >
-      {needsPassword && (
-        <div className="group email-status">
-          <CircleCheck aria-hidden size={32} strokeWidth={1.6} />
-          <p>{m.auth.passwordInstructions}</p>
-        </div>
-      )}
-      {!needsPassword && (
-        <div>
-          <Segmented
-            label={m.auth.accountAction}
-            value={mode}
-            options={[
-              { value: "Sign in", label: m.auth.signIn },
-              { value: "Sign up", label: m.auth.signUp },
-            ]}
-            onChange={setMode}
-          />
-        </div>
-      )}
-      {claim && <p>{m.auth.claimHint}</p>}
-      {me?.guest && !signup && <p>{m.auth.guestSignInWarn}</p>}
-      {!config.cloud && <p className="small">{m.auth.localHint}</p>}
-      {config.cloud && !needsPassword && (
-        <Button variant="secondary" onClick={() => run(signInWithGoogle)}>
-          {m.auth.continueGoogle}
-        </Button>
-      )}
-      {config.cloud && !needsPassword && !claim && (
-        <p className="small">{m.legal.googleNotice}</p>
-      )}
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const form = new FormData(e.currentTarget);
-          void run(() => submitEmail(form));
-        }}
-      >
-        {signup && !claim && !needsPassword && (
-          <Field
-            name="name"
-            label={m.auth.displayName}
-            required
-            maxLength={textLimits.displayName}
-          />
+      <div className="auth-intro">
+        {needsPassword ? (
+          <div className="group email-status">
+            <CircleCheck aria-hidden size={28} />
+            <p>{m.auth.passwordInstructions}</p>
+          </div>
+        ) : (
+          <p>{claim ? m.auth.claimHint : m.memory.guestLead}</p>
         )}
+        <OpenBook />
+      </div>
+      <div className="auth-controls stack">
         {!needsPassword && (
-          <Field
-            name="email"
-            label={m.auth.email}
-            type="email"
-            autoComplete="email"
-            required
-          />
+          <div>
+            <Segmented
+              label={m.auth.accountAction}
+              value={mode}
+              options={[
+                { value: "Sign in", label: m.auth.signIn },
+                { value: "Sign up", label: m.auth.signUp },
+              ]}
+              onChange={setMode}
+            />
+          </div>
         )}
-        {(!claim || !config.cloud || needsPassword) && (
-          <Field
-            name="password"
-            label={m.auth.password}
-            type="password"
-            autoComplete={
-              signup || needsPassword ? "new-password" : "current-password"
-            }
-            minLength={8}
-            required
-            hint={m.auth.passwordHint}
-          />
-        )}
-        {signup && !claim && !needsPassword && <AgeConfirm />}
-        {(failed || (finishing && !confirmed)) && (
-          <p role="alert">
-            {finishing ? m.auth.verificationFailed : m.auth.interrupted}
+        {me?.guest && !signup && (
+          <p className="auth-warning" role="status">
+            <TriangleAlert size={17} aria-hidden />
+            {m.auth.guestSignInWarn}
           </p>
         )}
-        <Button disabled={busy} type="submit">
-          {needsPassword
-            ? m.auth.savePassword
-            : claim
-              ? m.auth.claimAccount
-              : signup
-                ? m.auth.signUp
-                : m.auth.signIn}
-        </Button>
-      </form>
+        {!config.cloud && (
+          <p className="small auth-local">
+            <Info size={16} aria-hidden />
+            {m.auth.localHint}
+          </p>
+        )}
+        {config.cloud && !needsPassword && (
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => run(signInWithGoogle)}
+          >
+            {m.auth.continueGoogle}
+          </Button>
+        )}
+        {config.cloud && !needsPassword && !claim && (
+          <p className="small">{m.legal.googleNotice}</p>
+        )}
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            void run(() => submitEmail(form));
+          }}
+        >
+          {signup && !claim && !needsPassword && (
+            <Field
+              name="name"
+              label={m.auth.displayName}
+              autoComplete="nickname"
+              pattern=".*\S.*"
+              required
+              maxLength={textLimits.displayName}
+            />
+          )}
+          {!needsPassword && (
+            <Field
+              name="email"
+              label={m.auth.email}
+              type="email"
+              autoComplete="email"
+              required
+            />
+          )}
+          {(!claim || !config.cloud || needsPassword) && (
+            <Field
+              name="password"
+              label={m.auth.password}
+              type="password"
+              autoComplete={
+                signup || needsPassword ? "new-password" : "current-password"
+              }
+              minLength={8}
+              required
+              hint={m.auth.passwordHint}
+            />
+          )}
+          {signup && !claim && !needsPassword && <AgeConfirm />}
+          {(failed || (finishing && !confirmed)) && (
+            <p role="alert">
+              {finishing ? m.auth.verificationFailed : m.auth.interrupted}
+            </p>
+          )}
+          <Button disabled={busy} type="submit">
+            {needsPassword
+              ? m.auth.savePassword
+              : claim
+                ? m.auth.claimAccount
+                : signup
+                  ? m.auth.signUp
+                  : m.auth.signIn}
+          </Button>
+        </form>
+      </div>
     </Page>
   );
 }

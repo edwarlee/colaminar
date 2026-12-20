@@ -31,7 +31,7 @@ import {
 export function useDemoRoom() {
   const { locale, m } = useI18n();
   const d = useDemoCopy();
-  const { run, busy, pause } = useApp();
+  const { run, busy } = useApp();
   const [study, setStudy] = useState<Study>(start);
   const [messages, setMessages] = useState<Message[]>([]);
   const [activity, setActivity] = useState<AiCall[]>([]);
@@ -116,10 +116,6 @@ export function useDemoRoom() {
     };
   }, []);
   useEffect(() => {
-    pause(room.phase === "DIAGNOSTIC_SUBMIT");
-    return () => pause(false);
-  }, [room.phase, pause]);
-  useEffect(() => {
     if (study.split !== undefined || study.finished) return;
     // Let locale hydration and Strict Mode's cleanup finish before inference.
     const timer = window.setTimeout(
@@ -153,7 +149,10 @@ export function useDemoRoom() {
             transfer: second?.answer,
             takeaways: rounds.map((item) => item.takeaway ?? ""),
           },
-          reflection,
+          reflection(
+            rounds.length,
+            rounds.filter((r) => r.answer === "equal").length,
+          ),
           signal,
         )
       : undefined;

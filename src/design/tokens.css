@@ -22,120 +22,56 @@
   --space-8: 32px;
   --space-12: 48px;
 
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 26px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
   --round: 999px;
 
   --press: 120ms;
-  --reveal: 240ms;
-  --settle: 360ms;
+  --reveal: 200ms;
+  --settle: 260ms;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --spring: var(--ease);
 
-  /* Core Aurora semantic palette (quiet, understated, verified >= 4.9:1 accent, >= 7.5:1 muted, >= 16:1 ink) */
-  --canvas: light-dark(#e6ecf6, #090f1d);
-  --ink: light-dark(#0d1730, #f3f7ff);
-  --muted: light-dark(#42526e, #aab8d4);
-  --line: light-dark(#0f234717, #d6e4ff1f);
-  --line-strong: light-dark(#0f234729, #d6e4ff33);
-  --panel: light-dark(#f4f7fc, #121c33);
-  --surface: light-dark(#eef3fc, #ffffff12);
-  --surface-strong: light-dark(#e3ecfa, #ffffff1d);
-  --hover: light-dark(#e7eefb, #ffffff21);
+  /* Aurora. Theme variants override the same roles. */
+  --canvas: light-dark(#f6f7fb, #101421);
+  --panel: light-dark(#fff, #191f30);
+  --ink: light-dark(#151e39, #f4f6ff);
+  --muted: light-dark(#53607a, #b1bdd6);
+  --line: light-dark(#18265a20, #d4dcff24);
+  --line-strong: light-dark(#18265a3b, #d4dcff4d);
+  --surface: light-dark(#f0f3fa, #ffffff0d);
+  --surface-strong: light-dark(#e5eaf7, #ffffff1d);
+  --hover: light-dark(#e8edfa, #ffffff17);
+  --accent: light-dark(#354ed6, #475ddd);
+  --active: light-dark(#2d45c3, #adbaff);
+  --focus: light-dark(#324de2, #a4beff);
+  --success: light-dark(#14604e, #74cfa9);
+  --danger: light-dark(#a33248, #f5a4b2);
+  --warning: light-dark(#824d12, #e8c48e);
 
-  --ocean: #2f54a8;
+  --ocean: #354ed6;
   --sky: #569ec4;
   --mint: #2c9684;
   --iris: #6e59b8;
   --rose: #b86c8b;
-  --honey: #c7934e;
+  --honey: #f4ac63;
+  --flare: #ff642f;
 
-  --accent: light-dark(#2f54a8, #3d62b8);
-  --active: light-dark(#24448f, #98bae8);
-  --success: light-dark(#15614d, #74cfa9);
-  --danger: light-dark(#a33248, #eb9ead);
-  --warning: light-dark(#824d12, #e8c48e);
-  --focus: light-dark(#2a4c9e, #8eb8e8);
-
-  /* Two-layer Liquid Glass & Architectural Reading materials */
   --blur-clear: 14px;
   --blur-frosted: 26px;
   --blur-reading: 10px;
-  --bright-clear: 1.05;
-  --bright-frosted: 1.03;
-
-  --fill-clear: light-dark(#f8fbff6e, #0d173469);
-  --fill-frosted: light-dark(#f8fbffc4, #101b36bd);
-  --fill-reading: light-dark(#fafbfdf5, #10182bf2);
-
-  --glass-gradient-clear: linear-gradient(
-    155deg,
-    light-dark(#ffffffb3, #2c468570) 0%,
-    light-dark(#f0f7ff57, #0b142c5c) 50%,
-    light-dark(#e6f2ff73, #192d5c6e) 100%
-  );
-  --glass-gradient-frosted: linear-gradient(
-    160deg,
-    light-dark(#ffffffe0, #1e2f5acc) 0%,
-    light-dark(#f5f9ffb8, #0e1830b8) 56%,
-    light-dark(#edf4ffcb, #162447c7) 100%
-  );
-  --glass-gradient-reading: linear-gradient(
-    180deg,
-    light-dark(#fffffffa, #131d34f7) 0%,
-    light-dark(#f7f9fdf5, #0e1628f5) 100%
-  );
-
-  /* Optical Fresnel specular rim gradients & catchlights */
-  --fresnel-rim: linear-gradient(
-    140deg,
-    light-dark(#ffffff, #ffffff73) 0%,
-    light-dark(#ffffff9e, #a8ccff3b) 20%,
-    light-dark(#6d9ae82e, #4a73bd17) 50%,
-    light-dark(#ffffff8c, #9bc2ff30) 82%,
-    light-dark(#fffffff2, #ffffff5c) 100%
-  );
-  --reading-rim: light-dark(#0e245217, #cde0ff1f);
-  --edge: light-dark(#ffffffb5, #b8d2ff2e);
-  --shine: light-dark(#ffffffeb, #ffffff38);
-  --specular-color: light-dark(#ffffffa3, #a8d4ff2e);
-
-  --depth-clear:
-    0 14px 36px light-dark(#0d28641a, #00041459),
-    0 3px 10px light-dark(#0d28640d, #00041433);
-  --depth-frosted:
-    0 18px 44px light-dark(#0e296617, #00041461),
-    0 3px 10px light-dark(#0e29660a, #00041438);
-  --depth-reading:
-    0 12px 34px light-dark(#0e245212, #00031247),
-    0 2px 6px light-dark(#0e245208, #00031229);
-
+  --fill-clear: color-mix(in srgb, var(--panel) 89%, transparent);
+  --fill-frosted: color-mix(in srgb, var(--panel) 97%, transparent);
+  --fill-reading: var(--panel);
+  --edge: var(--line);
+  --glass-shadow-reading: inset 0 0 0 1px var(--line);
   --glass-shadow-clear:
-    inset 0 1px 0.5px var(--shine),
-    inset 0 0 0 1px light-dark(#ffffff52, #ffffff12),
-    inset 0 -1.5px 2px light-dark(#15377a12, #00041447),
-    var(--depth-clear);
+    0 3px 12px light-dark(#141c3814, #03081740), 0 0 0 1px var(--line);
   --glass-shadow-frosted:
-    inset 0 1px 0.5px var(--shine),
-    inset 0 -1px 1.5px light-dark(#14326e0c, #0004143d),
-    var(--depth-frosted);
-  --glass-shadow-reading:
-    inset 0 1px 0 light-dark(#ffffffd9, #ffffff12),
-    inset 0 0 0 1px var(--reading-rim),
-    var(--depth-reading);
-
-  /* Soft diffused atmospheric wallpaper filter */
-  --wall-filter: saturate(0.55) brightness(1.03);
-
-  --aurora-sweep: linear-gradient(
-    140deg,
-    #b6dced 6%,
-    #5f82c4 42%,
-    #978bc9 72%,
-    #dfc2d3
-  );
+    0 10px 32px light-dark(#15203c18, #03081752), 0 0 0 1px var(--line);
+  --aurora-sweep: linear-gradient(135deg, #73c8fa, #354ed6 56%, #ab8adf);
   --sweep: var(--aurora-sweep);
 }
 
@@ -173,17 +109,29 @@
 }
 :root[data-mode="Dark"] {
   color-scheme: dark;
-  --bright-clear: 1.12;
-  --bright-frosted: 1.08;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode="Light"]) {
-    --bright-clear: 1.12;
-    --bright-frosted: 1.08;
-  }
+/* Accents and reading grounds */
+[data-theme="Orbit"] {
+  --canvas: light-dark(#faf8f2, #0c0e20);
+  --panel: light-dark(#fffefa, #181b35);
+  --ink: light-dark(#121637, #f9f8ff);
+  --muted: light-dark(#515372, #bbbfdc);
+  --line: light-dark(#211c4a29, #c6ccff30);
+  --line-strong: light-dark(#211c4a4a, #c6ccff60);
+  --surface: light-dark(#eff0ff, #242949);
+  --surface-strong: light-dark(#e1e4ff, #323969);
+  --hover: light-dark(#e7e9ff, #2a3058);
+  --accent: light-dark(#3636ed, #5152e2);
+  --active: light-dark(#3030da, #b4bbff);
+  --focus: light-dark(#3f39f3, #b7caff);
+  --sweep: linear-gradient(145deg, #859fff, #3636ed 54%, #ff642f 73%);
+  --weight-heading: 560;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
 }
 
-/* Hand-calibrated themes: tailored accents, optical veils & reading grounds */
 [data-theme="Aurora"] {
   --sweep: var(--aurora-sweep);
 }
@@ -194,27 +142,6 @@
   --focus: light-dark(#185580, #86c8e8);
   --canvas: light-dark(#e2eef4, #07121c);
   --panel: light-dark(#f2f7fa, #0e1c29);
-  --fill-clear: light-dark(#f4fafd70, #0a1a2969);
-  --fill-frosted: light-dark(#f3f9fcc2, #0d1d2dbd);
-  --fill-reading: light-dark(#f8fbfdf5, #0d1926f2);
-  --glass-gradient-clear: linear-gradient(
-    155deg,
-    light-dark(#ffffffb5, #17375466) 0%,
-    light-dark(#f1f8fc5c, #0817245c) 50%,
-    light-dark(#e4f1f875, #0f273d66) 100%
-  );
-  --glass-gradient-frosted: linear-gradient(
-    160deg,
-    light-dark(#ffffffe0, #142d45c4) 0%,
-    light-dark(#f2f8fcba, #0a1926b8) 56%,
-    light-dark(#e7f2f8ca, #0f2336c2) 100%
-  );
-  --glass-gradient-reading: linear-gradient(
-    180deg,
-    light-dark(#fbfdfffa, #101f30f7) 0%,
-    light-dark(#f3f8fbf5, #0c1724f5) 100%
-  );
-  --wall-filter: hue-rotate(-20deg) saturate(0.62) brightness(0.96);
   --sweep: linear-gradient(135deg, #8ec9db, #2a6e99, #143254);
 }
 
@@ -231,28 +158,6 @@
   --surface: light-dark(#e9f1ec, #88c9a812);
   --surface-strong: light-dark(#dde9e2, #88c9a81c);
   --hover: light-dark(#e3ede7, #88c9a821);
-  --fill-clear: light-dark(#f5faf773, #091e1469);
-  --fill-frosted: light-dark(#f4f9f6c7, #0b2016c2);
-  --fill-reading: light-dark(#f9fcfaf5, #0a1b13f2);
-  --glass-gradient-clear: linear-gradient(
-    155deg,
-    light-dark(#ffffffb5, #12362566) 0%,
-    light-dark(#f1f7f35c, #081a115c) 50%,
-    light-dark(#e2ede670, #0e2a1d66) 100%
-  );
-  --glass-gradient-frosted: linear-gradient(
-    160deg,
-    light-dark(#ffffffe0, #103021c4) 0%,
-    light-dark(#f2f8f4ba, #091c13b8) 56%,
-    light-dark(#e5efe9ca, #0d261bc2) 100%
-  );
-  --glass-gradient-reading: linear-gradient(
-    180deg,
-    light-dark(#fcfefdfa, #0d2318f7) 0%,
-    light-dark(#f3f8f5f5, #091811f5) 100%
-  );
-  --reading-rim: light-dark(#06301e17, #9cd4b71f);
-  --wall-filter: hue-rotate(-88deg) saturate(0.62) brightness(0.88);
   --sweep: linear-gradient(135deg, #86bfa2, #225c41 50%, #0e3824 100%);
 }
 
@@ -262,27 +167,6 @@
   --focus: light-dark(#553b96, #bfb0e8);
   --canvas: light-dark(#ebe8f5, #100d1d);
   --panel: light-dark(#f7f5fc, #18152b);
-  --fill-clear: light-dark(#faf9fd70, #17142e69);
-  --fill-frosted: light-dark(#f8f7fcc2, #181530bf);
-  --fill-reading: light-dark(#fcfbfef5, #161329f2);
-  --glass-gradient-clear: linear-gradient(
-    155deg,
-    light-dark(#ffffffb5, #2d255466) 0%,
-    light-dark(#f8f6fc5c, #1512295c) 50%,
-    light-dark(#efecf870, #221b4066) 100%
-  );
-  --glass-gradient-frosted: linear-gradient(
-    160deg,
-    light-dark(#ffffffe0, #251f47c4) 0%,
-    light-dark(#f7f5fcba, #151229b8) 56%,
-    light-dark(#efebf8ca, #1f193bc2) 100%
-  );
-  --glass-gradient-reading: linear-gradient(
-    180deg,
-    light-dark(#fdfcfffa, #1b1833f7) 0%,
-    light-dark(#f6f4faf5, #141126f5) 100%
-  );
-  --wall-filter: hue-rotate(43deg) saturate(0.52);
   --sweep: linear-gradient(135deg, #c6c4e3, #7c66b8, #cbb0d9);
 }
 
@@ -292,27 +176,6 @@
   --focus: light-dark(#85354d, #e0b0bf);
   --canvas: light-dark(#f4eaed, #170e16);
   --panel: light-dark(#fbf6f7, #221622);
-  --fill-clear: light-dark(#fdf9fa73, #26162469);
-  --fill-frosted: light-dark(#fcf7f9c4, #241624bf);
-  --fill-reading: light-dark(#fefcfdf5, #1e131ff2);
-  --glass-gradient-clear: linear-gradient(
-    155deg,
-    light-dark(#ffffffb8, #47253f66) 0%,
-    light-dark(#fbf6f85e, #2113205c) 50%,
-    light-dark(#f5eaee70, #361c3166) 100%
-  );
-  --glass-gradient-frosted: linear-gradient(
-    160deg,
-    light-dark(#ffffffe3, #3b2035c4) 0%,
-    light-dark(#fbf5f7ba, #1f121eb8) 56%,
-    light-dark(#f6ebefcc, #2e182bc2) 100%
-  );
-  --glass-gradient-reading: linear-gradient(
-    180deg,
-    light-dark(#fffdfefa, #251826f7) 0%,
-    light-dark(#faf4f6f5, #1c121ef5) 100%
-  );
-  --wall-filter: hue-rotate(132deg) saturate(0.48) brightness(1.02);
   --sweep: linear-gradient(135deg, #e0c3a4, #d49694, #a86484);
 }
 
@@ -322,27 +185,6 @@
   --focus: light-dark(#285578, #9ec9e3);
   --canvas: light-dark(#e9eff4, #0c131c);
   --panel: light-dark(#f5f8fb, #141d29);
-  --fill-clear: light-dark(#f8fbfd73, #121d2b69);
-  --fill-frosted: light-dark(#f6fafcc7, #14202fbf);
-  --fill-reading: light-dark(#fbfdfffa, #121a26f5);
-  --glass-gradient-clear: linear-gradient(
-    155deg,
-    light-dark(#ffffffb8, #23354a66) 0%,
-    light-dark(#f5f9fc5e, #111c295c) 50%,
-    light-dark(#ebf1f770, #1a2a3d66) 100%
-  );
-  --glass-gradient-frosted: linear-gradient(
-    160deg,
-    light-dark(#ffffffe3, #1f2e40c4) 0%,
-    light-dark(#f5f8fbba, #111b28b8) 56%,
-    light-dark(#edf2f7cc, #182636c2) 100%
-  );
-  --glass-gradient-reading: linear-gradient(
-    180deg,
-    light-dark(#fffffffa, #16212ef7) 0%,
-    light-dark(#f4f7faf5, #101824f5) 100%
-  );
-  --wall-filter: hue-rotate(-14deg) saturate(0.32) brightness(1.08);
   --sweep: linear-gradient(135deg, #f2f7fa, #a6c4d9, #698dad);
 }
 
@@ -357,27 +199,6 @@
   --surface: light-dark(#eceef2, #ffffff12);
   --surface-strong: light-dark(#e2e5eb, #ffffff1c);
   --hover: light-dark(#e5e8ee, #ffffff1f);
-  --fill-clear: light-dark(#fafafa73, #1417206b);
-  --fill-frosted: light-dark(#f8f9fbc7, #171a24c2);
-  --fill-reading: light-dark(#fcfcfdf5, #14171ff5);
-  --glass-gradient-clear: linear-gradient(
-    155deg,
-    light-dark(#ffffffb8, #2b2f3b70) 0%,
-    light-dark(#f4f5f75e, #14171f5c) 50%,
-    light-dark(#e8eaef73, #1e222c6e) 100%
-  );
-  --glass-gradient-frosted: linear-gradient(
-    160deg,
-    light-dark(#ffffffe0, #252934cc) 0%,
-    light-dark(#f5f6f8bd, #14171fb8) 58%,
-    light-dark(#edeff3cc, #1c202ac7) 100%
-  );
-  --glass-gradient-reading: linear-gradient(
-    180deg,
-    light-dark(#fffffffa, #181c25f7) 0%,
-    light-dark(#f5f6f8f5, #12151cf5) 100%
-  );
-  --wall-filter: grayscale(1) opacity(0.65);
   --sweep: linear-gradient(135deg, #f2f3f5, #9498a3, #3c404d);
 }
 
@@ -466,206 +287,47 @@ svg.lucide {
   stroke-width: 1.75;
 }
 
-/* Soft diffused atmospheric wallpaper */
-.cl-wall {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: var(--canvas);
-  filter: var(--wall-filter);
-  pointer-events: none;
-}
-.cl-wall::before {
-  content: "";
-  position: absolute;
-  inset: -10%;
-  background:
-    radial-gradient(
-      ellipse 42% 72% at 91% 30%,
-      light-dark(#ffc5ef, #492079),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 58% 60% at 16% 88%,
-      light-dark(#a6adff, #202865),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 65% 54% at 60% 83%,
-      light-dark(#9cebf6, #063d57),
-      transparent
-    ),
-    linear-gradient(
-      130deg,
-      light-dark(#e4f6ff, #081630),
-      light-dark(#adc5ff, #181548)
-    );
-  opacity: 0.52;
-  animation: cl-drift 70s ease-in-out infinite alternate;
-}
-/* Diffuse the entire field before compositing the glass. No hard rims. */
-.cl-wall svg {
-  position: absolute;
-  inset: -8%;
-  width: 116%;
-  height: 116%;
-  opacity: 0.38;
-  filter: blur(clamp(28px, 4.4vmin, 84px));
-  animation: cl-drift 70s ease-in-out infinite alternate-reverse;
-}
-.cl-wall[data-paused="true"]::before,
-.cl-wall[data-paused="true"] svg {
-  animation-play-state: paused;
-}
-@keyframes cl-drift {
-  from {
-    transform: translate(-2%, 2%) rotate(-2deg);
-  }
-  to {
-    transform: translate(2%, -2%) rotate(2deg) scale(1.05);
-  }
-}
-
-/* Move a single pre-painted highlight behind the glass. */
-.cl-light {
-  position: absolute;
-  pointer-events: none;
-  opacity: 0;
-  width: 64vmin;
-  height: 64vmin;
-  left: -32vmin;
-  top: -32vmin;
-  background: radial-gradient(
-    closest-side,
-    light-dark(#ffffff59, #74ecff1f),
-    transparent
-  );
-  transition:
-    transform var(--settle) var(--ease),
-    opacity var(--reveal) var(--ease);
-}
-
-/* Two-layer Liquid Glass & Architectural Reading materials */
+/* Surfaces use the same material API in product and reference. */
 :where(.cl-glass) {
   position: relative;
 }
 .cl-glass {
-  background: var(--glass-bg, var(--fill));
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--sat, 120%))
-    brightness(var(--bright, 1.02));
-  backdrop-filter: blur(var(--blur)) saturate(var(--sat, 120%))
-    brightness(var(--bright, 1.02));
+  background: var(--fill);
   box-shadow: var(--glass-shadow);
   border-radius: var(--radius-xl);
 }
-
-/* Optical Fresnel specular rim on floating Liquid Glass layers */
-.cl-clear::before,
-.cl-frosted::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.4px;
-  background: var(--fresnel-rim);
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 2;
-}
-
-/* Subtle pointer-reactive specular catchlight inside floating Liquid Glass */
-:where(.cl-glass[data-specular]) {
-  isolation: isolate;
-}
-:where(.cl-glass[data-specular] > *) {
-  position: relative;
-  z-index: 1;
-}
-@media (hover: hover) and (pointer: fine) {
-  .cl-glass[data-specular]::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: radial-gradient(
-      240px circle at var(--gx, 50%) var(--gy, 0%),
-      var(--specular-color),
-      transparent 68%
-    );
-    opacity: var(--g-on, 0);
-    transition: opacity 220ms var(--ease);
-    pointer-events: none;
-    z-index: 0;
-  }
-}
-
 .cl-clear {
   --fill: var(--fill-clear);
-  --glass-bg: var(--glass-gradient-clear);
   --blur: var(--blur-clear);
-  --sat: 185%;
-  --bright: var(--bright-clear);
   --glass-shadow: var(--glass-shadow-clear);
 }
 .cl-frosted {
   --fill: var(--fill-frosted);
-  --glass-bg: var(--glass-gradient-frosted);
   --blur: var(--blur-frosted);
-  --sat: 170%;
-  --bright: var(--bright-frosted);
   --glass-shadow: var(--glass-shadow-frosted);
 }
 .cl-reading {
   --fill: var(--fill-reading);
-  --glass-bg: var(--glass-gradient-reading);
   --blur: var(--blur-reading);
-  --sat: 118%;
-  --bright: 1;
   --glass-shadow: var(--glass-shadow-reading);
 }
+.cl-clear,
+.cl-frosted,
+.ds-sample {
+  -webkit-backdrop-filter: blur(var(--blur));
+  backdrop-filter: blur(var(--blur));
+}
 
-/* Accessibility fallbacks: Reduce transparency & Reduce motion */
 :root[data-solid="true"] .cl-glass {
-  background: var(--panel);
+  --fill: var(--panel);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow:
-    inset 0 0 0 1px var(--line-strong),
-    var(--depth-reading);
 }
-:root[data-solid="true"] .cl-glass::before,
-:root[data-solid="true"] .cl-glass::after {
-  display: none;
-}
-
-@supports not (
-  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
-) {
-  .cl-glass {
-    background: var(--panel);
-  }
-}
-
 @media (prefers-reduced-transparency: reduce) {
   .cl-glass {
-    background: var(--panel);
+    --fill: var(--panel);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow:
-      inset 0 0 0 1px var(--line-strong),
-      var(--depth-reading);
-  }
-  .cl-glass::before,
-  .cl-glass::after {
-    display: none;
   }
 }
 
@@ -678,9 +340,6 @@ svg.lucide {
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  .cl-glass[data-specular]::after {
-    display: none;
-  }
 }
 :root[data-still="true"] *,
 :root[data-still="true"] *::before,
@@ -689,7 +348,4 @@ svg.lucide {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
-}
-:root[data-still="true"] .cl-glass[data-specular]::after {
-  display: none;
 }

@@ -55,6 +55,7 @@ export async function structured<T>(
     stage?: Stage;
     activity?: Stage | "nudge" | "revisit" | "material";
     outputLimit?: number;
+    attemptTimeoutMs?: number;
   } = {},
 ): Promise<T> {
   if (!config.ai) {
@@ -81,7 +82,10 @@ export async function structured<T>(
     options.signal ?? AbortSignal.timeout(budget ? 30000 : 110000);
   for (let attempt = 1; attempt <= 2; attempt++) {
     const signal = budget
-      ? AbortSignal.any([overall, AbortSignal.timeout(budget.ms)])
+      ? AbortSignal.any([
+          overall,
+          AbortSignal.timeout(options.attemptTimeoutMs ?? budget.ms),
+        ])
       : overall;
     const start = performance.now();
     const operation = options.activity ?? stage;
@@ -231,9 +235,14 @@ function providerProblem(status?: number) {
 export async function* reply(
   context: unknown,
   topic: string,
-  options: { signal?: AbortSignal; instruction?: string } = {},
+  options: {
+    signal?: AbortSignal;
+    instruction?: string;
+    requireComplete?: boolean;
+  } = {},
 ) {
   if (!config.ai) {
+    if (options.requireComplete) throw new Problem("Live AI unavailable", 503);
     for (const part of [
       "Try a simple case of " + topic + ". ",
       "Which assumption matters most? ",
@@ -272,6 +281,10 @@ export async function* reply(
   });
   try {
     yield* result.textStream;
+    // A valid HTTP stream can still end at the provider's token limit.
+    // Only send the demo's final frame for a completed model turn.
+    if (options.requireComplete && (await result.finishReason) !== "stop")
+      throw new Problem("Incomplete AI response", 502);
   } finally {
     if (!recorded)
       recordCall(

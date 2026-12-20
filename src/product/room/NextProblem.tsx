@@ -17,12 +17,7 @@ export function NextProblem({ room, userId, act, fixedAgenda }: StageProps) {
   const last = room.index === room.plan.concepts.length - 1;
   const request = (kind: "Practice" | "Verification" | "Simpler") =>
     act({ op: "problem", kind, index: room.index, format });
-  if (!done)
-    return (
-      <p className="small">
-        {room.check ? m.nextProblem.waitingOthers : m.nextProblem.chooseCheckIn}
-      </p>
-    );
+  if (!done) return <p className="small">{m.nextProblem.waitingOthers}</p>;
   if (room.host !== userId)
     return (
       <p className="small">

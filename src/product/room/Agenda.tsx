@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { ArrowUp, ArrowDown, Trash2, FileText } from "lucide-react";
+import {
+  ArrowUp,
+  ArrowDown,
+  ArrowRight,
+  PencilLine,
+  Plus,
+  RefreshCw,
+  Trash2,
+  FileText,
+} from "lucide-react";
 import { AnswerChoices } from "./AnswerChoices";
 import { MAX_AGENDA_ITEMS } from "@/lib/config/limits";
 import { Button, Field, IconButton } from "@/design/components";
@@ -140,7 +149,7 @@ function EditAgenda({
             ])
           }
         >
-          {m.agenda.addConcept}
+          <Plus size={16} /> {m.agenda.addConcept}
         </Button>
       </div>
       <div className="cl-row">
@@ -197,59 +206,62 @@ export function Agenda({ room, userId, act }: StageProps) {
       ) : (
         <>
           {host ? (
-            <div className="cl-row ruled">
+            <div className="cl-row agenda-actions">
               <Button disabled={busy} onClick={() => act({ op: "advance" })}>
-                {m.agenda.startSession}
+                {m.agenda.startSession} <ArrowRight size={16} />
               </Button>
               <Button
                 disabled={busy}
                 variant="secondary"
                 onClick={() => setEditing(true)}
               >
-                {m.agenda.editAgenda}
+                <PencilLine size={15} /> {m.agenda.editAgenda}
               </Button>
             </div>
           ) : (
-            <p className="small ruled">{m.agenda.waitingStart}</p>
+            <p className="small" role="status">
+              {m.agenda.waitingStart}
+            </p>
           )}
           <ol className="agenda">
             {room.plan.concepts.map((item, i) => (
               <li key={i}>
                 <span className="agenda-index">{i + 1}</span>
                 <div className="group agenda-item-body">
-                  <h3>
-                    <MathText text={item.name} />
-                  </h3>
-                  <div className="stage-badges">
-                    <span className="meta-pill">{item.difficulty}</span>
-                    <span className="meta-pill">
-                      {m.formats[item.format ?? "Auto"]}
-                    </span>
+                  <div className="agenda-item-info">
+                    <h3>
+                      <MathText text={item.name} />
+                    </h3>
+                    <div className="stage-badges">
+                      <span className="meta-pill">{item.difficulty}</span>
+                      <span className="meta-pill">
+                        {m.formats[item.format ?? "Auto"]}
+                      </span>
+                    </div>
                   </div>
+                  {host && (
+                    <Button
+                      variant="ghost"
+                      aria-label={`${prepared[i] ? m.agenda.regenerateProblem : m.agenda.prepareProblem} ${i + 1} · ${item.name}`}
+                      disabled={busy}
+                      onClick={() =>
+                        act({
+                          op: "problem",
+                          kind: "Replace",
+                          index: i,
+                          format: item.format ?? "Auto",
+                        })
+                      }
+                    >
+                      {prepared[i] && <RefreshCw size={14} />}
+                      {prepared[i]
+                        ? m.agenda.regenerateProblem
+                        : m.agenda.prepareProblem}
+                    </Button>
+                  )}
                   {prepared[i] && <RichText text={item.question} />}
                   {prepared[i] && !!item.options?.length && (
                     <AnswerChoices options={item.options} />
-                  )}
-                  {host && (
-                    <div>
-                      <Button
-                        variant="ghost"
-                        aria-label={`${prepared[i] ? m.agenda.regenerateProblem : m.agenda.prepareProblem} ${i + 1} · ${item.name}`}
-                        disabled={busy}
-                        onClick={() =>
-                          act({
-                            op: "problem",
-                            kind: "Replace",
-                            index: i,
-                            format: item.format ?? "Auto",
-                          })
-                        }
-                      >
-                        {prepared[i]
-                          ? m.agenda.regenerateProblem
-                          : m.agenda.prepareProblem}
-                      </Button>
-                    </div>
                   )}
                 </div>
               </li>

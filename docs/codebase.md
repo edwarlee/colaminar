@@ -6,12 +6,12 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 
 | Change | Start here | Also check |
 | --- | --- | --- |
-| Home, join code or creation form | [Home and NewRoom](../src/product/start.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) |
+| Home, join code or creation form | [Home](../src/product/home/Home.tsx), [hero](../src/product/home/hero.css), [Orbit mark](../src/product/home/OrbitMark.tsx), [study tour](../src/product/home/StudyTour.tsx) and [NewRoom](../src/product/start.tsx) | [Room creation and joining](../src/modules/session-engine/rooms.ts) and [entry tests](../tests/refresh.spec.ts) |
 | Interactive demo | [Demo route](../src/app/demo/page.tsx) and [study flow](../src/product/demo/Demo.tsx) | [Room view](../src/product/demo/session.ts), [live model requests](../src/modules/demo.ts), [unit tests](../tests/unit/demo.ts) and [browser tests](../tests/demo.spec.ts) |
 | Uploaded scripts, worksheets or OCR | [Browser extraction](../src/product/material/extract.ts) and [orchestration](../src/product/material/prepare.ts) | [Topic check and OCR endpoint](../src/modules/material.ts), [PaddleOCR client](../src/lib/ai/ocr.ts) and [shared schemas](../src/lib/material.ts) |
 | App navigation, notices or loading state | [Shell](../src/product/shell.tsx) | [Product layout](../src/product/product.css) |
 | Colors, materials, type or motion | [Design tokens](../src/design/tokens.css) | [Appearance](../src/design/appearance.tsx) and [shared controls](../src/design/components.tsx) |
-| Room layout or roster | [StudyRoom](../src/product/room/StudyRoom.tsx) | [Participants](../src/product/room/Participants.tsx) and [room snapshot](../src/modules/session-engine/snapshot.ts) |
+| Room layout or roster | [StudyRoom](../src/product/room/StudyRoom.tsx) and [workspace layout](../src/product/room/workspace.css) | [Participants](../src/product/room/Participants.tsx) and [room snapshot](../src/modules/session-engine/snapshot.ts) |
 | Question, private answer or check-in | [StudyStage](../src/product/room/StudyStage.tsx) | [Submission transaction](../src/modules/session-engine/submissions.ts) |
 | Learn and Exam, agenda and formats | [Agenda](../src/product/room/Agenda.tsx), [new room](../src/product/start.tsx) | [Problem generation](../src/modules/session-engine/problems.ts), [background preparation](../src/modules/session-engine/preparation.ts) and [input schemas](../src/lib/room-commands.ts) |
 | Private follow-ups and revisions | [PersonalFeedback](../src/product/room/PersonalFeedback.tsx) | [Private writes](../src/modules/session-engine/private-work.ts) and [personal projection](../src/modules/session-engine/snapshot.ts) |
@@ -30,7 +30,7 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 | Speech models, languages or engines | [Model registry](../src/lib/speech.ts) | [Voice activity](../src/product/room/speech/activity.ts), [engines](../src/product/room/speech/engines.ts) and [runtime copy](../scripts/vendor.mjs) |
 | Transcripts, crosstalk, summaries or discussion evaluation | [Discussion](../src/modules/session-engine/discussion.ts) | [Summary prompt](../src/lib/ai/prompts.ts), [session end](../src/modules/session-engine/phases.ts) and [timing](../src/lib/config/limits.ts) |
 | Learning profile or personal discussion view | [Progress](../src/product/account/Progress.tsx) | [Discussion view](../src/product/memory/Discussion.tsx) and [personalized reads](../src/modules/memory/archive.ts) |
-| Sign-in, guest claim or profile | [Auth](../src/product/account/Auth.tsx) and [Settings](../src/product/account/Settings.tsx) | [Identity](../src/modules/identity.ts) and [account updates and erasure](../src/modules/account.ts) |
+| Sign-in, guest claim or profile | [Auth](../src/product/account/Auth.tsx), [Settings](../src/product/account/Settings.tsx) and [account and Memory styles](../src/product/library.css) | [Identity](../src/modules/identity.ts) and [account updates and erasure](../src/modules/account.ts) |
 | Memory content or access | [Synthesis](../src/modules/memory/synthesize.ts) | [Personalized reads](../src/modules/memory/archive.ts) and [Memory screens](../src/product/memory/) |
 | Training consent and export | [Operator export](../src/modules/memory/export-training.ts) | [Consent changes](../src/modules/account.ts) and [entry rules](../src/modules/session-engine/rooms.ts) |
 | Data export, erasure and retention | [Export and erasure](../src/modules/account.ts) and [retention job](../src/modules/retention.ts) | [Cron route](../src/app/api/cron/retention/route.ts), [periods](../src/lib/config/limits.ts) and [tests](../tests/unit/privacy.ts) |
@@ -41,7 +41,9 @@ Use this page to find the owner of a change. [Setup](setup.md) covers local and 
 
 `/demo` uses [Shell](../src/product/shell.tsx), [RoomWorkspace](../src/product/room/StudyRoom.tsx), StudyStage, Conversation and [MemoryView](../src/product/memory/Detail.tsx). The [temporary room controller](../src/product/demo/use-demo-room.ts) supplies the same room view and study commands without loading an identity, connecting to a room, requesting a microphone or saving drafts. Reload to restart. The wordmark returns home. Continuing from Memory opens `/rooms/new?demo=free-fall` with only the editable topic.
 
-The two questions and answer keys are fixed. [The demo API](../src/app/api/demo/route.ts) calls Nebius for separate partner predictions, feedback, discussion, check-ins, private questions, revisions and Memory. The browser receives the two opening messages and a disagreement flag. The shared prompt never receives the visitor’s private answer, confidence, feedback, revisions or private follow-ups. Ordinary messages go to both AI partners in sequence. A name or a quoted reply addresses one partner, and `@AI` uses the facilitator. The production streaming client and rich text renderer handle these replies.
+The two free fall questions and answer keys are fixed. [The demo API](../src/app/api/demo/route.ts) sends three parallel Nebius requests at the start of each round. Two private requests return votes. The third writes both opening lines without seeing the questions, choices or votes. The browser receives the lines and a disagreement flag. The app grades choices against the key. Nebius generates feedback, discussion, check-ins, private answers, revision feedback and Memory, including a takeaway and worked solution per attempted question. An incomplete response leaves the student able to retry.
+
+Shared chat prompts omit the visitor’s private answer, confidence, feedback, revisions and private follow-ups. Ordinary messages go to both AI partners in sequence. A name or a quoted reply addresses one partner, and `@AI` uses the facilitator. The production streaming client and rich text renderer handle these replies.
 
 The [request schema](../src/lib/demo.ts) limits history to ten public messages and accepts only the preset topic. Model activity stays in the tab for the AI activity panel. The server writes no demo rows, room events or usage ledger entries. Provider calls still incur charges. The in-memory request limits apply per server instance and reset on cold starts. Browser tests intercept this endpoint, and provider tests use a mock transport.
 
@@ -99,5 +101,7 @@ Room creation and lobby edits schedule the first blank problem at the current in
 - **Study UI** uses the design primitives directly. The [showcase](../src/showcase/) is an interactive reference with sample data. Its simulated voice and study interactions are independent of real rooms.
 
 ## Local checks
+
+[Entry and navigation tests](../tests/refresh.spec.ts) cover startup recovery, room codes, profile updates, keyboard focus and compact layouts. [Demo tests](../tests/demo.spec.ts) cover the path from a first prediction through peer teaching to Memory, including mobile check-ins and conversation drafts.
 
 Run `npm run test:unit` for the fast room rules, `npm run verify` for database and provider simulations, or `npm run check` for all checks including TypeScript, the production build and Chrome. The browser suite uses an isolated database and simulated microphones. See the [setup guide](setup.md#connect-real-services-on-localhost) for live provider checks.

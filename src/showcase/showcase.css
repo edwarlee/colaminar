@@ -19,7 +19,7 @@
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
-  border-radius: 30px;
+  border-radius: var(--radius-xl);
 }
 .ds-brand {
   display: flex;
@@ -52,7 +52,7 @@
   letter-spacing: -0.015em;
   padding: 10px 15px;
   text-decoration: none;
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
   transition: background var(--press);
 }
 :where(.ds-sidebar, .cl-dialog) nav a:hover,
@@ -60,11 +60,8 @@
   background: var(--surface);
 }
 :where(.ds-sidebar, .cl-dialog) nav a[aria-current] {
-  background: light-dark(#ffffffeb, #ffffff1f);
-  color: var(--ink);
-  box-shadow:
-    inset 0 1px 0.5px var(--shine),
-    0 2px 8px light-dark(#0d265c14, #0004143b);
+  background: var(--surface);
+  color: var(--active);
   font-weight: 600;
 }
 .ds-settings {
@@ -90,16 +87,6 @@
 }
 .ds-heading h1:focus {
   outline: none;
-}
-.ds-heading span {
-  font-size: 13px;
-  font-weight: 560;
-  padding: 4px 12px;
-  background: var(--fill-frosted);
-  border: 1px solid var(--edge);
-  border-radius: var(--round);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 .ds-mobile {
   display: none;

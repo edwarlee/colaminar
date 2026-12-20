@@ -11,9 +11,10 @@ import {
   ChevronDown,
   PanelLeft,
   PanelRight,
+  DoorOpen,
+  LoaderCircle,
 } from "lucide-react";
-import { Button, Dialog, Field, IconButton, glass } from "@/design/components";
-import { specularProps } from "@/design/appearance";
+import { Button, Dialog, Field, glass } from "@/design/components";
 import type { AiCall, Profile } from "@/lib/contracts";
 import { ROOM_CODE, textLimits } from "@/lib/config/limits";
 import { api, guest } from "../client";
@@ -35,7 +36,8 @@ export function StudyRoom() {
   const validCode = ROOM_CODE.test(code);
   const { me, busy, run, setMe } = useApp();
   const { m } = useI18n();
-  const [user, setJoinedUser] = useState<Profile | null>(null);
+  const [joined, setJoined] = useState<{ code: string; profile: Profile }>();
+  const user = joined?.code === code ? joined.profile : null;
   async function join(name?: string) {
     if (!validCode) throw Error(m.room.errCode);
     const trimmed = name?.trim();
@@ -46,12 +48,13 @@ export function StudyRoom() {
     await joinRoom(code);
     const current = me ?? (await api<{ me: Profile }>("me")).me;
     if (!me && current) setMe(current);
-    setJoinedUser(current);
+    if (current) setJoined({ code, profile: current });
   }
   useEffect(() => {
-    setJoinedUser(null);
-    if (me && validCode) void run(() => join());
-  }, [me, code, validCode]);
+    // A successful guest join also updates the shell profile. That update
+    // must not issue a second join and remount the freshly opened room.
+    if (me && validCode && me.id !== user?.id) void run(() => join());
+  }, [me, code, validCode, user?.id]);
   if (!validCode)
     return (
       <Page title={m.room.notFound}>
@@ -63,7 +66,8 @@ export function StudyRoom() {
         </div>
       </Page>
     );
-  if (user) return <Workspace code={code} me={user} />;
+  if (user) return <Workspace key={code} code={code} me={user} />;
+  if (me && busy) return <Joining />;
   return (
     <Page title={m.room.joinTitle(code)}>
       <form
@@ -86,13 +90,27 @@ export function StudyRoom() {
         {!me && <AgeConfirm />}
         <div className="cl-row">
           <Button loading={busy} type="submit">
-            {busy ? m.room.joining : m.room.joinRoom}
+            <Users size={17} /> {busy ? m.room.joining : m.room.joinRoom}
           </Button>
           <Link className="cl-button cl-ghost" href="/">
             {m.room.backHome}
           </Link>
         </div>
       </form>
+    </Page>
+  );
+}
+
+function Joining() {
+  const { m } = useI18n();
+  return (
+    <Page title={m.room.joiningRoom}>
+      <div className="cl-row">
+        <LoaderCircle aria-hidden size={21} className="joining-indicator" />
+        <Link className="cl-button cl-ghost" href="/">
+          {m.room.returnHome}
+        </Link>
+      </div>
     </Page>
   );
 }
@@ -107,7 +125,7 @@ function Elapsed({ started, label }: { started: number; label: string }) {
   const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
   if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
   return (
-    <span className="meta-pill elapsed" role="timer" aria-label={label}>
+    <span className="elapsed" role="timer" aria-label={label}>
       <Timer size={14} aria-hidden />
       {parts.map((n) => String(n).padStart(2, "0")).join(":")}
     </span>
@@ -136,7 +154,7 @@ export function RoomWorkspace({
   userId: string;
   controller: RoomController;
 }) {
-  const { run, notify, busy, pause } = useApp();
+  const { run, notify, busy } = useApp();
   const { m } = useI18n();
   const { room, disconnected, act, sendChat, manage, progress } = controller;
   const [pendingEdit, setPendingEdit] = useState(false);
@@ -146,24 +164,19 @@ export function RoomWorkspace({
   const [expanded, setExpanded] = useState(false);
   const [peopleHidden, setPeopleHidden] = useState(false);
   const [chatHidden, setChatHidden] = useState(false);
+  const [composeRequest, setComposeRequest] = useState(0);
   const soloInit = useRef<string | null>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [unread, setUnread] = useState(0);
-  // In individual (solo) mode, start with sidebars hidden and pause wallpaper motion for calm focus.
+  // In individual mode, start with the conversation closed.
   const isSolo = !!room?.plan.solo;
   useEffect(() => {
     if (!room || soloInit.current === room.id) return;
     soloInit.current = room.id;
     if (room.plan.solo) {
-      setPeopleHidden(true);
       setChatHidden(true);
     }
   }, [room]);
-  useEffect(() => {
-    if (!isSolo) return;
-    pause(true);
-    return () => pause(false);
-  }, [isSolo, pause]);
   // Reserve the actual dock height as speech controls wrap and model status changes.
   useEffect(() => {
     const toolbar = dock.current;
@@ -177,7 +190,7 @@ export function RoomWorkspace({
       observer.disconnect();
       scroller.style.removeProperty("--dock-height");
     };
-  }, [room?.id]);
+  }, [room?.id, compact, isSolo]);
   const lastMessage = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 860px)");
@@ -212,34 +225,33 @@ export function RoomWorkspace({
     }
     lastMessage.current = id;
   }, [room, chatVisible, userId]);
-  if (!room)
-    return (
-      <Page title={m.room.joiningRoom}>
-        <div>
-          <Link className="cl-button cl-ghost" href="/">
-            {m.room.returnHome}
-          </Link>
-        </div>
-      </Page>
-    );
+  if (!room) return <Joining />;
   const copy = (s: string) =>
     run(async () => {
       await navigator.clipboard.writeText(s);
       notify(m.room.copied);
     });
+  const title = room.title.trim().toLowerCase();
+  const words = new Set(title.split(/\s+/));
   const tags = (
     room.plan.subject_tags.length ? room.plan.subject_tags : [room.plan.subject]
   )
-    .filter(
-      (tag) =>
-        tag && tag.trim().toLowerCase() !== room.title.trim().toLowerCase(),
-    )
+    .filter((tag) => {
+      const subject = tag.trim().toLowerCase();
+      return subject && subject !== title && !words.has(subject);
+    })
     .slice(0, 3);
   const soloRoom = !!room.plan.solo;
   const collapsible = compact && room.phase !== "LOBBY" && !soloRoom;
   const showControls = !collapsible || expanded;
   const showPeople = !soloRoom && showControls && (compact || !peopleHidden);
   const showChatDesktop = !compact && !chatHidden;
+  const unreadDescription = unread ? m.room.newMessages(unread) : undefined;
+  const unreadBadge = unread > 0 && (
+    <span className="unread-dot" aria-hidden>
+      {unread > 99 ? "99+" : unread}
+    </span>
+  );
   const speaker = room.members.find((member) => member.voice === "speaking");
   return (
     <main
@@ -247,14 +259,9 @@ export function RoomWorkspace({
       data-solo={soloRoom ? "true" : undefined}
       data-chat-open={showChatDesktop ? "true" : "false"}
     >
-      <section
-        className={
-          (soloRoom ? "solo-head" : glass("frosted") + " room-head") +
-          " between"
-        }
-        {...(soloRoom ? {} : specularProps())}
-      >
+      <header className="room-head between">
         <div className="room-head-info">
+          {!code && <span className="demo-label">{m.room.demo}</span>}
           <h1>{room.title}</h1>
           <div className="room-head-meta">
             {room.plan.startedAt && (
@@ -263,11 +270,7 @@ export function RoomWorkspace({
                 label={m.room.elapsedLabel}
               />
             )}
-            {!soloRoom && showControls && (
-              <span className="meta-pill meta-pill-accent">
-                {m.phases[room.phase]}
-              </span>
-            )}
+            {room.phase === "LOBBY" && <span>{m.phases[room.phase]}</span>}
             {controller.activity ? (
               <AiActivity history={controller.activity} />
             ) : (
@@ -311,7 +314,7 @@ export function RoomWorkspace({
                   variant="secondary"
                   onClick={() => copy(location.origin + "/rooms/" + room.code)}
                 >
-                  <Link2 size={15} />
+                  <Link2 size={16} />
                   {m.room.invite}
                 </Button>
               </>
@@ -332,37 +335,44 @@ export function RoomWorkspace({
               </Button>
             )}
             {!compact && (
-              <Button
-                variant="ghost"
-                className="sidebar-toggle"
-                aria-pressed={!chatHidden}
-                aria-label={chatHidden ? m.room.showChat : m.room.hideChat}
-                title={chatHidden ? m.room.showChat : m.room.hideChat}
-                onClick={() => setChatHidden((v) => !v)}
-              >
-                <PanelRight size={16} />
-                {soloRoom ? m.room.aiChat : m.room.chat}
-                {chatHidden && unread > 0 && (
-                  <span className="unread-dot" aria-hidden>
-                    {unread > 99 ? "99+" : unread}
-                  </span>
-                )}
-              </Button>
+              <div className="chat-toggle">
+                <Button
+                  variant="ghost"
+                  className="sidebar-toggle"
+                  aria-pressed={!chatHidden}
+                  aria-label={
+                    soloRoom
+                      ? m.room.aiChat
+                      : chatHidden
+                        ? m.room.showChat
+                        : m.room.hideChat
+                  }
+                  aria-description={unreadDescription}
+                  title={chatHidden ? m.room.showChat : m.room.hideChat}
+                  onClick={() => setChatHidden((v) => !v)}
+                >
+                  <PanelRight size={16} />
+                  {soloRoom ? m.room.aiChat : m.room.chat}
+                </Button>
+                {chatHidden && unreadBadge}
+              </div>
             )}
             {userId === room.host &&
               room.phase !== "LOBBY" &&
               room.phase !== "SYNTHESIZING_MEMORY" && (
                 <Button
                   variant="ghost"
+                  className="end-session"
                   disabled={busy}
                   onClick={() => setEnding(true)}
                 >
+                  <DoorOpen size={16} />
                   {m.room.endSession}
                 </Button>
               )}
           </div>
         )}
-      </section>
+      </header>
       {disconnected && (
         <p role="alert" className={glass("frosted") + " issue"}>
           {m.room.reconnecting}
@@ -383,7 +393,7 @@ export function RoomWorkspace({
           >
             {/* Reset drafts only when the phase or concept changes. */}
             {progress ? (
-              <Progress label={progress} large={progress.includes("Memory")} />
+              <Progress label={progress} large />
             ) : (
               <StudyStage
                 key={room.phase + room.index}
@@ -392,6 +402,11 @@ export function RoomWorkspace({
                 act={act}
                 fixedAgenda={!code}
                 onPendingEdit={setPendingEdit}
+                onExplain={() => {
+                  if (compact) setChatOpen(true);
+                  else setChatHidden(false);
+                  setComposeRequest((request) => request + 1);
+                }}
               />
             )}
           </section>
@@ -402,20 +417,21 @@ export function RoomWorkspace({
               )}
               {compact && (
                 <div className="mobile-chat">
-                  <IconButton
-                    label={m.room.conversation}
+                  <Button
+                    variant="secondary"
+                    aria-label={m.room.conversation}
                     aria-haspopup="dialog"
                     aria-expanded={chat}
-                    aria-description={unread ? m.room.newMessages : undefined}
-                    onClick={() => setChatOpen(true)}
+                    aria-description={unreadDescription}
+                    onClick={() => {
+                      setComposeRequest(0);
+                      setChatOpen(true);
+                    }}
                   >
                     <MessagesSquare size={19} />
-                    {unread > 0 && (
-                      <span className="unread-dot" aria-hidden>
-                        {unread > 99 ? "99+" : unread}
-                      </span>
-                    )}
-                  </IconButton>
+                    <span>{m.room.conversation}</span>
+                  </Button>
+                  {unreadBadge}
                 </div>
               )}
             </div>
@@ -430,11 +446,15 @@ export function RoomWorkspace({
           compact={compact}
           open={chat}
           hidden={chatHidden}
+          composeRequest={composeRequest}
           close={() => setChatOpen(false)}
         />
       </div>
       {ending && (
-        <Dialog title={m.room.endDialogTitle} onDismiss={() => setEnding(false)}>
+        <Dialog
+          title={m.room.endDialogTitle}
+          onDismiss={() => setEnding(false)}
+        >
           <p>{soloRoom ? m.room.endDialogSolo : m.room.endDialogGroup}</p>
           {pendingEdit && <p>{m.room.endDialogPending}</p>}
           <div className="cl-row">

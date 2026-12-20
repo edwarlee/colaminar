@@ -145,19 +145,14 @@ export function memoryView(
 ): RecordView {
   const { rounds, finished } = study;
   const { date, notes } = finished!;
-  const [first, second] = rounds;
-  const outcome =
-    first?.answer === "equal"
-      ? second?.answer === "equal"
-        ? "both"
-        : "first"
-      : second?.answer === "equal"
-        ? "second"
-        : "neither";
+  // Provider output is validated against the number of completed rounds.
+  // A session ended before submitting anything has no generated content.
+  if ((notes?.concepts.length ?? 0) !== rounds.length)
+    throw Error("Missing demo Memory");
   const concepts = rounds.map((round, i) => {
     const concept = room.plan.concepts[i];
     const options = i ? d.second : d.first;
-    const insight = i ? d.connection : d.insight;
+    const { takeaway, solution } = notes!.concepts[i];
     const { checks, mastery } = checkIns(round);
     const concept_id = "c" + (i + 1);
     return {
@@ -168,12 +163,12 @@ export function memoryView(
         difficulty: concept.difficulty,
         group_mastery_score: mastery,
         check_in_count: checks,
-        key_takeaway: i === 0 && notes ? notes.takeaway : insight,
+        key_takeaway: takeaway,
       },
       qa: {
         concept_id,
         question: concept.question,
-        ideal_answer: insight,
+        ideal_answer: solution,
         misconceptions_resolved: [],
       },
       review: {
@@ -202,13 +197,8 @@ export function memoryView(
       participant_profiles: [
         {
           user_id: visitor,
-          strengths:
-            second || first?.answer === "equal" ? [d.strength[outcome]] : [],
-          weaknesses: second
-            ? [d.practice[outcome]]
-            : first && first.answer !== "equal"
-              ? [d.practice.second]
-              : [],
+          strengths: notes?.strengths ?? [],
+          weaknesses: notes?.revisit ?? [],
           recommended_next_topics: notes ? [notes.next] : [],
         },
       ],

@@ -1,13 +1,13 @@
 # Colaminar release history
 
-## v1.4.0 — Live AI demo and a complete redesign
+## v1.4.0 — Demo mode and interface redesign
 
-- Try the new demo mode without an account. Two AI classmates respond live as you work through problems about free fall.
-- Redesigned the entire app, from joining a room to reviewing worked solutions in Session Memory.
-- Added Orbit as the default theme for new visitors. Your saved theme stays the same.
-- Explore the animated homepage tour and zoom in on real screenshots of private answers, group chat and Session Memory.
-- Find “View AI usage” next to “Create a room” on the homepage.
-- Choose group or solo study, Learn or Exam mode, the problem format and the number of problems right on the homepage.
+- Added a demo mode with two AI classmates. No sign-in is required.
+- Redesigned the interface across the app.
+- Set Orbit as the default theme for new users.
+- Added a walkthrough of a study session to the homepage.
+- Moved “View AI usage” next to “Create a room”.
+- Added session settings to the homepage.
 
 ## v1.3.1 — Token counting bug fix
 

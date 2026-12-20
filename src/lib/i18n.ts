@@ -78,6 +78,16 @@ const en = {
     title: "Version history",
     entries: [
       {
+        version: "1.4.0",
+        changes: [
+          "Try the new demo mode without an account. Two AI classmates respond live as you work through problems about free fall.",
+          "Redesigned the entire app, from joining a room to reviewing worked solutions in Session Memory.",
+          "Added Orbit as the default theme for new visitors. Your saved theme stays the same.",
+          "Explore the animated homepage tour and zoom in on real screenshots of private answers, group chat and Session Memory.",
+          "Find “View AI usage” next to “Create a room” on the homepage.",
+        ],
+      },
+      {
         version: "1.3.1",
         changes: [
           "Fixed a token counting bug that left earlier AI usage out of the project total.",
@@ -725,6 +735,16 @@ const de: Messages = {
   releases: {
     title: "Versionsverlauf",
     entries: [
+      {
+        version: "1.4.0",
+        changes: [
+          "Im neuen Demomodus löst du ohne Anmeldung Aufgaben zum freien Fall. Zwei KI-Lernpartner gehen in Echtzeit auf deinen Lösungsweg ein.",
+          "Wir haben die gesamte App neu gestaltet, vom Beitritt zum Lernraum bis zum Nachlesen der Lösungswege im Session-Memory.",
+          "Orbit ist das neue Standardfarbschema. Deine gespeicherte Auswahl bleibt erhalten.",
+          "Die animierte Tour auf der Startseite zeigt echte Screenshots von privaten Antworten, Gruppenchat und Session-Memory. Du kannst jedes Bild vergrößern.",
+          "Auf der Startseite findest du „KI-Nutzung ansehen“ jetzt direkt neben „Raum erstellen“.",
+        ],
+      },
       {
         version: "1.3.1",
         changes: [
@@ -1390,6 +1410,16 @@ const zh: Messages = {
   releases: {
     title: "版本历史",
     entries: [
+      {
+        version: "1.4.0",
+        changes: [
+          "新增演示模式，无需登录即可与两位 AI 同学一起解答自由落体问题，实时交流解题思路。",
+          "应用界面全面改版，从加入学习房间到在会话 Memory 中回顾解题步骤，都有了全新设计。",
+          "新用户默认使用 Orbit 主题。你之前保存的主题设置保持不变。",
+          "首页新增动画导览，可放大查看私密作答、群聊和会话 Memory 的真实截图。",
+          "首页的「查看 AI 用量」按钮现在就在「创建房间」旁边。",
+        ],
+      },
       {
         version: "1.3.1",
         changes: [
